@@ -19,7 +19,14 @@ WebBrowser.maybeCompleteAuthSession();
  * the tunnel host comes from the manifest.
  */
 export function getAuthRedirectUrl(): string {
-  const url = chooseAuthRedirectUrl(Linking.createURL('auth/callback'), tunnelHostCandidates());
+  // expoGoConfig is only filled in when running in Expo Go from a dev server; installed builds have none.
+  const fromDevServer = Constants.expoGoConfig != null;
+  const url = chooseAuthRedirectUrl(
+    Linking.createURL('auth/callback'),
+    tunnelHostCandidates(),
+    'auth/callback',
+    fromDevServer,
+  );
   // Expo Go can reach the dev server over Wi-Fi even in tunnel mode, and then every address it knows is
   // an IP. On iOS the sign-in sheet hands back any URL with the return address's scheme without opening
   // it, so the app's own scheme (already allowed in Supabase) works even inside Expo Go.

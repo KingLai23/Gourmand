@@ -41,6 +41,28 @@ describe('chooseAuthRedirectUrl', () => {
       chooseAuthRedirectUrl(lan, ['192.168.2.196:8081', 'http://192.168.2.196:8081/entry.bundle', null]),
     ).toBe(lan);
   });
+
+  it('uses the tunnel when Expo Go hands out the app scheme', () => {
+    // Expo Go on Android can report itself as a bare app; foodhallto:// would open an installed build.
+    const appScheme = 'foodhallto://auth/callback';
+    expect(chooseAuthRedirectUrl(appScheme, tunnel, 'auth/callback', true)).toBe(
+      `exps://${tunnel}/--/auth/callback`,
+    );
+    expect(
+      chooseAuthRedirectUrl(appScheme, [null, `https://${tunnel}/entry.bundle`], 'auth/callback', true),
+    ).toBe(`exps://${tunnel}/--/auth/callback`);
+  });
+
+  it('keeps the app scheme in an installed build, or when no tunnel is known', () => {
+    const appScheme = 'foodhallto://auth/callback';
+    expect(chooseAuthRedirectUrl(appScheme, tunnel)).toBe(appScheme);
+    expect(chooseAuthRedirectUrl(appScheme, [undefined, null], 'auth/callback', true)).toBe(appScheme);
+  });
+
+  it('keeps an Expo Go hostname URL when loaded from a dev server', () => {
+    const url = `exp://${tunnel}/--/auth/callback`;
+    expect(chooseAuthRedirectUrl(url, 'other.on.expo.app', 'auth/callback', true)).toBe(url);
+  });
 });
 
 describe('redirectUsesIpAddress', () => {

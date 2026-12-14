@@ -57,14 +57,21 @@ export function hostOf(value: string | null | undefined): string | null {
  * an IP (exp://192.168.x.x:8081/…), which Supabase rejects. Other parts of the manifest (hostUri,
  * debuggerHost, the bundle URL) may still name the tunnel, so use the first that is a hostname.
  * Tunnels are HTTPS, which Expo Go spells `exps://`.
- * Returns the IP-based URL unchanged when no candidate is a hostname.
+ *
+ * `fromDevServer` says the code came from a dev server (Expo Go). Expo Go on Android can report itself
+ * as a bare app, and then Linking.createURL returns the app's own scheme (foodhallto://…). On Android
+ * that link opens an installed build of the app, not Expo Go, so the tunnel address is used instead.
+ *
+ * Returns `linkingUrl` unchanged when no candidate is a hostname.
  */
 export function chooseAuthRedirectUrl(
   linkingUrl: string,
   hostCandidates: string | null | undefined | readonly (string | null | undefined)[],
   path = 'auth/callback',
+  fromDevServer = false,
 ): string {
-  if (!redirectUsesIpAddress(linkingUrl)) return linkingUrl;
+  const opensExpoGo = /^exps?:\/\//i.test(linkingUrl);
+  if (!redirectUsesIpAddress(linkingUrl) && (opensExpoGo || !fromDevServer)) return linkingUrl;
   const candidates = Array.isArray(hostCandidates) ? hostCandidates : [hostCandidates];
   for (const candidate of candidates) {
     const host = hostOf(candidate as string | null | undefined);
