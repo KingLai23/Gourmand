@@ -1,0 +1,91 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { friendKeys, useFriends } from '@/api/friends';
+import { AppText } from '@/components/AppText';
+import { Button } from '@/components/Button';
+import { EmptyState } from '@/components/EmptyState';
+import { PersonRow } from '@/components/PersonRow';
+import { useTheme } from '@/theme/ThemeProvider';
+import { spacing } from '@/theme/tokens';
+
+const openAddFriend = () => router.push('/add-friend');
+
+/** The Friends tab: everyone you've added, and a way to find more. */
+export default function FriendsScreen() {
+  const { colors } = useTheme();
+  const queryClient = useQueryClient();
+  const friends = useFriends();
+  const [refreshing, setRefreshing] = useState(false);
+  const list = friends.data ?? [];
+
+  const refresh = async () => {
+    setRefreshing(true);
+    await queryClient.refetchQueries({ queryKey: friendKeys.all, type: 'active' });
+    setRefreshing(false);
+  };
+
+  return (
+    <SafeAreaView edges={['top']} style={[styles.flex, { backgroundColor: colors.background }]}>
+      <FlatList
+        data={list}
+        keyExtractor={(f) => f.id}
+        contentContainerStyle={styles.content}
+        contentInsetAdjustmentBehavior="automatic"
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accentText} />}
+        ListHeaderComponent={
+          <View style={styles.header}>
+            <View style={styles.titleRow}>
+              <AppText variant="title">Friends</AppText>
+              <Button label="Add friend" icon="person-add-outline" onPress={openAddFriend} />
+            </View>
+            {list.length > 0 && (
+              <AppText variant="caption" color="textMuted">
+                {list.length} {list.length === 1 ? 'friend' : 'friends'}
+              </AppText>
+            )}
+          </View>
+        }
+        renderItem={({ item }) => (
+          <PersonRow
+            username={item.username}
+            avatarUrl={item.avatar_url}
+            subtitle={`Friends since ${new Date(item.friendsSince).toLocaleDateString(undefined, {
+              month: 'short',
+              year: 'numeric',
+            })}`}
+            onPress={() => router.push(`/user/${item.id}`)}
+          />
+        )}
+        ListEmptyComponent={
+          friends.isLoading ? (
+            <ActivityIndicator color={colors.accentText} />
+          ) : friends.error ? (
+            <EmptyState
+              icon="cloud-offline-outline"
+              title="Couldn’t load your friends"
+              message="Pull down to try again."
+            />
+          ) : (
+            <EmptyState
+              icon="people-outline"
+              title="No friends yet"
+              message="Search for someone by username, or tap a reviewer’s name on any review to see their profile."
+              action={<Button label="Find friends" icon="search" onPress={openAddFriend} />}
+            />
+          )
+        }
+      />
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  content: { padding: spacing.lg, gap: spacing.sm, paddingBottom: spacing.xxl },
+  header: { gap: spacing.xs, marginBottom: spacing.sm },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+});

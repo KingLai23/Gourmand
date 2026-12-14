@@ -1,0 +1,113 @@
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+
+import { reviewKeys } from '@/api/reviews';
+import { useAuth } from '@/lib/auth';
+import { supabase } from '@/lib/supabase';
+import type { PublicProfile } from '@/types/models';
+import { containsPattern } from '@/utils/search';
+
+export type Friend = PublicProfile & { friendsSince: string };
+
+/** Most people a username search returns. */
+export const USER_SEARCH_LIMIT = 20;
+
+export const friendKeys = {
+  all: ['friends'] as const,
+  list: (userId: string | undefined) => ['friends', 'list', userId] as const,
+  search: (userId: string | undefined, query: string) => ['friends', 'search', userId, query] as const,
+};
+
+/** Adding or removing a friend changes the friends list and the friends' reviews feed. */
+function invalidateAfterChange(queryClient: QueryClient) {
+  queryClient.invalidateQueries({ queryKey: friendKeys.all });
+  queryClient.invalidateQueries({ queryKey: [...reviewKeys.all, 'friends'] });
+}
+
+/** Sort people by username, ignoring case. */
+export function byUsername<T extends { username: string }>(a: T, b: T) {
+  return a.username.localeCompare(b.username, undefined, { sensitivity: 'base' });
+}
+
+/** The signed-in user's friends, A–Z. */
+export function useFriends() {
+  const { session } = useAuth();
+  const userId = session?.user.id;
+  return useQuery({
+    queryKey: friendKeys.list(userId),
+    enabled: !!userId,
+    queryFn: async (): Promise<Friend[]> => {
+      // Row-level security only returns the signed-in user's own list.
+      const { data, error } = await supabase
+        .from('friendships')
+        .select('created_at, friend:profiles!friendships_friend_id_fkey(id, username, avatar_url)')
+        .eq('user_id', userId!)
+        .limit(1000);
+      if (error) throw error;
+      return data
+        .flatMap((row) => (row.friend ? [{ ...row.friend, friendsSince: row.created_at }] : []))
+        .sort(byUsername);
+    },
+  });
+}
+
+/** Whether someone is on the signed-in user's friends list (undefined while loading). */
+export function useIsFriend(userId: string | undefined): boolean | undefined {
+  const friends = useFriends();
+  if (!friends.data || !userId) return undefined;
+  return friends.data.some((f) => f.id === userId);
+}
+
+/** People whose username contains the query, A–Z, leaving out the signed-in user. */
+export function useUserSearch(query: string) {
+  const { session } = useAuth();
+  const userId = session?.user.id;
+  const pattern = containsPattern(query);
+  return useQuery({
+    queryKey: friendKeys.search(userId, query.trim().toLowerCase()),
+    enabled: !!userId && pattern !== null,
+    queryFn: async (): Promise<PublicProfile[]> => {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('id, username, avatar_url')
+        .ilike('username', pattern!)
+        .neq('id', userId!)
+        .order('username')
+        .limit(USER_SEARCH_LIMIT);
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
+export function useAddFriend() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (friendId: string) => {
+      // user_id defaults to the signed-in user in the database.
+      const { error } = await supabase.from('friendships').insert({ friend_id: friendId });
+      // Already friends (say, added on another device) is fine.
+      if (error && error.code !== '23505') {
+        throw new Error(
+          error.code === '23514' ? 'You can’t add yourself.' : 'Couldn’t add this friend. Please try again.',
+        );
+      }
+    },
+    onSettled: () => invalidateAfterChange(queryClient),
+  });
+}
+
+export function useRemoveFriend() {
+  const queryClient = useQueryClient();
+  const { session } = useAuth();
+  return useMutation({
+    mutationFn: async (friendId: string) => {
+      const { error } = await supabase
+        .from('friendships')
+        .delete()
+        .eq('user_id', session?.user.id ?? '')
+        .eq('friend_id', friendId);
+      if (error) throw new Error('Couldn’t remove this friend. Please try again.');
+    },
+    onSettled: () => invalidateAfterChange(queryClient),
+  });
+}

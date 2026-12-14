@@ -1,0 +1,42 @@
+import type { ReactNode } from 'react';
+import { ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
+import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
+
+import { useTheme } from '@/theme/ThemeProvider';
+import { spacing } from '@/theme/tokens';
+
+type Props = {
+  children: ReactNode;
+  /** Wrap content in a ScrollView. Leave false for screens that render their own FlatList. */
+  scroll?: boolean;
+  /** Safe-area edges to pad. Tab screens pad the top only; the tab bar handles the bottom. */
+  edges?: Edge[];
+  contentStyle?: ViewStyle;
+};
+
+/** Themed full-screen container with safe-area padding. */
+export function Screen({ children, scroll = false, edges = ['top'], contentStyle }: Props) {
+  const { colors } = useTheme();
+  const content = scroll ? (
+    <ScrollView
+      contentContainerStyle={[styles.content, contentStyle]}
+      keyboardShouldPersistTaps="handled"
+      // iOS 26 headers and tab bars are translucent: start content below them and let it scroll under.
+      contentInsetAdjustmentBehavior="automatic">
+      {children}
+    </ScrollView>
+  ) : (
+    <View style={[styles.content, styles.fill, contentStyle]}>{children}</View>
+  );
+
+  return (
+    <SafeAreaView edges={edges} style={[styles.fill, { backgroundColor: colors.background }]}>
+      {content}
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  content: { padding: spacing.lg, gap: spacing.lg },
+});

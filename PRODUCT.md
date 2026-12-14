@@ -1,0 +1,54 @@
+# Product
+
+<!-- impeccable:product-schema 1 -->
+
+## Platform
+
+adaptive
+
+## Users
+
+People who eat out and want to remember and share where they've been: the owner and their friends, on iPhone and Android. They log a meal soon after visiting (often at the table or on the way home), browse what's good nearby, and see what their friends think.
+
+## Product Purpose
+
+Gourmand is a Letterboxd-style app for restaurants. You rate a place from 0 to 10 (one decimal) for overall, food, service and atmosphere, write up to 500 characters, and add up to 4 photos. Success is a personal, trustworthy record of places that's quick to add to and fun to browse with friends.
+
+## Positioning
+
+Ratings are precise (one decimal, four categories) and come from people you choose to follow, not anonymous crowds or paid listings. Photos come only from reviewers, never from Google.
+
+## Operating Context
+
+Phones, one-handed, often in dim restaurants or on the street. Expo Go during development; Supabase backend; Google sign-in.
+
+## Capabilities and Constraints
+
+- Tabs: Home, Restaurants, You, Friends, Settings.
+- Home: Top rated, Recently reviewed, From your friends; search; "+" writes a review.
+- Restaurants: every place with at least one review, sorted by rating, with filters.
+- Friends are one-way (like following); friends lists are private.
+- One review per person per restaurant; everyone signed in sees all reviews.
+- Settings: light, dark or system appearance, and a user-chosen accent color (default brass).
+- Must keep running in Expo Go: only libraries Expo Go bundles, plus pure-JS packages and font assets.
+
+## Brand Commitments
+
+- Name: Gourmand (renamed from Foodie). Tagline on sign-in: "Fattu Gattu Mattu".
+- The look is "dining room at night", chosen by the user on 2026-12-14. Gloock is used for the "Gourmand" logo only; everything else is Jost.
+- The user can change the accent color; the design must work with any accent.
+
+## Evidence on Hand
+
+Real reviews from the owner (King's Wok House, Pizzeria Libretto), fictional demo restaurants and users from `supabase/seed.sql`, and photos people upload with reviews. No testimonials, press or business figures exist; don't invent any.
+
+## Product Principles
+
+1. Logging a meal should take under a minute.
+2. Scores are the star: make them easy to read at a glance.
+3. Photos are people's own; never fill gaps with stock or Google imagery.
+4. Feel like being at a restaurant, not using a database.
+
+## Accessibility & Inclusion
+
+Text meets WCAG 4.5:1 in both themes. Tap targets are 44 pt (iOS) / 48 dp (Android). The app supports VoiceOver/TalkBack labels and system text scaling.

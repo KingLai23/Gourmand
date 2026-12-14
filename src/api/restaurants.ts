@@ -1,0 +1,163 @@
+import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
+
+import { useAuth } from '@/lib/auth';
+import { supabase } from '@/lib/supabase';
+import type { Restaurant, RestaurantStats, ReviewedCity } from '@/types/models';
+import { buildQueryPlan, type QueryPlan, type RestaurantFilters } from '@/utils/restaurantFilters';
+import { containsPattern } from '@/utils/search';
+
+export const restaurantKeys = {
+  all: ['restaurants'] as const,
+  byId: (id: string | undefined) => ['restaurants', 'byId', id] as const,
+  stats: (id: string | undefined) => ['restaurants', 'stats', id] as const,
+};
+
+export function useRestaurant(id: string | undefined) {
+  return useQuery({
+    queryKey: restaurantKeys.byId(id),
+    enabled: !!id,
+    queryFn: async (): Promise<Restaurant> => {
+      const { data, error } = await supabase.from('restaurants').select('*').eq('id', id!).single();
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
+/** Averages and review count for one restaurant; null when it has no reviews. */
+export function useRestaurantStats(id: string | undefined) {
+  return useQuery({
+    queryKey: restaurantKeys.stats(id),
+    enabled: !!id,
+    queryFn: async (): Promise<RestaurantStats | null> => {
+      const { data, error } = await supabase
+        .from('restaurant_stats')
+        .select('*')
+        .eq('id', id!)
+        .maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
+/** Highest average overall first; more reviews breaks ties. Only restaurants with reviews. */
+export function useTopRated(limit = 10) {
+  return useQuery({
+    queryKey: [...restaurantKeys.all, 'top', limit] as const,
+    queryFn: async (): Promise<RestaurantStats[]> => {
+      const { data, error } = await supabase
+        .from('restaurant_stats')
+        .select('*')
+        .order('avg_overall', { ascending: false })
+        .order('review_count', { ascending: false })
+        .limit(limit);
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
+/** Reviewed restaurants whose name contains the query, best rated first. */
+export function useRestaurantSearch(query: string) {
+  const pattern = containsPattern(query);
+  return useQuery({
+    queryKey: [...restaurantKeys.all, 'search', pattern] as const,
+    enabled: pattern !== null,
+    placeholderData: (previous) => previous, // keep old results on screen while typing
+    queryFn: async (): Promise<RestaurantStats[]> => {
+      const { data, error } = await supabase
+        .from('restaurant_stats')
+        .select('*')
+        .ilike('name', pattern!)
+        .order('avg_overall', { ascending: false })
+        .order('review_count', { ascending: false })
+        .limit(25);
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
+export const RESTAURANT_PAGE_SIZE = 25;
+
+/** Ids of restaurants the user has reviewed (for "Reviewed by me"). */
+async function myRestaurantIds(userId: string): Promise<string[]> {
+  const { data, error } = await supabase.from('reviews').select('restaurant_id').eq('user_id', userId);
+  if (error) throw error;
+  return data.map((r) => r.restaurant_id);
+}
+
+/**
+ * The "reviewed by me" restriction as a list of ids, or null when not filtering by me. Fetched
+ * before the main query is built: Supabase queries run as soon as they're awaited.
+ */
+async function onlyIds(plan: QueryPlan, userId: string | undefined): Promise<string[] | null> {
+  if (!plan.onlyMine) return null;
+  if (!userId) throw new Error('Please sign in again.');
+  const ids = await myRestaurantIds(userId);
+  // A made-up id keeps the query valid (and empty) when the user hasn't reviewed anything yet.
+  return ids.length ? ids : ['00000000-0000-0000-0000-000000000000'];
+}
+
+/** restaurant_stats with the plan's conditions; `head` asks for just the count. */
+function statsQuery(plan: QueryPlan, ids: string[] | null, head = false) {
+  let query = head
+    ? supabase.from('restaurant_stats').select('*', { count: 'exact', head: true })
+    : supabase.from('restaurant_stats').select('*');
+  if (plan.namePattern) query = query.ilike('name', plan.namePattern);
+  if (plan.city) query = query.eq('city', plan.city);
+  for (const [column, min] of plan.atLeast) query = query.gte(column, min);
+  if (ids) query = query.in('id', ids);
+  return query;
+}
+
+/** The Restaurants tab: filtered, sorted, loaded 25 at a time. */
+export function useRestaurantList(filters: RestaurantFilters) {
+  const { session } = useAuth();
+  const userId = session?.user.id;
+  const plan = buildQueryPlan(filters);
+  return useInfiniteQuery({
+    queryKey: [...restaurantKeys.all, 'list', plan, plan.onlyMine ? userId : null] as const,
+    initialPageParam: 0,
+    placeholderData: keepPreviousData, // keep the old list visible while a new filter loads
+    queryFn: async ({ pageParam }): Promise<RestaurantStats[]> => {
+      let query = statsQuery(plan, await onlyIds(plan, userId));
+      for (const o of plan.order) query = query.order(o.column, { ascending: o.ascending, nullsFirst: false });
+      const from = pageParam * RESTAURANT_PAGE_SIZE;
+      const { data, error } = await query.range(from, from + RESTAURANT_PAGE_SIZE - 1);
+      if (error) throw error;
+      return data;
+    },
+    getNextPageParam: (lastPage, pages) =>
+      lastPage.length === RESTAURANT_PAGE_SIZE ? pages.length : undefined,
+  });
+}
+
+/** How many restaurants match (the Filters sheet's "Show N restaurants" button). */
+export function useRestaurantCount(filters: RestaurantFilters) {
+  const { session } = useAuth();
+  const userId = session?.user.id;
+  const plan = buildQueryPlan(filters);
+  return useQuery({
+    queryKey: [...restaurantKeys.all, 'count', plan, plan.onlyMine ? userId : null] as const,
+    placeholderData: keepPreviousData,
+    queryFn: async (): Promise<number> => {
+      const { count, error } = await statsQuery(plan, await onlyIds(plan, userId), true);
+      if (error) throw error;
+      return count ?? 0;
+    },
+  });
+}
+
+/** Cities that have at least one reviewed restaurant, A–Z, with how many. */
+export function useReviewedCities() {
+  return useQuery({
+    queryKey: [...restaurantKeys.all, 'cities'] as const,
+    queryFn: async (): Promise<ReviewedCity[]> => {
+      const { data, error } = await supabase.from('reviewed_cities').select('*').order('city');
+      if (error) throw error;
+      return data;
+    },
+  });
+}

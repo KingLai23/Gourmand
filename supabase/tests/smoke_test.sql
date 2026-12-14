@@ -1,0 +1,272 @@
+-- Gourmand database smoke test. Needs the migration and seed.sql applied.
+-- Run in the Supabase SQL editor (or `npx supabase db query --linked -f supabase/tests/smoke_test.sql`).
+-- Everything runs in one transaction that is rolled back, so no data changes.
+-- Any failed check raises an error naming it; reaching the last line means all checks passed.
+
+begin;
+
+-- ── As the database owner: set-up that normal users can't do ──────────────
+-- A restaurant with no reviews, which must not appear in restaurant_stats.
+insert into public.restaurants (id, google_place_id, name, city)
+values ('a0000000-0000-4000-8000-0000000000ff', 'demo:no-reviews', 'Unreviewed Place', 'Toronto');
+
+-- A new Google sign-up gets a profile with a sanitized default username.
+insert into auth.users (instance_id, id, aud, role, email, raw_user_meta_data,
+                        confirmation_token, recovery_token, email_change_token_new, email_change)
+values ('00000000-0000-0000-0000-000000000000', 'e0000000-0000-4000-8000-000000000001',
+        'authenticated', 'authenticated', 'new@test.foodie.invalid',
+        '{"full_name":"José Álvarez-Smith","picture":"https://example.com/a.png"}', '', '', '', '');
+
+do $$
+declare p record;
+begin
+  select * into p from public.profiles where id = 'e0000000-0000-4000-8000-000000000001';
+  if p is null then raise exception 'FAIL: no profile created on sign-up'; end if;
+  if p.username !~ '^Jos[0-9]{4}$' then raise exception 'FAIL: unexpected default username %', p.username; end if;
+  if p.avatar_url is distinct from 'https://example.com/a.png' then raise exception 'FAIL: avatar not copied'; end if;
+  raise notice 'PASS: profile created on sign-up (%)', p.username;
+end $$;
+
+-- Someone else's friends list, which maya must not be able to see.
+insert into public.friendships (user_id, friend_id)
+values ('d0000000-0000-4000-8000-000000000002', 'd0000000-0000-4000-8000-000000000003');
+
+-- ── As demo user maya_eats ────────────────────────────────────────────────
+select set_config('request.jwt.claims',
+  '{"sub":"d0000000-0000-4000-8000-000000000001","role":"authenticated"}', true);
+set local role authenticated;
+
+do $$
+declare
+  s record;
+  n int;
+  new_id uuid;
+begin
+  -- Stats view: averages rounded to 1 decimal, unreviewed restaurants hidden.
+  select * into s from public.restaurant_stats where id = 'a0000000-0000-4000-8000-000000000001';
+  if s.avg_overall <> 8.9 or s.review_count <> 3 then
+    raise exception 'FAIL: Copper Ladle stats wrong (avg %, count %)', s.avg_overall, s.review_count;
+  end if;
+  if exists (select 1 from public.restaurant_stats where id = 'a0000000-0000-4000-8000-0000000000ff') then
+    raise exception 'FAIL: restaurant with no reviews appears in restaurant_stats';
+  end if;
+  if not exists (select 1 from public.reviewed_cities where city = 'Kingston') then
+    raise exception 'FAIL: reviewed_cities missing Kingston';
+  end if;
+  raise notice 'PASS: restaurant_stats and reviewed_cities';
+
+  -- Ratings must be 0–10.
+  begin
+    insert into public.reviews (restaurant_id, overall, food, service, atmosphere)
+    values ('a0000000-0000-4000-8000-000000000005', 10.5, 5, 5, 5);
+    raise exception 'FAIL: rating 10.5 accepted';
+  exception when check_violation then raise notice 'PASS: rating 10.5 rejected';
+  end;
+  begin
+    insert into public.reviews (restaurant_id, overall, food, service, atmosphere)
+    values ('a0000000-0000-4000-8000-000000000005', 5, -0.1, 5, 5);
+    raise exception 'FAIL: rating -0.1 accepted';
+  exception when check_violation then raise notice 'PASS: rating -0.1 rejected';
+  end;
+
+  -- Review text is capped at 500 characters.
+  begin
+    insert into public.reviews (restaurant_id, overall, food, service, atmosphere, body)
+    values ('a0000000-0000-4000-8000-000000000005', 5, 5, 5, 5, repeat('x', 501));
+    raise exception 'FAIL: 501-character review accepted';
+  exception when string_data_right_truncation then raise notice 'PASS: 501-character review rejected';
+  end;
+
+  -- A valid review: user_id defaults to the signed-in user, 8.25 is stored as 8.3, blank body becomes null.
+  insert into public.reviews (restaurant_id, overall, food, service, atmosphere, body)
+  values ('a0000000-0000-4000-8000-000000000005', 8.25, 8, 7.5, 9, '   ')
+  returning id into new_id;
+  select * into s from public.reviews where id = new_id;
+  if s.user_id <> 'd0000000-0000-4000-8000-000000000001' then raise exception 'FAIL: user_id not defaulted'; end if;
+  if s.overall <> 8.3 then raise exception 'FAIL: 8.25 stored as %', s.overall; end if;
+  if s.body is not null then raise exception 'FAIL: blank body not stored as null'; end if;
+  raise notice 'PASS: valid review created';
+
+  -- 500 characters exactly is fine (update own review; updated_at changes).
+  update public.reviews set body = repeat('y', 500) where id = new_id;
+  raise notice 'PASS: 500-character review accepted';
+
+  -- Photos: up to 4, only from your own folder, no repeats; the newest photo becomes the cover.
+  update public.reviews
+     set photo_paths = array['d0000000-0000-4000-8000-000000000001/photoAAAA1.jpg',
+                             'd0000000-0000-4000-8000-000000000001/photoBBBB2.jpg']
+   where id = new_id;
+  if (select cover_photo_path from public.restaurant_stats where id = 'a0000000-0000-4000-8000-000000000005')
+     is distinct from 'd0000000-0000-4000-8000-000000000001/photoAAAA1.jpg' then
+    raise exception 'FAIL: cover photo is not the newest review''s first photo';
+  end if;
+  raise notice 'PASS: own photos accepted and used as cover';
+  begin
+    update public.reviews
+       set photo_paths = array['d0000000-0000-4000-8000-000000000002/someoneElse1.jpg'] where id = new_id;
+    raise exception 'FAIL: photo from another user''s folder accepted';
+  exception when check_violation then raise notice 'PASS: another user''s photo rejected';
+  end;
+  begin
+    update public.reviews
+       set photo_paths = array['d0000000-0000-4000-8000-000000000001/photoAAAA1.jpg',
+                               'd0000000-0000-4000-8000-000000000001/photoAAAA1.jpg'] where id = new_id;
+    raise exception 'FAIL: repeated photo accepted';
+  exception when check_violation then raise notice 'PASS: repeated photo rejected';
+  end;
+  begin
+    update public.reviews
+       set photo_paths = array(select 'd0000000-0000-4000-8000-000000000001/photoNum' || g || 'xx.jpg'
+                               from generate_series(1, 5) g) where id = new_id;
+    raise exception 'FAIL: 5 photos accepted';
+  exception when check_violation then raise notice 'PASS: 5 photos rejected';
+  end;
+  begin
+    update public.reviews
+       set photo_paths = array['d0000000-0000-4000-8000-000000000001/../../x.jpg'] where id = new_id;
+    raise exception 'FAIL: odd photo path accepted';
+  exception when check_violation then raise notice 'PASS: odd photo path rejected';
+  end;
+
+  -- Storage rules: upload only into your own folder.
+  begin
+    insert into storage.objects (bucket_id, name, owner_id)
+    values ('review-photos', 'd0000000-0000-4000-8000-000000000002/sneaky00.jpg', 'd0000000-0000-4000-8000-000000000001');
+    raise exception 'FAIL: uploaded into another user''s photo folder';
+  exception when insufficient_privilege then raise notice 'PASS: can''t upload into another user''s folder';
+  end;
+  insert into storage.objects (bucket_id, name, owner_id)
+  values ('review-photos', 'd0000000-0000-4000-8000-000000000001/mine0000.jpg', 'd0000000-0000-4000-8000-000000000001');
+  raise notice 'PASS: can upload into own folder';
+
+  -- One review per user per restaurant.
+  begin
+    insert into public.reviews (restaurant_id, overall, food, service, atmosphere)
+    values ('a0000000-0000-4000-8000-000000000001', 5, 5, 5, 5);
+    raise exception 'FAIL: second review of the same restaurant accepted';
+  exception when unique_violation then raise notice 'PASS: duplicate review rejected';
+  end;
+
+  -- Can't post a review as someone else.
+  begin
+    insert into public.reviews (user_id, restaurant_id, overall, food, service, atmosphere)
+    values ('d0000000-0000-4000-8000-000000000002', 'a0000000-0000-4000-8000-000000000007', 5, 5, 5, 5);
+    raise exception 'FAIL: review inserted for another user';
+  exception when insufficient_privilege then raise notice 'PASS: review as another user rejected';
+  end;
+
+  -- Can't edit or delete someone else's review (RLS hides it: 0 rows affected).
+  update public.reviews set overall = 0
+  where user_id = 'd0000000-0000-4000-8000-000000000002';
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FAIL: edited % of another user''s reviews', n; end if;
+  delete from public.reviews where user_id = 'd0000000-0000-4000-8000-000000000002';
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FAIL: deleted % of another user''s reviews', n; end if;
+  raise notice 'PASS: other users'' reviews are read-only';
+
+  -- Can't move a review to another restaurant or owner (column privileges).
+  begin
+    update public.reviews set restaurant_id = 'a0000000-0000-4000-8000-000000000009' where id = new_id;
+    raise exception 'FAIL: review restaurant_id changed';
+  exception when insufficient_privilege then raise notice 'PASS: review restaurant can''t be changed';
+  end;
+
+  -- Can't write restaurants directly (only the places Edge Function can).
+  begin
+    insert into public.restaurants (google_place_id, name) values ('fake', 'Fake Place');
+    raise exception 'FAIL: user inserted a restaurant';
+  exception when insufficient_privilege then raise notice 'PASS: users can''t insert restaurants';
+  end;
+
+  -- Usernames: format checked, unique regardless of case.
+  begin
+    update public.profiles set username = 'ab' where id = 'd0000000-0000-4000-8000-000000000001';
+    raise exception 'FAIL: 2-character username accepted';
+  exception when check_violation then raise notice 'PASS: short username rejected';
+  end;
+  begin
+    update public.profiles set username = 'bad name!' where id = 'd0000000-0000-4000-8000-000000000001';
+    raise exception 'FAIL: username with spaces accepted';
+  exception when check_violation then raise notice 'PASS: invalid username characters rejected';
+  end;
+  begin
+    update public.profiles set username = 'THEO.TASTES' where id = 'd0000000-0000-4000-8000-000000000001';
+    raise exception 'FAIL: duplicate username (different case) accepted';
+  exception when unique_violation then raise notice 'PASS: duplicate username rejected';
+  end;
+  update public.profiles set username = 'maya.new' where id = 'd0000000-0000-4000-8000-000000000001';
+  get diagnostics n = row_count;
+  if n <> 1 then raise exception 'FAIL: could not change own username'; end if;
+  update public.profiles set username = 'hacked' where id = 'd0000000-0000-4000-8000-000000000002';
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FAIL: changed another user''s username'; end if;
+  raise notice 'PASS: username rules';
+
+  -- Friends: add to your own list only, never yourself; friend_reviews shows only friends' reviews.
+  if exists (select 1 from public.friend_reviews()) then
+    raise exception 'FAIL: friend_reviews returned reviews before adding any friends';
+  end if;
+  insert into public.friendships (friend_id) values ('d0000000-0000-4000-8000-000000000002');
+  if (select count(*) from public.friend_reviews())
+     <> (select count(*) from public.reviews where user_id = 'd0000000-0000-4000-8000-000000000002') then
+    raise exception 'FAIL: friend_reviews doesn''t match the friend''s reviews';
+  end if;
+  if exists (select 1 from public.friend_reviews() where user_id <> 'd0000000-0000-4000-8000-000000000002') then
+    raise exception 'FAIL: friend_reviews includes a non-friend''s review';
+  end if;
+  raise notice 'PASS: add a friend and see their reviews';
+  begin
+    insert into public.friendships (friend_id) values ('d0000000-0000-4000-8000-000000000002');
+    raise exception 'FAIL: same friend added twice';
+  exception when unique_violation then raise notice 'PASS: duplicate friend rejected';
+  end;
+  begin
+    insert into public.friendships (friend_id) values ('d0000000-0000-4000-8000-000000000001');
+    raise exception 'FAIL: added yourself as a friend';
+  exception when check_violation then raise notice 'PASS: can''t add yourself';
+  end;
+  begin
+    insert into public.friendships (user_id, friend_id)
+    values ('d0000000-0000-4000-8000-000000000003', 'd0000000-0000-4000-8000-000000000001');
+    raise exception 'FAIL: added a friend to someone else''s list';
+  exception when insufficient_privilege then raise notice 'PASS: can''t change someone else''s list';
+  end;
+  if exists (select 1 from public.friendships where user_id <> 'd0000000-0000-4000-8000-000000000001') then
+    raise exception 'FAIL: can see someone else''s friends list';
+  end if;
+  delete from public.friendships where user_id = 'd0000000-0000-4000-8000-000000000002';
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FAIL: removed a friend from someone else''s list'; end if;
+  delete from public.friendships where friend_id = 'd0000000-0000-4000-8000-000000000002';
+  get diagnostics n = row_count;
+  if n <> 1 then raise exception 'FAIL: couldn''t remove own friend'; end if;
+  raise notice 'PASS: friends lists are private and only yours to change';
+end $$;
+
+-- ── Signed out (anon): no access at all ───────────────────────────────────
+reset role;
+set local role anon;
+
+do $$
+begin
+  begin
+    perform 1 from public.reviews limit 1;
+    raise exception 'FAIL: anon can read reviews';
+  exception when insufficient_privilege then raise notice 'PASS: anon can''t read reviews';
+  end;
+  begin
+    perform 1 from public.restaurant_stats limit 1;
+    raise exception 'FAIL: anon can read restaurant_stats';
+  exception when insufficient_privilege then raise notice 'PASS: anon can''t read restaurant_stats';
+  end;
+  begin
+    perform 1 from public.friendships limit 1;
+    raise exception 'FAIL: anon can read friendships';
+  exception when insufficient_privilege then raise notice 'PASS: anon can''t read friendships';
+  end;
+end $$;
+
+select 'ALL CHECKS PASSED' as result;
+
+rollback;

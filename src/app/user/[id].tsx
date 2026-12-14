@@ -1,0 +1,203 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { ActivityIndicator, Alert, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+
+import { friendKeys, useAddFriend, useIsFriend, useRemoveFriend } from '@/api/friends';
+import { profileKeys, useProfile } from '@/api/profiles';
+import { reviewKeys, useUserReviews } from '@/api/reviews';
+import { AppText } from '@/components/AppText';
+import { Avatar } from '@/components/Avatar';
+import { Button } from '@/components/Button';
+import { EmptyState } from '@/components/EmptyState';
+import { ProfileStats } from '@/components/ProfileStats';
+import { ReviewCard } from '@/components/ReviewCard';
+import { ReviewFilterControls } from '@/components/ReviewFilterControls';
+import { useAuth } from '@/lib/auth';
+import { useTheme } from '@/theme/ThemeProvider';
+import { spacing } from '@/theme/tokens';
+import { profileStats, searchMyReviews } from '@/utils/profileStats';
+import {
+  DEFAULT_REVIEW_FILTERS,
+  applyReviewFilters,
+  isFiltering,
+  type RestaurantReviewFilters,
+} from '@/utils/reviewFilters';
+
+/** Someone else's profile: who they are, their stats and reviews, and adding them as a friend. */
+export default function UserProfileScreen() {
+  const { colors } = useTheme();
+  const queryClient = useQueryClient();
+  const { session } = useAuth();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const profile = useProfile(id);
+  const reviews = useUserReviews(id);
+  const [filters, setFilters] = useState<RestaurantReviewFilters>(DEFAULT_REVIEW_FILTERS);
+  const [refreshing, setRefreshing] = useState(false);
+
+  // Your own profile lives in the You tab.
+  if (id === session?.user.id) return <Redirect href="/profile" />;
+
+  const refresh = async () => {
+    setRefreshing(true);
+    await Promise.all([
+      queryClient.refetchQueries({ queryKey: profileKeys.me(id), type: 'active' }),
+      queryClient.refetchQueries({ queryKey: [...reviewKeys.all, 'user', id], type: 'active' }),
+      queryClient.refetchQueries({ queryKey: friendKeys.all, type: 'active' }),
+    ]);
+    setRefreshing(false);
+  };
+
+  if (profile.isLoading) {
+    return (
+      <View style={[styles.center, { backgroundColor: colors.background }]}>
+        <ActivityIndicator color={colors.accentText} />
+      </View>
+    );
+  }
+
+  const person = profile.data;
+  if (!person) {
+    return (
+      <View style={[styles.center, { backgroundColor: colors.background }]}>
+        <EmptyState
+          icon="person-outline"
+          title="Couldn’t find this person"
+          message={profile.error?.message}
+          action={<Button label="Go back" variant="secondary" onPress={() => router.back()} />}
+        />
+      </View>
+    );
+  }
+
+  const all = reviews.data ?? [];
+  const stats = profileStats(all);
+  // Search covers the restaurant's name and city and the review text; then the chips and the sort.
+  const shown = applyReviewFilters(searchMyReviews(all, filters.query), filters);
+  const memberSince = new Date(person.created_at).toLocaleDateString(undefined, {
+    month: 'long',
+    year: 'numeric',
+  });
+
+  return (
+    <ScrollView
+      style={{ backgroundColor: colors.background }}
+      contentContainerStyle={styles.content}
+      contentInsetAdjustmentBehavior="automatic"
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accentText} />
+      }>
+      <View style={styles.header}>
+        <Avatar uri={person.avatar_url} name={person.username} size={72} />
+        <View style={styles.identity}>
+          <AppText variant="title" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+            {person.username}
+          </AppText>
+          <AppText variant="caption" color="textMuted">
+            Member since {memberSince}
+          </AppText>
+        </View>
+      </View>
+
+      <FriendButton userId={person.id} username={person.username} />
+
+      <ProfileStats stats={stats} loading={reviews.isLoading} />
+
+      <View style={styles.section}>
+        <AppText variant="heading" accessibilityRole="header">
+          Reviews
+        </AppText>
+
+        {all.length > 1 && (
+          <ReviewFilterControls
+            filters={filters}
+            onChange={(patch) => setFilters((f) => ({ ...f, ...patch }))}
+            placeholder={`Search ${person.username}’s reviews`}
+            shownCount={shown.length}
+            totalCount={all.length}
+          />
+        )}
+
+        {reviews.isLoading ? (
+          <ActivityIndicator color={colors.accentText} />
+        ) : reviews.error ? (
+          <EmptyState
+            icon="cloud-offline-outline"
+            title="Couldn’t load their reviews"
+            message="Pull down to try again."
+          />
+        ) : all.length === 0 ? (
+          <EmptyState icon="create-outline" title="No reviews yet" />
+        ) : shown.length === 0 && isFiltering(filters) ? (
+          <EmptyState
+            icon="funnel-outline"
+            title="No reviews match"
+            message="Try fewer filters, a restaurant name, a city or a word from a review."
+            action={
+              <Button
+                label="Clear filters"
+                variant="secondary"
+                onPress={() => setFilters((f) => ({ ...DEFAULT_REVIEW_FILTERS, sort: f.sort }))}
+              />
+            }
+          />
+        ) : (
+          <>
+            {shown.map((r) => (
+              <ReviewCard
+                key={r.id}
+                review={r}
+                restaurantName={r.restaurant?.name ?? 'A restaurant'}
+                onPress={() => router.push(`/restaurant/${r.restaurant_id}`)}
+              />
+            ))}
+          </>
+        )}
+      </View>
+    </ScrollView>
+  );
+}
+
+/** "Add friend", or "Friends" (tap to remove, after a confirm). */
+function FriendButton({ userId, username }: { userId: string; username: string }) {
+  const isFriend = useIsFriend(userId);
+  const add = useAddFriend();
+  const remove = useRemoveFriend();
+
+  const onError = (e: Error) => Alert.alert('Something went wrong', e.message);
+
+  if (isFriend) {
+    return (
+      <Button
+        label="Friends"
+        icon="checkmark"
+        variant="secondary"
+        loading={remove.isPending}
+        onPress={() =>
+          Alert.alert(`Remove ${username} from your friends?`, 'Their reviews will no longer show on Home.', [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Remove', style: 'destructive', onPress: () => remove.mutate(userId, { onError }) },
+          ])
+        }
+      />
+    );
+  }
+  return (
+    <Button
+      label="Add friend"
+      icon="person-add-outline"
+      loading={add.isPending || isFriend === undefined}
+      onPress={() => add.mutate(userId, { onError })}
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 },
+  content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl },
+  header: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
+  identity: { flex: 1, gap: 2 },
+  section: { gap: spacing.md, marginTop: spacing.sm },
+});

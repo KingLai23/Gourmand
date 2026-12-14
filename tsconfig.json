@@ -1,0 +1,24 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "types": ["jest"],
+    "paths": {
+      "@/*": [
+        "./src/*"
+      ],
+      "@/assets/*": [
+        "./assets/*"
+      ]
+    }
+  },
+  "include": [
+    "**/*.ts",
+    "**/*.tsx",
+    ".expo/types/**/*.ts",
+    "expo-env.d.ts"
+  ],
+  // Replaces the base config's exclude list, so node_modules is repeated here.
+  // Edge Function entry points run on Deno and are type-checked by Supabase at deploy time.
+  "exclude": ["node_modules", "supabase/functions/*/index.ts"]
+}

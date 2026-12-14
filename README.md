@@ -1,0 +1,120 @@
+# Gourmand
+
+A Letterboxd-style app for rating restaurants from 0 to 10. Built with Expo (React Native) and Supabase, for Android and iOS, and runs in Expo Go.
+
+**What it does**
+
+- **Sign in with Google.** Each user gets a profile with a username they can change.
+- **Reviews:** an overall score plus food, service and atmosphere (0.0–10.0, one decimal), up to 500 characters of text, the visit date, and up to 4 photos (camera or library). One review per person per restaurant; edit or delete it any time.
+- **Home:** Top Rated posters, then the latest reviews from everyone and from your friends (each a row that scrolls sideways), and search. The **+** button writes a review.
+- **Restaurant pages:** average scores, the spread of ratings, everyone's reviews and photos, and a link to Maps.
+- **Restaurants tab:** every reviewed place, sorted by rating, with filters for name, city, minimum scores, number of reviews and "reviewed by me", plus other sort orders.
+- **You:** your stats (reviews, average score, top city) and all your reviews.
+- **Friends:** everyone you've added. Find people by username with **Add friend**, or tap a reviewer's name or picture on any review to open their profile and add them there. Adding is one way, like following: no requests to accept, and your list is private to you.
+- **Settings:** light / dark / system appearance, any accent color, and sign out.
+
+## Run the app
+
+```
+npm install
+npx expo start
+```
+
+Scan the QR code with Expo Go (Android) or the Camera app (iPhone).
+
+**Google sign-in in Expo Go needs tunnel mode:** run `npm run start:tunnel` (or `npx expo start --tunnel`) instead. Without it, the app's return address contains your PC's IP address (`exp://192.168.x.x:8081/…`). Supabase won't redirect to IP addresses, so after picking a Google account you'd land on a dead `localhost:3000` page. Tunnel mode serves the app from a hostname (`…on.expo.app`), over HTTPS, so the return address is `exps://…on.expo.app/--/auth/callback`. Supabase's **Redirect URLs** therefore need `exps://**` as well as `exp://**` and `foodhallto://**`. Standalone builds use `foodhallto://` and don't need the tunnel.
+
+> **Windows:** if PowerShell says "running scripts is disabled", run this once:
+> `Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned`,
+> or use `npx.cmd` / `npm.cmd` in place of `npx` / `npm`.
+
+## Set up the database (Supabase)
+
+### 1. Create the project
+1. Sign up at [supabase.com](https://supabase.com) (free) and create a new project. Save the database password somewhere safe; you won't need to share it.
+2. Go to **Project Settings → API Keys**. Copy the **Project URL** and the **publishable** key (or the legacy **anon** key; either works).
+3. Copy `.env.example` to `.env.local` and paste them in:
+   ```
+   EXPO_PUBLIC_SUPABASE_URL=https://abcdefghijklmnop.supabase.co
+   EXPO_PUBLIC_SUPABASE_ANON_KEY=sb_publishable_...
+   ```
+   These two values are public (they ship inside the app). **Never** put the `service_role` / secret key in this file.
+
+### 2. Create the tables
+From the project folder:
+
+```
+npx supabase login                         # opens your browser once
+npx supabase link --project-ref abcdefghijklmnop   # the ID in your Project URL
+npm run db:push                            # creates the tables, views and security rules
+npm run db:seed                            # optional: 10 demo restaurants, 18 demo reviews
+npm run db:test                            # checks the security rules; ends with ALL CHECKS PASSED
+```
+
+No CLI? Paste `supabase/migrations/*_init.sql`, then `supabase/seed.sql`, then `supabase/tests/smoke_test.sql` into the dashboard's **SQL Editor** and run each one.
+
+The demo data is made up (the restaurants are fictional). Remove it any time with `npm run db:remove-demo`.
+
+After changing the schema, refresh the app's TypeScript types with `npm run db:types`.
+
+## Restaurant search (Google Places)
+
+The review form searches Google Places through the `places` Edge Function (`supabase/functions/places/`). The Google key lives only in Supabase, never in the app. The function also saves the chosen restaurant, so names and addresses always come from Google.
+
+1. In Google Cloud (same project as sign-in), make sure a **billing account** is linked. Google's free monthly credit covers personal use.
+2. **APIs & Services → Library**: enable **Places API (New)**.
+3. **APIs & Services → Credentials → Create credentials → API key**. Edit the key: under **API restrictions**, choose **Restrict key** and tick only **Places API (New)**. Leave application restrictions at **None**, because Supabase's servers call it.
+4. Store it in Supabase (in your own terminal; don't paste the key anywhere else):
+   ```
+   npx supabase secrets set GOOGLE_PLACES_KEY=your-key-here
+   ```
+
+Redeploy the function after changing it:
+
+```
+npx supabase functions deploy places --use-api --no-verify-jwt
+```
+
+`--no-verify-jwt` is intentional: the function checks the signed-in user itself, which works with Supabase's new signing keys.
+
+## What's in the database
+
+| Object | What it holds |
+|---|---|
+| `profiles` | One row per user, created automatically on first sign-in. Username: 3–20 letters, digits, `_` or `.`, unique ignoring case. |
+| `restaurants` | One row per Google Place. Written only by the server (the `places` Edge Function), so names and addresses come from Google. |
+| `reviews` | Overall, food, service and atmosphere scores (0.0–10.0, one decimal), up to 500 characters of text, the visit date and up to 4 photo paths. One review per user per restaurant. |
+| `restaurant_stats` (view) | Average scores, review counts and a cover photo (first photo of the newest review that has one). Only restaurants with at least one review appear. |
+| Storage bucket `review-photos` | Review photos, private to signed-in users. Each user uploads to their own folder (`<user id>/…jpg`). Photos are shrunk to 1600 px JPEG on the phone first, which also removes location data. |
+| `reviewed_cities` (view) | Cities with reviewed restaurants, for the location filter. |
+
+**Who can do what**
+
+- Signed-out visitors can't see anything.
+- Signed-in users can read every profile, restaurant and review.
+- Users can only change their own username and their own reviews, and can't move a review to another restaurant.
+- Users can only upload photos to, and delete photos from, their own folder, and a review can only list its author's photos.
+- Nobody can add restaurants directly from the app.
+
+## Project layout
+
+```
+src/app/          Screens (Expo Router): (tabs)/ Home, Restaurants, You (profile.tsx), Settings
+src/components/   Shared UI
+src/theme/        Light/dark tokens, accent color, ThemeProvider
+src/api/          Data hooks (React Query): reviews, restaurants, profiles, places
+src/hooks/        Small shared hooks (debounce, Restaurants filters)
+src/lib/          Supabase client, Google sign-in, review photo upload
+src/types/        Database types (db.ts is generated; models.ts has short names)
+src/utils/        Pure helpers with tests: ratings, colors, validation, filters, dates, photos
+supabase/         Migrations, seed data, smoke test, Edge Functions
+```
+
+## Checks
+
+```
+npm run typecheck
+npm run lint
+npm test
+npm run db:test     # database smoke test against the live project (rolled back)
+```
