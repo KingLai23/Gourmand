@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { Screen } from '@/components/Screen';
+import { Wordmark } from '@/components/Wordmark';
 import { useAuth } from '@/lib/auth';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import { spacing } from '@/theme/tokens';
@@ -29,9 +30,7 @@ export default function SignInScreen() {
   return (
     <Screen edges={['top', 'bottom']} contentStyle={styles.content}>
       <View style={styles.hero}>
-        <AppText variant="wordmark" style={styles.wordmark} accessibilityRole="header">
-          Gourmand
-        </AppText>
+        <Wordmark size={44} />
         <AppText color="textSecondary" style={styles.center}>
           Fattu Gattu Mattu
         </AppText>
@@ -63,5 +62,4 @@ const styles = StyleSheet.create({
   content: { justifyContent: 'center' },
   hero: { alignItems: 'center', gap: spacing.sm, marginBottom: spacing.xl },
   center: { textAlign: 'center' },
-  wordmark: { fontSize: 36, lineHeight: 44 },
 });

@@ -8,13 +8,13 @@ import { PhotoStrip } from '@/components/PhotoStrip';
 import { RatingBadge } from '@/components/RatingBadge';
 import { ReviewPhoto } from '@/components/ReviewPhoto';
 import { useTheme } from '@/theme/ThemeProvider';
-import { radius, spacing } from '@/theme/tokens';
+import { fonts, radius, spacing } from '@/theme/tokens';
 import type { Review } from '@/types/models';
 import { formatVisitDate } from '@/utils/date';
-import { formatRating } from '@/utils/rating';
+import { formatRating, ratingColor } from '@/utils/rating';
 
 /** Width of a compact card in Home's sideways rows. */
-export const COMPACT_REVIEW_WIDTH = 280;
+export const COMPACT_REVIEW_WIDTH = 290;
 
 type Props = {
   review: Review;
@@ -25,19 +25,22 @@ type Props = {
    * name moves under it; without (profiles), only the restaurant shows.
    */
   restaurantName?: string;
+  /** The restaurant's city, shown with a pin beside the visit date. */
+  city?: string | null;
   isMine?: boolean;
   onPress?: () => void;
   /** Open the author's profile when their picture or name is tapped. */
   onAuthorPress?: () => void;
-  /** A fixed-width card with shorter text and smaller photos, for sideways rows. */
+  /** A fixed-width card with shorter text and a photo banner, for sideways rows. */
   compact?: boolean;
 };
 
-/** One review: who (or where), when, the four scores and the text. */
+/** One review: where (or who), when, the four scores and the text. */
 export function ReviewCard({
   review,
   author,
   restaurantName,
+  city,
   isMine,
   onPress,
   onAuthorPress,
@@ -51,6 +54,7 @@ export function ReviewCard({
   // On a restaurant page the heading is the author's name, so it opens their profile too.
   const headingIsAuthor = !restaurantName && !!author;
   const authorLink = onAuthorPress && author ? `View ${author.username}’s profile` : undefined;
+  const showAuthorLine = !!restaurantName && !!author;
 
   return (
     <Pressable
@@ -74,64 +78,67 @@ export function ReviewCard({
           onError={() => setBannerFailed(true)}
         />
       )}
+
       <View style={styles.header}>
-        {author &&
+        {headingIsAuthor &&
           (authorLink ? (
-            <Pressable
-              onPress={onAuthorPress}
-              hitSlop={6}
-              accessibilityRole="link"
-              accessibilityLabel={authorLink}>
-              <Avatar uri={author.avatar_url} name={author.username} />
+            <Pressable onPress={onAuthorPress} hitSlop={6} accessibilityRole="link" accessibilityLabel={authorLink}>
+              <Avatar uri={author.avatar_url} name={author.username} size={40} />
             </Pressable>
           ) : (
-            <Avatar uri={author.avatar_url} name={author.username} />
+            <Avatar uri={author.avatar_url} name={author.username} size={40} />
           ))}
         <View style={styles.flex}>
           <View style={styles.nameRow}>
             <AppText
-              variant="label"
-              numberOfLines={1}
+              variant="subheading"
+              numberOfLines={2}
               style={styles.shrink}
               onPress={headingIsAuthor ? onAuthorPress : undefined}
-              accessibilityRole={headingIsAuthor && authorLink ? 'link' : undefined}>
+              accessibilityRole={headingIsAuthor && authorLink ? 'link' : 'header'}>
               {heading}
             </AppText>
             {isMine && (
               <View style={[styles.youPill, { backgroundColor: colors.accent }]}>
-                <AppText variant="caption" style={{ color: colors.onAccent }}>
-                  You
-                </AppText>
+                <AppText style={[styles.youText, { color: colors.onAccent }]}>You</AppText>
               </View>
             )}
+            {/* On a restaurant page, tapping your own review edits it. */}
+            {isMine && onPress && !restaurantName && (
+              <Ionicons name="create-outline" size={18} color={colors.textMuted} />
+            )}
           </View>
-          <AppText variant="caption" color="textMuted" numberOfLines={1}>
-            {restaurantName && author ? (
-              <>
-                <AppText
-                  variant="caption"
-                  color="textMuted"
-                  onPress={onAuthorPress}
-                  accessibilityRole={authorLink ? 'link' : undefined}>
-                  {author.username}
-                </AppText>
-                {' · '}
-              </>
-            ) : null}
-            Visited {formatVisitDate(review.visited_on)}
-          </AppText>
+
+          {showAuthorLine && (
+            <Pressable
+              onPress={onAuthorPress}
+              disabled={!onAuthorPress}
+              hitSlop={6}
+              accessibilityRole={authorLink ? 'link' : undefined}
+              accessibilityLabel={authorLink}
+              style={styles.authorRow}>
+              <Avatar uri={author.avatar_url} name={author.username} size={20} />
+              <AppText variant="caption" color="textSecondary" numberOfLines={1} style={styles.shrink}>
+                {author.username}
+              </AppText>
+            </Pressable>
+          )}
+
+          <View style={styles.metaRow}>
+            {city ? <Ionicons name="location" size={13} color={colors.textMuted} /> : null}
+            <AppText variant="caption" color="textMuted" numberOfLines={1} style={styles.shrink}>
+              {city ? `${city} · ` : ''}Visited {formatVisitDate(review.visited_on)}
+            </AppText>
+          </View>
         </View>
-        <RatingBadge value={review.overall} />
-        {/* On a restaurant page, tapping your own review edits it. */}
-        {isMine && onPress && !restaurantName && (
-          <Ionicons name="create-outline" size={18} color={colors.textMuted} />
-        )}
+        <RatingBadge value={review.overall} size="md" showLabel style={styles.badge} />
       </View>
 
-      <AppText variant="caption" color="textSecondary" style={styles.scores} numberOfLines={compact ? 1 : undefined}>
-        Food {formatRating(review.food)} · Service {formatRating(review.service)} · Atmosphere{' '}
-        {formatRating(review.atmosphere)}
-      </AppText>
+      <View style={styles.bars}>
+        <ScoreBar label="Food" value={review.food} />
+        <ScoreBar label="Service" value={review.service} />
+        <ScoreBar label="Atmosphere" value={review.atmosphere} />
+      </View>
 
       {review.body && (
         <AppText style={styles.body} numberOfLines={compact ? 4 : undefined}>
@@ -139,30 +146,57 @@ export function ReviewCard({
         </AppText>
       )}
 
-      {!compact && <PhotoStrip paths={review.photo_paths} caption={heading} />}
+      {!compact && <PhotoStrip paths={review.photo_paths} caption={heading} size={88} tilted />}
     </Pressable>
+  );
+}
+
+/** One category score: label and number over a short bar in the score's band color. */
+function ScoreBar({ label, value }: { label: string; value: number }) {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.bar} accessible accessibilityLabel={`${label} ${formatRating(value)} out of 10`}>
+      <View style={styles.barLabels}>
+        <AppText style={[styles.barLabel, { color: colors.textSecondary }]} numberOfLines={1}>
+          {label}
+        </AppText>
+        <AppText style={[styles.barValue, { color: colors.text }]}>{formatRating(value)}</AppText>
+      </View>
+      <View style={[styles.track, { backgroundColor: colors.surfaceRaised }]}>
+        <View style={[styles.fill, { width: `${value * 10}%`, backgroundColor: ratingColor(value) }]} />
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    gap: spacing.sm,
-    padding: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
+    gap: spacing.sm + 2,
+    padding: spacing.md + 2,
+    borderRadius: radius.lg,
+    borderWidth: 1,
   },
   compact: { width: COMPACT_REVIEW_WIDTH, overflow: 'hidden' },
   banner: {
     height: 120,
-    marginTop: -spacing.md,
-    marginHorizontal: -spacing.md,
-    marginBottom: spacing.xs,
+    marginTop: -(spacing.md + 2),
+    marginHorizontal: -(spacing.md + 2),
   },
-  header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  flex: { flex: 1 },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  header: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
+  flex: { flex: 1, gap: 3 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   shrink: { flexShrink: 1 },
-  youPill: { paddingHorizontal: 6, paddingVertical: 1, borderRadius: radius.pill },
-  scores: { fontVariant: ['tabular-nums'] },
+  authorRow: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  badge: { marginTop: 2 },
+  youPill: { paddingHorizontal: 7, paddingVertical: 1, borderRadius: radius.pill },
+  youText: { fontFamily: fonts.semibold, fontSize: 11, lineHeight: 15 },
+  bars: { flexDirection: 'row', gap: spacing.md },
+  bar: { flex: 1, gap: 5 },
+  barLabels: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 4 },
+  barLabel: { flexShrink: 1, fontFamily: fonts.medium, fontSize: 12, lineHeight: 16 },
+  barValue: { fontFamily: fonts.semibold, fontSize: 12, lineHeight: 16, fontVariant: ['tabular-nums'] },
+  track: { height: 5, borderRadius: radius.pill, overflow: 'hidden' },
+  fill: { height: '100%', borderRadius: radius.pill },
   body: { lineHeight: 22 },
 });

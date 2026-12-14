@@ -59,3 +59,15 @@ export function ensureContrast(fg: string, bg: string, minRatio = 4.5): string {
   }
   return toHex(target);
 }
+
+/** Mix two colors: t = 0 gives `a`, t = 1 gives `b`. */
+export function mixColors(a: string, b: string, t: number): string {
+  const x = toRgb(a);
+  const y = toRgb(b);
+  return toHex([0, 1, 2].map((i) => x[i] + (y[i] - x[i]) * t) as [number, number, number]);
+}
+
+/** A darker shade of a color, for the raised edge under buttons and badges. */
+export function deepen(hex: string, amount = 0.25): string {
+  return mixColors(hex, '#000000', amount);
+}

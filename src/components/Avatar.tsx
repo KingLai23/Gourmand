@@ -3,10 +3,11 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { useTheme } from '@/theme/ThemeProvider';
+import { fonts } from '@/theme/tokens';
 
 type Props = { uri: string | null | undefined; name: string; size?: number };
 
-/** A round profile picture, or the first letter of the username when there isn't one. */
+/** A round profile picture, or the username's first letter on the accent when there isn't one. */
 export function Avatar({ uri, name, size = 36 }: Props) {
   const { colors } = useTheme();
   const shape = { width: size, height: size, borderRadius: size / 2 };
@@ -22,11 +23,12 @@ export function Avatar({ uri, name, size = 36 }: Props) {
     );
   }
   return (
-    <View style={[shape, styles.fallback, { backgroundColor: colors.surfaceRaised }]}>
+    <View style={[shape, styles.fallback, { backgroundColor: colors.accent }]}>
       <AppText
-        variant={size >= 56 ? 'title' : 'label'}
-        color="textSecondary"
-        style={size >= 56 ? { fontSize: size * 0.42, lineHeight: size * 0.5 } : undefined}>
+        style={[
+          styles.initial,
+          { color: colors.onAccent, fontSize: Math.round(size * 0.46), lineHeight: Math.round(size * 0.6) },
+        ]}>
         {name.charAt(0).toUpperCase()}
       </AppText>
     </View>
@@ -35,4 +37,5 @@ export function Avatar({ uri, name, size = 36 }: Props) {
 
 const styles = StyleSheet.create({
   fallback: { alignItems: 'center', justifyContent: 'center' },
+  initial: { fontFamily: fonts.bold },
 });

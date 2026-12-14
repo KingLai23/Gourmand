@@ -9,12 +9,14 @@ import { restaurantKeys, useRestaurantSearch, useTopRated } from '@/api/restaura
 import { friendKeys, useFriends } from '@/api/friends';
 import { reviewKeys, useFriendReviews, useRecentReviews, type FeedReview } from '@/api/reviews';
 import { AppText } from '@/components/AppText';
+import { useTabBarInset } from '@/components/FloatingTabBar';
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
 import { RestaurantCard } from '@/components/RestaurantCard';
 import { ReviewCard } from '@/components/ReviewCard';
 import { SearchBar } from '@/components/SearchBar';
 import { Section } from '@/components/Section';
+import { TopBar } from '@/components/TopBar';
 import { TopRatedMenu } from '@/components/TopRatedMenu';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useOpenProfile } from '@/hooks/useOpenProfile';
@@ -22,11 +24,13 @@ import { useAuth } from '@/lib/auth';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/tokens';
 import type { RestaurantStats } from '@/types/models';
+import { deepen } from '@/utils/color';
 
 const openRestaurant = (r: { id: string | null }) => r.id && router.push(`/restaurant/${r.id}`);
 
 export default function HomeScreen() {
   const { colors } = useTheme();
+  const tabInset = useTabBarInset();
   const queryClient = useQueryClient();
   const [query, setQuery] = useState('');
   const debounced = useDebouncedValue(query, 300);
@@ -46,7 +50,7 @@ export default function HomeScreen() {
   return (
     <SafeAreaView edges={['top']} style={[styles.flex, { backgroundColor: colors.background }]}>
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingBottom: tabInset }]}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         contentInsetAdjustmentBehavior="automatic"
@@ -54,9 +58,7 @@ export default function HomeScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accentText} />
         }>
         <View style={styles.top}>
-          <AppText variant="wordmark" accessibilityRole="header">
-            Gourmand
-          </AppText>
+          <TopBar />
 
           <View style={styles.searchRow}>
             <SearchBar value={query} onChangeText={setQuery} />
@@ -66,9 +68,14 @@ export default function HomeScreen() {
               onPress={() => router.push('/review/new')}
               style={({ pressed }) => [
                 styles.addButton,
-                { backgroundColor: colors.accent, opacity: pressed ? 0.8 : 1 },
+                {
+                  backgroundColor: colors.accent,
+                  borderBottomColor: deepen(colors.accent, 0.3),
+                  borderBottomWidth: pressed ? 1 : 3,
+                  transform: [{ translateY: pressed ? 2 : 0 }],
+                },
               ]}>
-              <Ionicons name="add" size={26} color={colors.onAccent} />
+              <Ionicons name="add" size={22} color={colors.onAccent} />
             </Pressable>
           </View>
         </View>
@@ -189,6 +196,7 @@ function ReviewRow({ reviews }: { reviews: FeedReview[] }) {
           review={r}
           author={r.author}
           restaurantName={r.restaurant?.name ?? 'A restaurant'}
+          city={r.restaurant?.city}
           isMine={r.user_id === session?.user.id}
           onPress={() => openRestaurant({ id: r.restaurant_id })}
           onAuthorPress={() => openProfile(r.user_id)}
@@ -256,8 +264,8 @@ const styles = StyleSheet.create({
   top: { gap: spacing.md },
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   addButton: {
-    width: 44,
-    height: 44,
+    width: 42,
+    height: 42,
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',

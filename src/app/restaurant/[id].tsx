@@ -104,7 +104,9 @@ export default function RestaurantDetailScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accentText} />}>
         <RestaurantHero paths={photos} />
         <View style={styles.header}>
-          <AppText variant="title">{place.name}</AppText>
+          <AppText variant="title" style={styles.name}>
+            {place.name}
+          </AppText>
           {place.address && (
             <Pressable
               onPress={openMaps}
@@ -212,6 +214,7 @@ export default function RestaurantDetailScreen() {
 }
 
 const styles = StyleSheet.create({
+  name: { fontSize: 22, lineHeight: 28 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl },
   content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl },
   header: { gap: spacing.xs },

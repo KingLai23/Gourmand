@@ -15,7 +15,7 @@ export function SearchBar({ value, onChangeText, placeholder = 'Search restauran
   const { colors } = useTheme();
   return (
     <View style={[styles.container, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-      <Ionicons name="search" size={18} color={colors.textMuted} />
+      <Ionicons name="search" size={17} color={colors.textSecondary} />
       <TextInput
         value={value}
         onChangeText={onChangeText}
@@ -47,10 +47,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    paddingHorizontal: spacing.md,
-    minHeight: 44,
+    paddingHorizontal: spacing.md + 2,
+    minHeight: 42,
     borderRadius: radius.pill,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
   },
-  input: { flex: 1, fontFamily: fonts.regular, fontSize: 16, paddingVertical: 0 },
+  input: { flex: 1, fontFamily: fonts.regular, fontSize: 15, paddingVertical: 0, minHeight: 40 },
 });

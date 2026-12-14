@@ -1,69 +1,77 @@
 ---
 name: Gourmand
-description: Dining room at night. A restaurant-review app that reads like a good menu after dark.
+description: A warm, playful food diary. Cream paper, tomato-red ink, scores stuck on like stickers.
 colors:
-  dark-background: "#17110F"
-  dark-surface: "#211916"
-  dark-surface-raised: "#2D231F"
-  dark-border: "#3A2E28"
-  dark-text: "#F3EBDD"
-  dark-text-secondary: "#CDBFAE"
-  dark-text-muted: "#A69585"
-  light-background: "#F5EFE6"
-  light-surface: "#FFFCF7"
-  light-surface-raised: "#EAE1D4"
-  light-border: "#DDD2C2"
-  light-text: "#1F1714"
-  light-text-secondary: "#57483F"
-  light-text-muted: "#6F6055"
-  accent-default: "#C9A45C"
-  on-accent: "#17110F"
+  light-background: "#F8EEE1"
+  light-surface: "#FFFAF2"
+  light-surface-raised: "#F0E3D0"
+  light-border: "#E8D9C4"
+  light-text: "#221A15"
+  light-text-secondary: "#5A4F46"
+  light-text-muted: "#6E6359"
+  dark-background: "#141312"
+  dark-surface: "#1E1C1A"
+  dark-surface-raised: "#2A2725"
+  dark-border: "#34302D"
+  dark-text: "#F6EFE6"
+  dark-text-secondary: "#C8BFB4"
+  dark-text-muted: "#A0968B"
+  accent-default: "#D33C24"
+  on-accent: "#FFFFFF"
   danger-dark: "#E5484D"
   danger-light: "#C2373C"
-  rating-low: "#E5484D"
-  rating-mid: "#F5A524"
-  rating-good: "#7BD389"
-  rating-great: "#00C030"
+  rating-skip: "#E5484D"
+  rating-fine: "#F5A524"
+  rating-solid: "#7BD389"
+  rating-legendary: "#00C030"
 typography:
   wordmark:
-    fontFamily: "Gloock"
+    fontFamily: "Fraunces"
     fontSize: "26px"
-    fontWeight: 400
+    fontWeight: 800
+    fontStyle: italic
     lineHeight: "32px"
   title:
-    fontFamily: "Jost"
-    fontSize: "28px"
-    fontWeight: 600
-    lineHeight: "36px"
+    fontFamily: "DM Sans"
+    fontSize: "26px"
+    fontWeight: 700
+    lineHeight: "32px"
   heading:
-    fontFamily: "Jost"
-    fontSize: "20px"
-    fontWeight: 600
-    lineHeight: "27px"
+    fontFamily: "DM Sans"
+    fontSize: "19px"
+    fontWeight: 700
+    lineHeight: "25px"
   subheading:
-    fontFamily: "Jost"
-    fontSize: "17px"
-    fontWeight: 500
-    lineHeight: "23px"
-  body:
-    fontFamily: "Jost"
+    fontFamily: "DM Sans"
     fontSize: "16px"
-    fontWeight: 400
-    lineHeight: "23px"
-  label:
-    fontFamily: "Jost"
+    fontWeight: 600
+    lineHeight: "21px"
+  body:
+    fontFamily: "DM Sans"
     fontSize: "15px"
-    fontWeight: 500
-    lineHeight: "20px"
-  caption:
-    fontFamily: "Jost"
-    fontSize: "13px"
     fontWeight: 400
-    lineHeight: "18px"
+    lineHeight: "22px"
+  label:
+    fontFamily: "DM Sans"
+    fontSize: "14px"
+    fontWeight: 500
+    lineHeight: "19px"
+  caption:
+    fontFamily: "DM Sans"
+    fontSize: "12px"
+    fontWeight: 400
+    lineHeight: "17px"
+  overline:
+    fontFamily: "DM Sans"
+    fontSize: "10px"
+    fontWeight: 600
+    lineHeight: "13px"
+    letterSpacing: "1.1px"
 rounded:
   sm: "6px"
   md: "12px"
-  lg: "16px"
+  lg: "20px"
+  xl: "28px"
   pill: "999px"
 spacing:
   xs: "4px"
@@ -76,51 +84,75 @@ spacing:
 
 # Gourmand design system
 
-Source of truth in code: `src/theme/tokens.ts` (colors, `fonts`, `typography`, spacing, radius) and `src/theme/ThemeProvider.tsx` (accent handling).
-
 ## Overview
 
-A restaurant after dark: espresso walls, linen tablecloths, brass fittings, and a menu you read by candlelight. Dark mode is the room at night; light mode is the same room by day. The signature is the **menu**: Home's top-rated list is set like a printed menu, with a number, the name, a dotted leader and the score where the price would be.
+A food diary kept on cream paper. Light mode is the page by day. Dark mode is the same page at night: near-black, with cream text. The user supplied the mockups on 2026-12-14 (light and dark Settings and You pages) and asked for the look across the whole app.
+
+Two details carry the look (the type is deliberately plain; see Typography):
+
+- **Stickers.** Score badges, filled buttons and swatches sit on a darker bottom edge. Badges are turned a few degrees, like a sticker slapped on.
+- **Tickets.** The stats card on profiles is cut like a ticket, with dashed tear lines and a notch on each side.
 
 ## Colors
 
-- **Strategy: restrained.** Warm neutrals tinted from the room, plus one accent (brass by default). The accent marks actions, selection, ranks and links. Users can change it in Settings, so nothing may depend on it being brass.
-- Use `accent` for filled controls and `accentText` for accent-colored text, icons and outlines. `accentText` is the accent adjusted to 4.5:1 against the background, so brass reads darker in light mode.
-- Text roles: `text` for primary, `textSecondary` for supporting, `textMuted` for metadata. All three pass 4.5:1 on background, surface and surfaceRaised in both themes.
-- Scores use the rating scale (red, amber, light green, green). As text, pass them through `ensureContrast` against the background. As a badge fill, put dark text (`on-accent`) on top.
+- **Accent.** Use `accent` for filled controls and `accentText` for accent text, icons and outlines. `accentText` is adjusted to 4.5:1 against the background.
+  - The default is Tomato `#D33C24`. It is a touch deeper than the mockup's `#E0442B` so that white button text passes 4.5:1.
+  - Presets are named for the pantry: Tomato, Paprika, Saffron, Sand, Pistachio, Basil, Sea glass, Blueberry, Ube, Fig, Radicchio and Dragonfruit. "Mix your own" opens the color wheel.
+  - An old saved brass default (`#C9A45C`) is read as the new default.
+- **Scores never follow the accent.** `RATING_BANDS` in `src/utils/rating.ts` is the single source for badge colors, bar colors, the band names on review cards, and the Score colors legend in Settings:
+
+  | Range | Band | Meaning | Color |
+  |---|---|---|---|
+  | 8.5+ | Legendary | Tell everyone | green |
+  | 7–8.4 | Solid pick | Would return | light green |
+  | 5–6.9 | It's fine | If nearby | amber |
+  | under 5 | Skip it | You've been warned | red |
+
+  Badge text is always dark ink (`#17110F`).
 
 ## Typography
 
-- **Gloock** is for the "Gourmand" logo only: the wordmark on Home, sign-in and the loading screen, and the "G" in the app icon. The user decided this on 2026-12-14. Never use it for titles, headings, scores or anything else.
-- **Jost** carries everything else: 400 for body and captions, 500 for labels and subheadings, 600 for titles, headings, scores and counters.
-- Every text style sets a line height that suits its size. When a component overrides `fontSize` on `AppText`, it must override `lineHeight` too, or the variant's line height clips the text (this clipped the large rating badge).
-- Custom fonts carry their weight in the family name (`fonts.medium`, …). Never add `fontWeight` to them.
-- Only these files load, one import per weight in `src/app/_layout.tsx`: Gloock 400 and Jost 400, 500 and 600.
+- **Fraunces 800 Italic** is for the "gourmand." wordmark only (lowercase, the full stop in `accentText`). The user asked on 2026-12-14, after trying the mockup serif, that every title, heading, restaurant name and score use the plain straight font.
+- **DM Sans** carries everything else: 700 for titles, headings and scores; 600 for restaurant names, buttons, chips and overlines; 500 for labels; 400 for body.
+- **Sizes stay compact.** The user found the mockup sizes too big: titles 26, headings 19, names 16, restaurant page name 22, profile names 21. Search bars are 42 px tall, chips and the sort control 34 px, buttons 46 px (compact 36 px).
+- **Loading.** Only these files load, one import per weight, in `src/app/_layout.tsx`: Fraunces 800 Italic and DM Sans 400, 500, 600 and 700.
+- **Font rules.** Never set `fontWeight` with a custom family. When overriding `fontSize` on AppText, set `lineHeight` too.
 
 ## Layout
 
-- Screens are padded with `spacing.lg`. Sections sit `spacing.xl` apart, and a heading sits `spacing.md` above its content (the `Section` component), so each heading clearly belongs to what follows.
-- Sideways rows (Home's review rows) bleed to the screen edges.
+- **Screens.** Every tab opens with `TopBar`: the wordmark, plus an optional control on the right (the version chip on Settings, the light/dark toggle on You). Screens are padded with `spacing.lg`, and Settings sections sit `spacing.xxl` apart.
+- **Tab bar.** `FloatingTabBar` is a rounded tray floating over the page, so content scrolls behind it. On iOS 26+ it is Liquid Glass (`expo-glass-effect`); elsewhere it is the tray color at 88% opacity. The current tab sits in an accent pill as wide as the tab, so "Restaurants" fits. Tab screens pad their scroll content with `useTabBarInset()`. It is a custom JS tab bar (`expo-router/js-tabs`), and it hides while the Android keyboard is open.
 
 ## Elevation & Depth
 
-Flat. Surfaces are separated by tone (`surface`, `surfaceRaised`) and hairline borders, not shadows. The only shadow is on the username-edit dialog.
+- **Filled controls** get a darker bottom edge (`deepen()` in `src/utils/color.ts`) and press down into it.
+- **Soft shadows** are used only on the tab bar, photo prints and the username dialog.
+- **Everything else is flat:** surfaces are told apart by tone and 1 px borders.
 
 ## Shapes
 
-Cards use `radius.md` (12). Search fields and the round "+" button use `pill`. Rating badges use `sm`. Avatars are circles.
+- Cards: `radius.xl` (28); review cards and the stats ticket `radius.lg` (20).
+- Rows and inputs: `radius.lg` (20).
+- Buttons, chips, segmented controls and search fields: `pill`.
+- Review photos: framed prints, alternately turned ±2°.
 
 ## Components
 
-- `TopRatedMenu`: the menu list (rank in the accent, name, text-dot leader, score in Jost 600 colored by rating).
-- `ReviewCard`: full or `compact`. Compact cards lead with the review's first photo as a 120 px banner.
-- `Section`, `EmptyState`, `RatingBadge`, `SearchBar` (pill), `PersonRow`, `Avatar`, `ProfileStats`.
-- Icons: Ionicons outline only. App icon and splash: a brass ring with a Gloock "G" on espresso, and the Gloock wordmark (generated from the bundled font file).
+- `RatingBadge`: the tilted score sticker; `showLabel` adds the band name.
+- `ReviewCard`: serif name, pin with city and visit date, the badge, three score bars (Food, Service, Atmosphere), the text, then the photo prints. The `compact` variant leads with a photo banner.
+- `ProfileStats`: the ticket.
+- `ScoreLegend`: built from `RATING_BANDS`.
+- `AccentPreview`: a button, a chosen filter and a place tag drawn in the current accent, beside a fixed score. It is for looking only and can't be tapped.
+- `DashedLine`: drawn from segments, because dashed single-side borders are unreliable.
+- `TopRatedMenu`: the menu list with a dot leader.
+- Also: `Wordmark`, `TopBar`, `FloatingTabBar`, `ColorSwatch` (circle and name), `SegmentedControl` (pill track, optional icons), `FilterChip`, `SearchBar`, `Button` (primary, secondary, danger, quietDanger, compact).
+- Icons: Ionicons.
+- The app icon and splash still use the earlier brass "G" design. Changing them needs a new native build.
 
 ## Do's and Don'ts
 
 - Do keep scores the most legible thing on any screen.
-- Do use people's own photos for imagery. Without a photo, show a monogram in Jost 600 on `surfaceRaised`.
-- Don't use gradients, glass, glow, emoji or Unicode glyphs as decoration or icons.
-- Don't draw the dotted leader with a dotted border (Android can't draw one side); use the text-dot leader.
-- Don't introduce a third typeface.
+- Do use people's own photos. Without one, show a monogram: an Avatar initial in DM Sans bold on the accent, or a restaurant monogram in `accentText`.
+- Don't let anything about scores depend on the accent color.
+- Don't use gradients, glow, emoji or Unicode glyphs as decoration or icons. Glass is for the tab bar only.
+- Don't add a third typeface.

@@ -145,10 +145,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.md,
     padding: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.lg,
+    borderWidth: 1,
   },
-  results: { borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  results: { borderRadius: radius.lg, borderWidth: 1, overflow: 'hidden' },
   result: {
     flexDirection: 'row',
     alignItems: 'center',

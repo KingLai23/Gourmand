@@ -12,6 +12,8 @@ export type ColorScheme = 'light' | 'dark';
 // Storage keys keep the app's original name so saved settings survive the rename to Gourmand.
 const PREFERENCE_KEY = 'foodie.themePreference';
 const ACCENT_KEY = 'foodie.accentColor';
+// The default before the redesign. Saved by the old Reset button, so read it as "the default".
+const OLD_DEFAULT_ACCENT = '#C9A45C';
 
 type ThemeContextValue = {
   /** What the user picked in Settings → Appearance. */
@@ -43,7 +45,7 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
           setPreferenceState(savedPref);
         }
         const hex = savedAccent ? normalizeHex(savedAccent) : null;
-        if (hex) setAccentState(hex);
+        if (hex && hex !== OLD_DEFAULT_ACCENT) setAccentState(hex);
       })
       .catch(() => {})
       .finally(() => setReady(true));

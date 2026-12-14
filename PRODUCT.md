@@ -29,13 +29,13 @@ Phones, one-handed, often in dim restaurants or on the street. Expo Go during de
 - Restaurants: every place with at least one review, sorted by rating, with filters.
 - Friends are one-way (like following); friends lists are private.
 - One review per person per restaurant; everyone signed in sees all reviews.
-- Settings: light, dark or system appearance, and a user-chosen accent color (default brass).
+- Settings: light, dark or system appearance, and a user-chosen accent color (default tomato), a live preview of the accent, and a legend of the score colors.
 - Must keep running in Expo Go: only libraries Expo Go bundles, plus pure-JS packages and font assets.
 
 ## Brand Commitments
 
 - Name: Gourmand (renamed from Foodie). Tagline on sign-in: "Fattu Gattu Mattu".
-- The look is "dining room at night", chosen by the user on 2026-12-14. Gloock is used for the "Gourmand" logo only; everything else is Jost.
+- The look follows the user's mockups from 2026-12-14: cream paper and tomato red, a floating glass tab bar, Fraunces italic for the "gourmand." wordmark only, and DM Sans for everything else, titles and scores included (user decision, same day). See DESIGN.md.
 - The user can change the accent color; the design must work with any accent.
 
 ## Evidence on Hand

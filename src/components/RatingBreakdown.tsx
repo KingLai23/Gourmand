@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { RatingBadge } from '@/components/RatingBadge';
 import { useTheme } from '@/theme/ThemeProvider';
-import { radius, spacing } from '@/theme/tokens';
+import { fonts, radius, spacing } from '@/theme/tokens';
 import { formatRating, ratingColor, ratingHistogram } from '@/utils/rating';
 
 type Props = {
@@ -100,8 +100,8 @@ const styles = StyleSheet.create({
   card: {
     gap: spacing.lg,
     padding: spacing.lg,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.xl,
+    borderWidth: 1,
   },
   top: { flexDirection: 'row', gap: spacing.lg, alignItems: 'stretch' },
   overall: { alignItems: 'center', justifyContent: 'center', gap: spacing.xs },
@@ -115,5 +115,5 @@ const styles = StyleSheet.create({
   catLabel: { width: 88 },
   track: { flex: 1, height: 8, borderRadius: radius.pill, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: radius.pill },
-  catValue: { width: 32, textAlign: 'right', fontVariant: ['tabular-nums'] },
+  catValue: { width: 36, textAlign: 'right', fontFamily: fonts.bold, fontVariant: ['tabular-nums'] },
 });

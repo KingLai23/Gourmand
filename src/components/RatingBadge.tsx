@@ -2,47 +2,80 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { useTheme } from '@/theme/ThemeProvider';
-import { formatRating, ratingColor } from '@/utils/rating';
-import { fonts, radius } from '@/theme/tokens';
+import { fonts } from '@/theme/tokens';
+import { deepen } from '@/utils/color';
+import { formatRating, ratingColor, ratingLabel } from '@/utils/rating';
 
 type Props = {
   value: number | null | undefined;
   size?: 'sm' | 'md' | 'lg';
+  /** Show the score's band name ("Solid pick") under the number. */
+  showLabel?: boolean;
+  /** Degrees to turn the badge, like a sticker slapped on. Defaults to a slight tilt from md up. */
+  tilt?: number;
   /** The badge hugs the start of its container; pass { alignSelf: 'center' } to center it. */
   style?: StyleProp<ViewStyle>;
 };
 
 const sizes = {
-  sm: { fontSize: 13, lineHeight: 18, paddingH: 6, paddingV: 2 },
-  md: { fontSize: 16, lineHeight: 22, paddingH: 8, paddingV: 3 },
-  lg: { fontSize: 28, lineHeight: 36, paddingH: 12, paddingV: 4 },
+  sm: { fontSize: 13, lineHeight: 17, paddingH: 7, paddingV: 2, radius: 8, lip: 2 },
+  md: { fontSize: 17, lineHeight: 22, paddingH: 9, paddingV: 3, radius: 10, lip: 3 },
+  lg: { fontSize: 24, lineHeight: 30, paddingH: 12, paddingV: 3, radius: 12, lip: 3 },
 };
 
-/** "8.3" pill colored on the red → green rating scale. */
-export function RatingBadge({ value, size = 'md', style }: Props) {
+/** Badge text stays dark on every band color, in both themes. */
+const INK = '#17110F';
+
+/** The score as a colored sticker, on the fixed red → green rating scale. */
+export function RatingBadge({ value, size = 'md', showLabel, tilt, style }: Props) {
   const { colors } = useTheme();
   const s = sizes[size];
   const hasValue = value != null && Number.isFinite(value);
+  const bg = hasValue ? ratingColor(value) : colors.surfaceRaised;
+  const angle = tilt ?? (size === 'sm' ? 0 : -3);
   return (
     <View
-      accessibilityLabel={hasValue ? `Rated ${formatRating(value)} out of 10` : 'No rating'}
+      accessible
+      accessibilityLabel={
+        hasValue ? `Rated ${formatRating(value)} out of 10, ${ratingLabel(value)}` : 'No rating'
+      }
       style={[
         styles.badge,
         {
-          backgroundColor: hasValue ? ratingColor(value) : colors.surfaceRaised,
+          backgroundColor: bg,
+          borderRadius: s.radius,
+          borderBottomWidth: s.lip,
+          borderBottomColor: deepen(bg, 0.22),
           paddingHorizontal: s.paddingH,
-          paddingVertical: s.paddingV,
+          paddingTop: s.paddingV,
+          paddingBottom: Math.max(0, s.paddingV - 1),
+          transform: angle ? [{ rotate: `${angle}deg` }] : undefined,
         },
         style,
       ]}>
-      <AppText style={[styles.text, { fontSize: s.fontSize, lineHeight: s.lineHeight }, !hasValue && { color: colors.textSecondary }]}>
+      <AppText
+        style={[
+          styles.score,
+          { fontSize: s.fontSize, lineHeight: s.lineHeight, color: hasValue ? INK : colors.textSecondary },
+        ]}>
         {formatRating(value)}
       </AppText>
+      {showLabel && hasValue && <AppText style={styles.label}>{ratingLabel(value)}</AppText>}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  badge: { borderRadius: radius.sm, alignSelf: 'flex-start' },
-  text: { color: '#17110F', fontFamily: fonts.semibold, fontVariant: ['tabular-nums'] },
+  badge: { alignSelf: 'flex-start', alignItems: 'center' },
+  score: { fontFamily: fonts.bold, fontVariant: ['tabular-nums'] },
+  label: {
+    color: INK,
+    fontFamily: fonts.semibold,
+    fontSize: 8,
+    lineHeight: 11,
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+    marginTop: -2,
+    marginBottom: 2,
+  },
 });

@@ -1,29 +1,47 @@
+import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
+import { useMyProfile } from '@/api/profiles';
+import { AccentPreview } from '@/components/AccentPreview';
 import { AppText } from '@/components/AppText';
+import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
 import { ColorSwatch } from '@/components/ColorSwatch';
+import { useTabBarInset } from '@/components/FloatingTabBar';
+import { ScoreLegend } from '@/components/ScoreLegend';
 import { Screen } from '@/components/Screen';
 import { Section } from '@/components/Section';
 import { SegmentedControl } from '@/components/SegmentedControl';
+import { TopBar } from '@/components/TopBar';
 import { useAuth } from '@/lib/auth';
 import { useTheme, type ThemePreference } from '@/theme/ThemeProvider';
-import { DEFAULT_ACCENT, accentPresets, radius, spacing } from '@/theme/tokens';
+import { DEFAULT_ACCENT, accentPresets, fonts, radius, spacing } from '@/theme/tokens';
+import { deepen } from '@/utils/color';
 
-const appearanceOptions: { value: ThemePreference; label: string }[] = [
-  { value: 'system', label: 'System' },
-  { value: 'light', label: 'Light' },
-  { value: 'dark', label: 'Dark' },
+const appearanceOptions: { value: ThemePreference; label: string; icon: 'contrast' | 'sunny' | 'moon' }[] = [
+  { value: 'system', label: 'System', icon: 'contrast' },
+  { value: 'light', label: 'Light', icon: 'sunny' },
+  { value: 'dark', label: 'Dark', icon: 'moon' },
 ];
+
+const SWATCHES_PER_ROW = 6;
+const defaultName = accentPresets.find((p) => p.hex === DEFAULT_ACCENT)?.name ?? 'the default';
 
 export default function SettingsScreen() {
   const { colors, preference, setPreference, accent, setAccent } = useTheme();
-  const isPreset = accentPresets.some((p) => p.hex === accent);
+  const tabInset = useTabBarInset();
+  const preset = accentPresets.find((p) => p.hex === accent);
   const { session, signOut } = useAuth();
+  const { data: profile } = useMyProfile();
   const [signingOut, setSigningOut] = useState(false);
+  const { width } = useWindowDimensions();
+  // Six swatches across the content width, with small gaps between them.
+  const gridWidth = Math.min(width, 600) - spacing.lg * 2;
+  const swatchWidth = Math.floor((gridWidth - spacing.xs * (SWATCHES_PER_ROW - 1)) / SWATCHES_PER_ROW);
+  const version = Constants.expoConfig?.version;
 
   const confirmSignOut = () =>
     Alert.alert('Sign out of Gourmand?', 'Your reviews stay saved. Sign in again with Google any time.', [
@@ -43,10 +61,25 @@ export default function SettingsScreen() {
     ]);
 
   return (
-    <Screen scroll contentStyle={styles.content}>
-      <AppText variant="title" accessibilityRole="header">
-        Settings
-      </AppText>
+    <Screen scroll contentStyle={{ ...styles.content, paddingBottom: tabInset }}>
+      <TopBar
+        trailing={
+          version ? (
+            <View style={[styles.version, { backgroundColor: colors.surfaceRaised }]}>
+              <AppText variant="overline" color="textSecondary">
+                v{version}
+              </AppText>
+            </View>
+          ) : null
+        }
+      />
+
+      <View style={styles.intro}>
+        <AppText variant="title" accessibilityRole="header">
+          Settings
+        </AppText>
+        <AppText color="textSecondary">Make it taste like you.</AppText>
+      </View>
 
       <Section title="Appearance">
         <SegmentedControl options={appearanceOptions} value={preference} onChange={setPreference} />
@@ -59,18 +92,25 @@ export default function SettingsScreen() {
             ? undefined
             : {
                 label: 'Reset',
-                accessibilityLabel: 'Reset accent color to Sand',
+                accessibilityLabel: `Reset accent color to ${defaultName}`,
                 onPress: () => setAccent(DEFAULT_ACCENT),
               }
         }>
-        <View style={[styles.current, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <View style={[styles.currentDot, { backgroundColor: accent }]} />
+        <View style={[styles.card, styles.current, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <View style={[styles.currentDot, { backgroundColor: accent, borderBottomColor: deepen(accent, 0.25) }]} />
           <View style={styles.flex}>
-            <AppText variant="label">{accentPresets.find((p) => p.hex === accent)?.name ?? 'Custom'}</AppText>
-            <AppText variant="caption" color="textSecondary">
+            <AppText style={styles.currentName}>{preset?.name ?? 'Your own mix'}</AppText>
+            <AppText variant="caption" color="textSecondary" style={styles.hex}>
               {accent}
             </AppText>
           </View>
+          {accent === DEFAULT_ACCENT && (
+            <View style={[styles.tag, { backgroundColor: colors.surfaceRaised }]}>
+              <AppText variant="overline" color="textSecondary">
+                Default
+              </AppText>
+            </View>
+          )}
         </View>
 
         <View accessibilityRole="radiogroup" style={styles.grid}>
@@ -79,73 +119,100 @@ export default function SettingsScreen() {
               key={p.hex}
               hex={p.hex}
               name={p.name}
+              width={swatchWidth}
               selected={p.hex === accent}
               onPress={() => setAccent(p.hex)}
             />
           ))}
-          {/* Custom color: opens the color wheel. Shows the custom color when one is active. */}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Custom color: open the color wheel"
-            onPress={() => router.push('/accent-picker')}
-            style={({ pressed }) => [
-              styles.customSwatch,
-              {
-                backgroundColor: isPreset ? colors.surface : accent,
-                borderColor: isPreset ? colors.border : colors.text,
-                opacity: pressed ? 0.8 : 1,
-              },
-            ]}>
-            <Ionicons
-              name="color-palette-outline"
-              size={22}
-              color={isPreset ? colors.text : colors.onAccent}
-            />
-          </Pressable>
         </View>
 
-        <AppText variant="caption" color="textSecondary">
-          Tap the palette for any color you like.
+        {/* Any color: opens the color wheel. Shows the custom color when one is active. */}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Mix your own: open the color wheel"
+          onPress={() => router.push('/accent-picker')}
+          style={({ pressed }) => [
+            styles.mix,
+            { borderColor: colors.border, backgroundColor: pressed ? colors.surfaceRaised : 'transparent' },
+          ]}>
+          <View style={[styles.mixIcon, { backgroundColor: preset ? colors.surfaceRaised : accent }]}>
+            <Ionicons name="color-palette" size={20} color={preset ? colors.accentText : colors.onAccent} />
+          </View>
+          <View style={styles.flex}>
+            <AppText variant="label">Mix your own</AppText>
+            <AppText variant="caption" color="textSecondary">
+              Tap the palette for any color you like.
+            </AppText>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+        </Pressable>
+
+        <AccentPreview />
+      </Section>
+
+      <Section title="Score colors">
+        <AppText color="textSecondary">
+          These stay put, whatever your accent: an 8.5 always looks like an 8.5.
         </AppText>
+        <ScoreLegend />
       </Section>
 
       <Section title="Account">
-        {session?.user.email && (
-          <AppText color="textSecondary" numberOfLines={1}>
-            Signed in as {session.user.email}
-          </AppText>
-        )}
-        <Button
-          label="Sign out"
-          icon="log-out-outline"
-          variant="secondary"
-          loading={signingOut}
-          onPress={confirmSignOut}
-        />
+        <View style={[styles.card, styles.account, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          {session?.user.email && (
+            <View style={styles.signedIn}>
+              <Avatar uri={profile?.avatar_url} name={profile?.username ?? session.user.email} size={48} />
+              <View style={styles.flex}>
+                <AppText variant="caption" color="textSecondary">
+                  Signed in as
+                </AppText>
+                <AppText style={styles.email} numberOfLines={1}>
+                  {session.user.email}
+                </AppText>
+              </View>
+            </View>
+          )}
+          <Button
+            label="Sign out"
+            icon="log-out-outline"
+            variant="quietDanger"
+            loading={signingOut}
+            onPress={confirmSignOut}
+          />
+        </View>
       </Section>
+
+      <AppText variant="caption" color="textMuted" style={styles.footer}>
+        gourmand. — made with extra garlic sauce
+      </AppText>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { gap: spacing.xl },
+  content: { gap: spacing.xl + 4 },
+  intro: { gap: spacing.xs, marginBottom: -spacing.sm },
   flex: { flex: 1 },
-  current: {
+  version: { paddingHorizontal: spacing.md, paddingVertical: 6, borderRadius: radius.pill },
+  card: { borderRadius: radius.xl, borderWidth: 1, padding: spacing.lg },
+  current: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
+  currentDot: { width: 44, height: 44, borderRadius: radius.pill, borderBottomWidth: 4 },
+  currentName: { fontFamily: fonts.bold, fontSize: 17, lineHeight: 22 },
+  hex: { fontVariant: ['tabular-nums'] },
+  tag: { paddingHorizontal: spacing.md, paddingVertical: 5, borderRadius: radius.pill },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.xs, rowGap: spacing.md },
+  mix: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
     padding: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.lg,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
   },
-  currentDot: { width: 32, height: 32, borderRadius: radius.pill },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
-  customSwatch: {
-    width: 48,
-    height: 48,
-    borderRadius: radius.pill,
-    borderWidth: 3,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  mixIcon: { width: 40, height: 40, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  account: { gap: spacing.lg },
+  signedIn: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  email: { fontFamily: fonts.semibold, fontSize: 16, lineHeight: 21 },
+  footer: { textAlign: 'center' },
 });

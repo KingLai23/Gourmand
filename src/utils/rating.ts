@@ -28,12 +28,35 @@ export function parseRatingInput(text: string): number | null {
   return normalizeRating(Number(cleaned));
 }
 
+/**
+ * The score bands, highest first. They color every badge and bar, name the score on review
+ * cards, and make up the legend in Settings. They never follow the accent: an 8.5 always looks
+ * like an 8.5.
+ */
+export const RATING_BANDS: readonly {
+  min: number;
+  color: string;
+  name: string;
+  meaning: string;
+}[] = [
+  { min: 8.5, color: palette.green, name: 'Legendary', meaning: 'Tell everyone' },
+  { min: 7, color: palette.lightGreen, name: 'Solid pick', meaning: 'Would return' },
+  { min: 5, color: palette.amber, name: 'It’s fine', meaning: 'If nearby' },
+  { min: 0, color: palette.red, name: 'Skip it', meaning: 'You’ve been warned' },
+];
+
+function bandFor(value: number) {
+  return RATING_BANDS.find((b) => value >= b.min) ?? RATING_BANDS[RATING_BANDS.length - 1];
+}
+
 /** Badge color: <5 red, 5–7 amber, 7–8.5 light green, ≥8.5 green. */
 export function ratingColor(value: number): string {
-  if (value >= 8.5) return palette.green;
-  if (value >= 7) return palette.lightGreen;
-  if (value >= 5) return palette.amber;
-  return palette.red;
+  return bandFor(value).color;
+}
+
+/** The band's name for a score: 8.6 → "Legendary", 4.2 → "Skip it". */
+export function ratingLabel(value: number): string {
+  return bandFor(value).name;
 }
 
 /**

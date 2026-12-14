@@ -6,10 +6,12 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { useRestaurantList } from '@/api/restaurants';
 import { AppText } from '@/components/AppText';
+import { useTabBarInset } from '@/components/FloatingTabBar';
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
 import { RestaurantCard } from '@/components/RestaurantCard';
 import { SearchBar } from '@/components/SearchBar';
+import { TopBar } from '@/components/TopBar';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { setRestaurantFilters, useRestaurantFilters } from '@/hooks/useRestaurantFilters';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -24,6 +26,7 @@ import {
 
 export default function RestaurantsScreen() {
   const { colors } = useTheme();
+  const tabInset = useTabBarInset();
   const filters = useRestaurantFilters();
   const [search, setSearch] = useState(filters.name);
   const debounced = useDebouncedValue(search, 300);
@@ -48,7 +51,10 @@ export default function RestaurantsScreen() {
 
   const header = (
     <View style={styles.header}>
-      <AppText variant="title">Restaurants</AppText>
+      <TopBar />
+      <AppText variant="title" accessibilityRole="header">
+        Restaurants
+      </AppText>
       <View style={styles.searchRow}>
         <SearchBar value={search} onChangeText={setSearch} placeholder="Search by name" />
         <Pressable
@@ -63,7 +69,7 @@ export default function RestaurantsScreen() {
               opacity: pressed ? 0.8 : 1,
             },
           ]}>
-          <Ionicons name="options-outline" size={22} color={chips.length ? colors.onAccent : colors.text} />
+          <Ionicons name="options-outline" size={19} color={chips.length ? colors.onAccent : colors.text} />
           {chips.length > 0 && (
             <View style={[styles.count, { backgroundColor: colors.text }]}>
               <AppText style={[styles.countText, { color: colors.background }]}>{chips.length}</AppText>
@@ -118,7 +124,7 @@ export default function RestaurantsScreen() {
             onPress={() => item.id && router.push(`/restaurant/${item.id}`)}
           />
         )}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[styles.list, { paddingBottom: tabInset }]}
         contentInsetAdjustmentBehavior="automatic"
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
@@ -177,10 +183,10 @@ const styles = StyleSheet.create({
   header: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.sm, gap: spacing.md },
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   filterButton: {
-    width: 44,
-    height: 44,
-    borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
+    width: 42,
+    height: 42,
+    borderRadius: radius.pill,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },

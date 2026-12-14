@@ -1,22 +1,25 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { profileKeys, useMyProfile } from '@/api/profiles';
 import { reviewKeys, useMyReviews } from '@/api/reviews';
 import { AppText } from '@/components/AppText';
+import { useTabBarInset } from '@/components/FloatingTabBar';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
 import { ProfileStats } from '@/components/ProfileStats';
 import { ReviewCard } from '@/components/ReviewCard';
 import { ReviewFilterControls } from '@/components/ReviewFilterControls';
+import { TopBar } from '@/components/TopBar';
 import { UsernameEditor } from '@/components/UsernameEditor';
 import { useAuth } from '@/lib/auth';
 import { useTheme } from '@/theme/ThemeProvider';
-import { spacing } from '@/theme/tokens';
+import { fonts, palette, radius, spacing } from '@/theme/tokens';
 import { profileStats, searchMyReviews } from '@/utils/profileStats';
 import {
   DEFAULT_REVIEW_FILTERS,
@@ -27,7 +30,8 @@ import {
 
 /** The "You" tab: your profile, stats and reviews. */
 export default function ProfileScreen() {
-  const { colors } = useTheme();
+  const { colors, scheme, setPreference } = useTheme();
+  const tabInset = useTabBarInset();
   const queryClient = useQueryClient();
   const { session } = useAuth();
   const { data: profile, isLoading, error } = useMyProfile();
@@ -37,7 +41,7 @@ export default function ProfileScreen() {
 
   const memberSince = profile
     ? new Date(profile.created_at).toLocaleDateString(undefined, {
-        month: 'long',
+        month: 'short',
         year: 'numeric',
       })
     : null;
@@ -58,15 +62,41 @@ export default function ProfileScreen() {
   return (
     <SafeAreaView edges={['top']} style={[styles.flex, { backgroundColor: colors.background }]}>
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingBottom: tabInset }]}
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accentText} />
         }>
+        <TopBar
+          trailing={
+            <Pressable
+              onPress={() => setPreference(scheme === 'dark' ? 'light' : 'dark')}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel={scheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              style={({ pressed }) => [
+                styles.themeButton,
+                { backgroundColor: pressed ? colors.surfaceRaised : colors.surface, borderColor: colors.border },
+              ]}>
+              <Ionicons
+                name={scheme === 'dark' ? 'sunny' : 'moon'}
+                size={18}
+                color={scheme === 'dark' ? palette.amber : colors.text}
+              />
+            </Pressable>
+          }
+        />
+
         <View style={styles.header}>
-          <Avatar uri={profile?.avatar_url} name={profile?.username ?? '?'} size={72} />
+          {/* The picture sits in a dashed accent ring, with a little fork-and-knife badge. */}
+          <View style={[styles.ring, { borderColor: colors.accentText }]}>
+            <Avatar uri={profile?.avatar_url} name={profile?.username ?? '?'} size={64} />
+            <View style={[styles.ringBadge, { backgroundColor: colors.text, borderColor: colors.background }]}>
+              <Ionicons name="restaurant" size={11} color={colors.background} />
+            </View>
+          </View>
           <View style={styles.identity}>
             {isLoading ? (
               <ActivityIndicator color={colors.accentText} style={styles.alignStart} />
@@ -79,9 +109,12 @@ export default function ProfileScreen() {
               {session?.user.email}
             </AppText>
             {memberSince && (
-              <AppText variant="caption" color="textMuted">
-                Member since {memberSince}
-              </AppText>
+              <View style={[styles.since, { backgroundColor: colors.surfaceRaised }]}>
+                <Ionicons name="calendar-clear-outline" size={13} color={colors.textSecondary} />
+                <AppText variant="caption" style={styles.sinceText}>
+                  Regular since {memberSince}
+                </AppText>
+              </View>
             )}
           </View>
         </View>
@@ -100,7 +133,7 @@ export default function ProfileScreen() {
             <AppText variant="heading" accessibilityRole="header">
               My reviews
             </AppText>
-            <Button label="New" icon="add" variant="secondary" onPress={() => router.push('/review/new')} />
+            <Button label="New" icon="add" compact onPress={() => router.push('/review/new')} />
           </View>
 
           {mine.length > 1 && (
@@ -148,6 +181,7 @@ export default function ProfileScreen() {
                   key={r.id}
                   review={r}
                   restaurantName={r.restaurant?.name ?? 'A restaurant'}
+                  city={r.restaurant?.city}
                   onPress={() => router.push(`/restaurant/${r.restaurant_id}`)}
                 />
               ))}
@@ -162,8 +196,39 @@ export default function ProfileScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl },
-  header: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
-  identity: { flex: 1, gap: 2 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: spacing.md + 2 },
+  identity: { flex: 1, gap: 3 },
+  themeButton: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  ring: { padding: 4, borderRadius: radius.pill, borderWidth: 2, borderStyle: 'dashed' },
+  ringBadge: {
+    position: 'absolute',
+    right: -2,
+    bottom: -2,
+    width: 26,
+    height: 26,
+    borderRadius: radius.pill,
+    borderWidth: 3,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  since: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    alignSelf: 'flex-start',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    marginTop: 2,
+    borderRadius: radius.pill,
+  },
+  sinceText: { fontFamily: fonts.medium },
   alignStart: { alignSelf: 'flex-start' },
   section: { gap: spacing.md, marginTop: spacing.sm },
   sectionHeader: {

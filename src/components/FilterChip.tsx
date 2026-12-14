@@ -3,7 +3,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { AppText } from '@/components/AppText';
 import { useTheme } from '@/theme/ThemeProvider';
-import { radius, spacing } from '@/theme/tokens';
+import { fonts, radius, spacing } from '@/theme/tokens';
 
 type Props = {
   label: string;
@@ -26,15 +26,12 @@ export function FilterChip({ label, selected, onPress, icon }: Props) {
       style={({ pressed }) => [
         styles.chip,
         {
-          backgroundColor: selected ? colors.accent : colors.surface,
+          backgroundColor: selected ? colors.accent : pressed ? colors.surfaceRaised : colors.surface,
           borderColor: selected ? colors.accent : colors.border,
-          opacity: pressed ? 0.7 : 1,
         },
       ]}>
-      {icon && <Ionicons name={icon} size={15} color={fg} />}
-      <AppText variant="label" style={{ color: fg }}>
-        {label}
-      </AppText>
+      {icon && <Ionicons name={icon} size={14} color={selected ? fg : colors.accentText} />}
+      <AppText style={[styles.label, { color: fg }]}>{label}</AppText>
     </Pressable>
   );
 }
@@ -43,10 +40,11 @@ const styles = StyleSheet.create({
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xs,
-    minHeight: 40,
+    gap: 5,
+    minHeight: 34,
     paddingHorizontal: spacing.md,
     borderRadius: radius.pill,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
   },
+  label: { fontFamily: fonts.semibold, fontSize: 13, lineHeight: 17 },
 });

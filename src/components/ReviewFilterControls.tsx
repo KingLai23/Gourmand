@@ -78,7 +78,7 @@ export function ReviewFilterControls({
 }
 
 const styles = StyleSheet.create({
-  controls: { gap: spacing.md },
+  controls: { gap: spacing.sm },
   // The chip row scrolls edge to edge, past the screen padding.
   bleed: { marginHorizontal: -spacing.lg },
   chips: { flexDirection: 'row', gap: spacing.sm, paddingHorizontal: spacing.lg },

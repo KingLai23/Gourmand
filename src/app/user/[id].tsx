@@ -15,7 +15,7 @@ import { ReviewCard } from '@/components/ReviewCard';
 import { ReviewFilterControls } from '@/components/ReviewFilterControls';
 import { useAuth } from '@/lib/auth';
 import { useTheme } from '@/theme/ThemeProvider';
-import { spacing } from '@/theme/tokens';
+import { fonts, spacing } from '@/theme/tokens';
 import { profileStats, searchMyReviews } from '@/utils/profileStats';
 import {
   DEFAULT_REVIEW_FILTERS,
@@ -90,18 +90,19 @@ export default function UserProfileScreen() {
         <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accentText} />
       }>
       <View style={styles.header}>
-        <Avatar uri={person.avatar_url} name={person.username} size={72} />
+        <Avatar uri={person.avatar_url} name={person.username} size={64} />
         <View style={styles.identity}>
-          <AppText variant="title" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+          <AppText style={styles.name} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
             {person.username}
           </AppText>
           <AppText variant="caption" color="textMuted">
             Member since {memberSince}
           </AppText>
+          <View style={styles.friendButton}>
+            <FriendButton userId={person.id} username={person.username} />
+          </View>
         </View>
       </View>
-
-      <FriendButton userId={person.id} username={person.username} />
 
       <ProfileStats stats={stats} loading={reviews.isLoading} />
 
@@ -150,6 +151,7 @@ export default function UserProfileScreen() {
                 key={r.id}
                 review={r}
                 restaurantName={r.restaurant?.name ?? 'A restaurant'}
+                city={r.restaurant?.city}
                 onPress={() => router.push(`/restaurant/${r.restaurant_id}`)}
               />
             ))}
@@ -174,6 +176,7 @@ function FriendButton({ userId, username }: { userId: string; username: string }
         label="Friends"
         icon="checkmark"
         variant="secondary"
+        compact
         loading={remove.isPending}
         onPress={() =>
           Alert.alert(`Remove ${username} from your friends?`, 'Their reviews will no longer show on Home.', [
@@ -188,6 +191,7 @@ function FriendButton({ userId, username }: { userId: string; username: string }
     <Button
       label="Add friend"
       icon="person-add-outline"
+      compact
       loading={add.isPending || isFriend === undefined}
       onPress={() => add.mutate(userId, { onError })}
     />
@@ -195,6 +199,8 @@ function FriendButton({ userId, username }: { userId: string; username: string }
 }
 
 const styles = StyleSheet.create({
+  name: { fontFamily: fonts.bold, fontSize: 21, lineHeight: 27, letterSpacing: -0.2 },
+  friendButton: { alignSelf: 'flex-start', marginTop: spacing.xs },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 },
   content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },

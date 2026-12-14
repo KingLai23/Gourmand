@@ -1,6 +1,14 @@
 import { palette } from '@/theme/tokens';
 
-import { formatRating, normalizeRating, parseRatingInput, ratingColor, ratingHistogram } from './rating';
+import {
+  RATING_BANDS,
+  formatRating,
+  normalizeRating,
+  parseRatingInput,
+  ratingColor,
+  ratingHistogram,
+  ratingLabel,
+} from './rating';
 
 describe('normalizeRating', () => {
   it('rounds to one decimal', () => {
@@ -60,6 +68,22 @@ describe('ratingColor', () => {
     expect(ratingColor(5)).toBe(palette.amber);
     expect(ratingColor(7)).toBe(palette.lightGreen);
     expect(ratingColor(8.5)).toBe(palette.green);
+  });
+});
+
+describe('ratingLabel', () => {
+  it('names the band a score falls in', () => {
+    expect(ratingLabel(9.2)).toBe('Legendary');
+    expect(ratingLabel(8.5)).toBe('Legendary');
+    expect(ratingLabel(8.4)).toBe('Solid pick');
+    expect(ratingLabel(5)).toBe('It’s fine');
+    expect(ratingLabel(0)).toBe('Skip it');
+  });
+
+  it('lists the bands highest first, ending at 0', () => {
+    const mins = RATING_BANDS.map((b) => b.min);
+    expect(mins).toEqual([...mins].sort((a, b) => b - a));
+    expect(mins[mins.length - 1]).toBe(0);
   });
 });
 

@@ -1,8 +1,9 @@
 // One import per weight, so only the fonts the app uses end up in the bundle.
-import { Gloock_400Regular } from '@expo-google-fonts/gloock/400Regular';
-import { Jost_400Regular } from '@expo-google-fonts/jost/400Regular';
-import { Jost_500Medium } from '@expo-google-fonts/jost/500Medium';
-import { Jost_600SemiBold } from '@expo-google-fonts/jost/600SemiBold';
+import { DMSans_400Regular } from '@expo-google-fonts/dm-sans/400Regular';
+import { DMSans_500Medium } from '@expo-google-fonts/dm-sans/500Medium';
+import { DMSans_600SemiBold } from '@expo-google-fonts/dm-sans/600SemiBold';
+import { DMSans_700Bold } from '@expo-google-fonts/dm-sans/700Bold';
+import { Fraunces_800ExtraBold_Italic } from '@expo-google-fonts/fraunces/800ExtraBold_Italic';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider, type Theme } from 'expo-router';
@@ -25,10 +26,11 @@ export default function RootLayout() {
   // The fonts ship inside the app, so this takes a moment. Until then the native splash stays up,
   // so text never flashes in the system font. If a font fails to load, carry on with the fallback.
   const [fontsLoaded, fontError] = useFonts({
-    Gloock_400Regular,
-    Jost_400Regular,
-    Jost_500Medium,
-    Jost_600SemiBold,
+    DMSans_400Regular,
+    DMSans_500Medium,
+    DMSans_600SemiBold,
+    DMSans_700Bold,
+    Fraunces_800ExtraBold_Italic,
   });
   if (!fontsLoaded && !fontError) return null;
 
@@ -80,6 +82,8 @@ function ThemedNavigation() {
           headerTintColor: colors.text,
           headerBackButtonDisplayMode: 'minimal',
           headerTitleStyle: { fontFamily: fonts.semibold, fontSize: 17 },
+          headerShadowVisible: false,
+          headerStyle: { backgroundColor: colors.background },
         }}>
         {/* Signed in: the app. Signed out, any of these routes sends you to sign-in. */}
         <Stack.Protected guard={signedIn} redirectTo="sign-in">

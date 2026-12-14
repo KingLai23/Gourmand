@@ -6,9 +6,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { friendKeys, useFriends } from '@/api/friends';
 import { AppText } from '@/components/AppText';
+import { useTabBarInset } from '@/components/FloatingTabBar';
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
 import { PersonRow } from '@/components/PersonRow';
+import { TopBar } from '@/components/TopBar';
 import { useTheme } from '@/theme/ThemeProvider';
 import { spacing } from '@/theme/tokens';
 
@@ -17,6 +19,7 @@ const openAddFriend = () => router.push('/add-friend');
 /** The Friends tab: everyone you've added, and a way to find more. */
 export default function FriendsScreen() {
   const { colors } = useTheme();
+  const tabInset = useTabBarInset();
   const queryClient = useQueryClient();
   const friends = useFriends();
   const [refreshing, setRefreshing] = useState(false);
@@ -33,14 +36,17 @@ export default function FriendsScreen() {
       <FlatList
         data={list}
         keyExtractor={(f) => f.id}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingBottom: tabInset }]}
         contentInsetAdjustmentBehavior="automatic"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accentText} />}
         ListHeaderComponent={
           <View style={styles.header}>
+            <TopBar />
             <View style={styles.titleRow}>
-              <AppText variant="title">Friends</AppText>
-              <Button label="Add friend" icon="person-add-outline" onPress={openAddFriend} />
+              <AppText variant="title" accessibilityRole="header">
+                Friends
+              </AppText>
+              <Button label="Add" icon="person-add" compact onPress={openAddFriend} />
             </View>
             {list.length > 0 && (
               <AppText variant="caption" color="textMuted">

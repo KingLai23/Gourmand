@@ -183,7 +183,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { padding: spacing.lg, gap: spacing.xl, paddingBottom: spacing.xxl },
   section: { gap: spacing.sm },
-  group: { borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden' },
+  group: { borderRadius: radius.lg, borderWidth: 1, overflow: 'hidden' },
   padded: { padding: spacing.md, gap: spacing.md },
   option: {
     flexDirection: 'row',

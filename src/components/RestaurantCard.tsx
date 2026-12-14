@@ -53,7 +53,7 @@ export function RestaurantCard({ restaurant: r, onPress, metric }: Props) {
         )}
       </View>
       <View style={styles.flex}>
-        <AppText variant="label" numberOfLines={1}>
+        <AppText variant="subheading" numberOfLines={1}>
           {name}
         </AppText>
         <AppText variant="caption" color="textSecondary" numberOfLines={1}>
@@ -62,13 +62,13 @@ export function RestaurantCard({ restaurant: r, onPress, metric }: Props) {
       </View>
       {metric ? (
         <View style={styles.metric}>
-          <RatingBadge value={r[metric.column]} />
+          <RatingBadge value={r[metric.column]} size="sm" />
           <AppText variant="caption" color="textMuted">
             {metric.label}
           </AppText>
         </View>
       ) : (
-        <RatingBadge value={r.avg_overall} />
+        <RatingBadge value={r.avg_overall} size="sm" />
       )}
       <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
     </Pressable>
@@ -77,24 +77,24 @@ export function RestaurantCard({ restaurant: r, onPress, metric }: Props) {
 
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
+  flex: { flex: 1, gap: 2 },
   fill: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
   thumb: {
     width: 48,
     height: 48,
-    borderRadius: radius.sm,
+    borderRadius: radius.md,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  monogram: { fontFamily: fonts.semibold, fontSize: 17, lineHeight: 22 },
+  monogram: { fontFamily: fonts.bold, fontSize: 16, lineHeight: 21 },
   metric: { alignItems: 'center', gap: 2 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
     padding: spacing.md,
-    borderRadius: radius.md,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.lg,
+    borderWidth: 1,
   },
 });

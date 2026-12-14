@@ -59,11 +59,11 @@ export function UsernameEditor({ username }: Props) {
   return (
     <>
       <View style={styles.row}>
-        <AppText variant="heading" numberOfLines={1} style={styles.shrink}>
+        <AppText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={[styles.shrink, styles.name]}>
           {username}
         </AppText>
         <Pressable onPress={open} hitSlop={14} accessibilityRole="button" accessibilityLabel="Edit username">
-          <Ionicons name="pencil" size={18} color={colors.accentText} />
+          <Ionicons name="pencil" size={18} color={colors.textSecondary} />
         </Pressable>
       </View>
 
@@ -154,6 +154,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   flex: { flex: 1 },
   shrink: { flexShrink: 1 },
+  name: { fontFamily: fonts.bold, fontSize: 21, lineHeight: 27, letterSpacing: -0.2 },
   backdrop: {
     flex: 1,
     justifyContent: 'center',
@@ -166,8 +167,8 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     gap: spacing.md,
     padding: spacing.xl,
-    borderRadius: radius.lg,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.xl,
+    borderWidth: 1,
     // Lift the card off the dimmed background.
     shadowColor: '#000',
     shadowOpacity: 0.3,
