@@ -64,13 +64,16 @@ export function ReviewForm({
   const [restaurant, setRestaurant] = useState<Restaurant | null>(initialRestaurant);
   const [attempted, setAttempted] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [initial] = useState<ReviewDraft>(initialDraft);
   const [discarded, setDiscarded] = useState(false);
 
   // Closing the form (swipe down, back button or gesture) asks first when there is work to lose.
-  // Saving turns this off, so the screen can close itself once the review is stored.
-  const guardLeaving = hasUnsavedReviewChanges(initial, draft) && !saving && !discarded && !allowLeave;
+  // A successful save turns this off for good: onSubmit closes the screen with router.back(), which
+  // expo-router queues, so the guard must not come back on when `saving` ends.
+  const guardLeaving =
+    hasUnsavedReviewChanges(initial, draft) && !saving && !saved && !discarded && !allowLeave;
   // The blocked navigation, waiting for an answer in the discard dialog.
   const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
   usePreventRemove(guardLeaving, ({ repeat }) => setPendingLeave(() => repeat));
@@ -105,6 +108,7 @@ export function ReviewForm({
     setSubmitError(null);
     try {
       await onSubmit(validation.values);
+      setSaved(true); // batched with setSaving(false) below, so the guard never turns back on
     } catch (e) {
       setSubmitError(e instanceof Error ? e.message : 'Could not save the review.');
     } finally {

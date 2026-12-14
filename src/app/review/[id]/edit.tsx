@@ -69,7 +69,7 @@ export default function EditReviewScreen() {
         initialRestaurant={data.restaurant}
         restaurantLocked
         submitLabel="Save changes"
-        allowLeave={remove.isPending}
+        allowLeave={remove.isPending || remove.isSuccess}
         onSubmit={async (values) => {
           await update.mutateAsync(values);
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
