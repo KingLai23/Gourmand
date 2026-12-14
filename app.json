@@ -53,6 +53,12 @@
         "projectId": "052e0ba4-172a-44f3-a684-a56be858986f"
       }
     },
-    "owner": "kinglai23"
+    "owner": "kinglai23",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/052e0ba4-172a-44f3-a684-a56be858986f"
+    }
   }
 }

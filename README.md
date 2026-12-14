@@ -96,6 +96,19 @@ npx supabase functions deploy places --use-api --no-verify-jwt
 - Users can only upload photos to, and delete photos from, their own folder, and a review can only list its author's photos.
 - Nobody can add restaurants directly from the app.
 
+## Android app and updates
+
+The installable Android app (APK) is built in the cloud with EAS. It doesn't need your PC or the dev server.
+
+```bash
+npm run build:android                     # new APK; the download link appears on expo.dev when it's done
+npm run update:preview -- "What changed"   # send code-only changes to installed apps
+```
+
+- **Updates** (EAS Update) cover anything in `src/`: screens, styles, fixes. Installed apps download them when opened and use them from the next launch, so close and reopen the app twice to see one.
+- **A new build** is needed for native changes: a new library with native code, an Expo SDK upgrade, or icon, splash and permission changes in `app.json`. The runtime version uses the `fingerprint` policy, so an update never reaches a build it doesn't fit; if an update doesn't show up, that build needs replacing.
+- Supabase's public URL and key come from the EAS `preview` environment (`npx eas-cli env:list --environment preview`), not from `.env.local`.
+
 ## Project layout
 
 ```

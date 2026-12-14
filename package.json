@@ -28,6 +28,7 @@
     "expo-status-bar": "~58.0.6",
     "expo-symbols": "~58.0.5",
     "expo-system-ui": "~58.0.7",
+    "expo-updates": "~58.0.23",
     "expo-web-browser": "~58.1.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
@@ -64,7 +65,9 @@
     "db:seed": "supabase db query --remote -f supabase/seed.sql",
     "db:test": "supabase db query --remote -f supabase/tests/smoke_test.sql",
     "db:remove-demo": "supabase db query --remote -f supabase/remove_demo_data.sql",
-    "db:types": "supabase gen types --lang typescript --remote --schema public > src/types/db.ts"
+    "db:types": "supabase gen types --lang typescript --remote --schema public > src/types/db.ts",
+    "update:preview": "npx eas-cli@latest update --channel preview --environment preview --message",
+    "build:android": "npx eas-cli@latest build --platform android --profile preview"
   },
   "jest": {
     "preset": "jest-expo",
