@@ -8,6 +8,7 @@
     "scheme": "foodhallto",
     "userInterfaceStyle": "automatic",
     "android": {
+      "package": "com.kinglai23.gourmand",
       "adaptiveIcon": {
         "backgroundColor": "#17110F",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -43,6 +44,15 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "ios": {
+      "bundleIdentifier": "com.kinglai23.gourmand"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "052e0ba4-172a-44f3-a684-a56be858986f"
+      }
+    },
+    "owner": "kinglai23"
   }
 }
