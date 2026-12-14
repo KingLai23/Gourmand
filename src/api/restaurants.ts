@@ -134,6 +134,32 @@ export function useRestaurantList(filters: RestaurantFilters) {
   });
 }
 
+/** Most pins one map shows; past this the map is a blur of stickers anyway. */
+export const MAP_LIMIT = 300;
+
+/**
+ * Reviewed restaurants that have a location, for the maps, with the same filters as the list
+ * (Home passes the defaults plus its search text). Sorted by the filter's sort.
+ */
+export function useMapRestaurants(filters: RestaurantFilters) {
+  const { session } = useAuth();
+  const userId = session?.user.id;
+  const plan = buildQueryPlan(filters);
+  return useQuery({
+    queryKey: [...restaurantKeys.all, 'map', plan, plan.onlyMine ? userId : null] as const,
+    placeholderData: keepPreviousData,
+    queryFn: async (): Promise<RestaurantStats[]> => {
+      let query = statsQuery(plan, await onlyIds(plan, userId))
+        .not('lat', 'is', null)
+        .not('lng', 'is', null);
+      for (const o of plan.order) query = query.order(o.column, { ascending: o.ascending, nullsFirst: false });
+      const { data, error } = await query.limit(MAP_LIMIT);
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
 /** How many restaurants match (the Filters sheet's "Show N restaurants" button). */
 export function useRestaurantCount(filters: RestaurantFilters) {
   const { session } = useAuth();

@@ -4,11 +4,14 @@ import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Vie
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
-import { useRestaurantList } from '@/api/restaurants';
+import { useMapRestaurants, useRestaurantList } from '@/api/restaurants';
 import { AppText } from '@/components/AppText';
 import { useTabBarInset } from '@/components/FloatingTabBar';
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
+import { AreaChips } from '@/components/map/AreaChips';
+import { MapToggleButton } from '@/components/map/MapToggleButton';
+import { RestaurantsMap } from '@/components/map/RestaurantsMap';
 import { RestaurantCard } from '@/components/RestaurantCard';
 import { SearchBar } from '@/components/SearchBar';
 import { TopBar } from '@/components/TopBar';
@@ -31,6 +34,7 @@ export default function RestaurantsScreen() {
   const [search, setSearch] = useState(filters.name);
   const debounced = useDebouncedValue(search, 300);
   const [refreshing, setRefreshing] = useState(false);
+  const [showMap, setShowMap] = useState(false);
 
   // The search box feeds the shared filters after a short pause in typing.
   useEffect(() => {
@@ -76,6 +80,7 @@ export default function RestaurantsScreen() {
             </View>
           )}
         </Pressable>
+        <MapToggleButton showingMap={showMap} onToggle={() => setShowMap((v) => !v)} />
       </View>
 
       {chips.length > 0 && (
@@ -105,11 +110,24 @@ export default function RestaurantsScreen() {
         </View>
       )}
 
-      <AppText variant="caption" color="textMuted">
-        {list.isLoading ? ' ' : `${rows.length}${list.hasNextPage ? '+' : ''} ${rows.length === 1 ? 'restaurant' : 'restaurants'} · ${sortShortLabel(filters.sort)}`}
-      </AppText>
+      {showMap ? (
+        <AreaChips />
+      ) : (
+        <AppText variant="caption" color="textMuted">
+          {list.isLoading ? ' ' : `${rows.length}${list.hasNextPage ? '+' : ''} ${rows.length === 1 ? 'restaurant' : 'restaurants'} · ${sortShortLabel(filters.sort)}`}
+        </AppText>
+      )}
     </View>
   );
+
+  if (showMap) {
+    return (
+      <SafeAreaView edges={['top']} style={[styles.flex, { backgroundColor: colors.background }]}>
+        {header}
+        <MapOfRestaurants bottomInset={tabInset} filtered={chips.length > 0} />
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView edges={['top']} style={[styles.flex, { backgroundColor: colors.background }]}>
@@ -175,6 +193,24 @@ export default function RestaurantsScreen() {
         }
       />
     </SafeAreaView>
+  );
+}
+
+/** The same filtered restaurants as the list, as pins with a row of cards for those in view. */
+function MapOfRestaurants({ bottomInset, filtered }: { bottomInset: number; filtered: boolean }) {
+  const filters = useRestaurantFilters();
+  const places = useMapRestaurants(filters);
+  return (
+    <RestaurantsMap
+      restaurants={places.data}
+      loading={places.isLoading}
+      failed={places.isError}
+      onRetry={() => places.refetch()}
+      variant="carousel"
+      showUnreviewed={!filtered && !filters.name.trim()}
+      bottomInset={bottomInset}
+      countSuffix={filtered ? 'filtered' : undefined}
+    />
   );
 }
 

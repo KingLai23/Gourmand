@@ -1,4 +1,4 @@
-import { parseAutocomplete, parseRequest, pickCity, placeToRestaurant } from './lib';
+import { parseAutocomplete, parseNearby, parseRequest, pickCity, placeToArea, placeToRestaurant } from './lib';
 
 describe('parseAutocomplete', () => {
   it('reads place predictions and skips query predictions and duplicates', () => {
@@ -73,6 +73,27 @@ describe('parseRequest', () => {
       action: 'autocomplete',
       input: 'pai',
       sessionToken,
+      kind: 'food',
+      near: null,
+    });
+    expect(
+      parseRequest({
+        action: 'autocomplete',
+        input: 'queen st',
+        sessionToken,
+        kind: 'area',
+        near: { lat: 43.65, lng: -79.4 },
+      }),
+    ).toEqual({ action: 'autocomplete', input: 'queen st', sessionToken, kind: 'area', near: { lat: 43.65, lng: -79.4 } });
+    expect(parseRequest({ action: 'locate', placeId: 'ChIJabc1234567', sessionToken })).toEqual({
+      action: 'locate',
+      placeId: 'ChIJabc1234567',
+      sessionToken,
+    });
+    // Nearby search needs no session token.
+    expect(parseRequest({ action: 'nearby', near: { lat: 43.65, lng: -79.4 } })).toEqual({
+      action: 'nearby',
+      near: { lat: 43.65, lng: -79.4 },
     });
     expect(parseRequest({ action: 'details', placeId: 'ChIJabc1234567', sessionToken })).toEqual({
       action: 'details',
@@ -87,5 +108,37 @@ describe('parseRequest', () => {
     expect(parseRequest({ action: 'autocomplete', input: 'pai' })).toMatch(/sessionToken/);
     expect(parseRequest({ action: 'details', placeId: '../../etc', sessionToken })).toMatch(/placeId/);
     expect(parseRequest({ action: 'delete', sessionToken })).toMatch(/Unknown action/);
+    expect(parseRequest({ action: 'nearby' })).toMatch(/needs a location/);
+    expect(parseRequest({ action: 'nearby', near: { lat: 91, lng: 0 } })).toMatch(/in range/);
+    expect(parseRequest({ action: 'nearby', near: { lat: '43', lng: 0 } })).toMatch(/in range/);
+  });
+});
+
+describe('parseNearby', () => {
+  it('keeps places with an id, a name and a location', () => {
+    expect(
+      parseNearby({
+        places: [
+          {
+            id: 'ChIJabc1234567',
+            displayName: { text: 'Pai' },
+            formattedAddress: '18 Duncan St',
+            location: { latitude: 43.6479, longitude: -79.3884 },
+          },
+          { id: 'ChIJnoLocation1', displayName: { text: 'Nowhere' } },
+          { displayName: { text: 'No id' }, location: { latitude: 1, longitude: 2 } },
+        ],
+      }),
+    ).toEqual([{ placeId: 'ChIJabc1234567', name: 'Pai', address: '18 Duncan St', lat: 43.6479, lng: -79.3884 }]);
+    expect(parseNearby({})).toEqual([]);
+  });
+});
+
+describe('placeToArea', () => {
+  it('returns the name and position', () => {
+    expect(
+      placeToArea({ id: 'x', displayName: { text: 'Queen St W' }, location: { latitude: 43.64, longitude: -79.4 } }),
+    ).toEqual({ label: 'Queen St W', lat: 43.64, lng: -79.4 });
+    expect(() => placeToArea({ id: 'x', displayName: { text: 'No location' } })).toThrow();
   });
 });
