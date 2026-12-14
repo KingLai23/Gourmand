@@ -4,6 +4,7 @@ import Constants from 'expo-constants';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Platform } from 'react-native';
 
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { chooseAuthRedirectUrl, readAuthRedirect, redirectUsesIpAddress } from '@/utils/authUrl';
@@ -18,7 +19,21 @@ WebBrowser.maybeCompleteAuthSession();
  * the tunnel host comes from the manifest.
  */
 export function getAuthRedirectUrl(): string {
-  return chooseAuthRedirectUrl(Linking.createURL('auth/callback'), Constants.expoConfig?.hostUri);
+  const url = chooseAuthRedirectUrl(Linking.createURL('auth/callback'), tunnelHostCandidates());
+  // Expo Go can reach the dev server over Wi-Fi even in tunnel mode, and then every address it knows is
+  // an IP. On iOS the sign-in sheet hands back any URL with the return address's scheme without opening
+  // it, so the app's own scheme (already allowed in Supabase) works even inside Expo Go.
+  const scheme = Constants.expoConfig?.scheme;
+  if (redirectUsesIpAddress(url) && Platform.OS === 'ios' && typeof scheme === 'string') {
+    return `${scheme}://auth/callback`;
+  }
+  return url;
+}
+
+/** Every place Expo Go records the dev server's address; in tunnel mode at least one should be the tunnel. */
+function tunnelHostCandidates(): (string | null | undefined)[] {
+  const manifest = Constants.manifest2 as { launchAsset?: { url?: string } } | null;
+  return [Constants.expoConfig?.hostUri, Constants.expoGoConfig?.debuggerHost, manifest?.launchAsset?.url];
 }
 
 // A sign-in code can be delivered twice on Android: as the browser result and as a deep link
@@ -52,7 +67,9 @@ async function signInWithGoogle(): Promise<SignInOutcome> {
     // Supabase refuses to redirect to IP addresses, so the user would end up on a dead
     // localhost page after choosing their Google account. Say so before opening the browser.
     throw new Error(
-      `Google sign-in needs the dev server to run in tunnel mode. Stop it and run "npm run start:tunnel", then reopen the app from the new QR code. (Return address: ${redirectTo})`,
+      `Google sign-in needs the dev server to run in tunnel mode. Stop it and run "npm run start:tunnel", then reopen the app from the new QR code. (Return address: ${redirectTo}. Checked: ${tunnelHostCandidates()
+        .map((c) => c ?? 'none')
+        .join(', ')})`,
     );
   }
   const { data, error } = await supabase.auth.signInWithOAuth({

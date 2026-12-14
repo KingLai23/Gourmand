@@ -1,9 +1,4 @@
-import {
-  chooseAuthRedirectUrl,
-  parseUrlParams,
-  readAuthRedirect,
-  redirectUsesIpAddress,
-} from './authUrl';
+import { chooseAuthRedirectUrl, parseUrlParams, readAuthRedirect, redirectUsesIpAddress } from './authUrl';
 
 describe('chooseAuthRedirectUrl', () => {
   const tunnel = 'c-kinglai23-qy7p1u-mxmka2h2swslciqj.on.expo.app';
@@ -24,10 +19,27 @@ describe('chooseAuthRedirectUrl', () => {
     );
   });
 
+  it('uses the first candidate that is a hostname, from hosts or full URLs', () => {
+    const lan = 'exp://192.168.2.196:8081/--/auth/callback';
+    expect(
+      chooseAuthRedirectUrl(lan, [
+        '192.168.2.196:8081',
+        undefined,
+        `https://${tunnel}/node_modules/entry.bundle?x=1`,
+      ]),
+    ).toBe(`exps://${tunnel}/--/auth/callback`);
+    expect(chooseAuthRedirectUrl(lan, [null, tunnel, 'other.on.expo.app'])).toBe(
+      `exps://${tunnel}/--/auth/callback`,
+    );
+  });
+
   it('leaves the IP URL when there is no tunnel (so the caller can explain)', () => {
     const lan = 'exp://192.168.2.196:8081/--/auth/callback';
     expect(chooseAuthRedirectUrl(lan, '192.168.2.196:8081')).toBe(lan);
     expect(chooseAuthRedirectUrl(lan, undefined)).toBe(lan);
+    expect(
+      chooseAuthRedirectUrl(lan, ['192.168.2.196:8081', 'http://192.168.2.196:8081/entry.bundle', null]),
+    ).toBe(lan);
   });
 });
 

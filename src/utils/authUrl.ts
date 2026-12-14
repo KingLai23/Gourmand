@@ -1,7 +1,5 @@
 export type AuthRedirectResult =
-  | { kind: 'code'; code: string }
-  | { kind: 'error'; message: string }
-  | { kind: 'none' };
+  { kind: 'code'; code: string } | { kind: 'error'; message: string } | { kind: 'none' };
 
 function decode(part: string): string {
   try {
@@ -44,24 +42,35 @@ export function redirectUsesIpAddress(url: string): boolean {
   return /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host.startsWith('[');
 }
 
+/** The host (and port) of a host string or URL: "https://a.b/x?y" and "a.b/" both give "a.b". */
+export function hostOf(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const host = value.replace(/^[a-z][a-z0-9+.-]*:\/\//i, '').split(/[/?#]/)[0];
+  return host || null;
+}
+
 /**
  * Choose the URL Supabase should send the user back to after Google sign-in.
  *
  * `linkingUrl` comes from Linking.createURL, which uses the address the app's code was downloaded from.
  * In tunnel mode Expo Go can still download the code over the local network, so that address can be
- * an IP (exp://192.168.x.x:8081/…), which Supabase rejects. The manifest's `hostUri` still names the
- * tunnel host then, so use it instead. Tunnels are HTTPS, which Expo Go spells `exps://`.
- * Returns the IP-based URL unchanged when there's no hostname to switch to.
+ * an IP (exp://192.168.x.x:8081/…), which Supabase rejects. Other parts of the manifest (hostUri,
+ * debuggerHost, the bundle URL) may still name the tunnel, so use the first that is a hostname.
+ * Tunnels are HTTPS, which Expo Go spells `exps://`.
+ * Returns the IP-based URL unchanged when no candidate is a hostname.
  */
 export function chooseAuthRedirectUrl(
   linkingUrl: string,
-  manifestHostUri: string | null | undefined,
+  hostCandidates: string | null | undefined | readonly (string | null | undefined)[],
   path = 'auth/callback',
 ): string {
   if (!redirectUsesIpAddress(linkingUrl)) return linkingUrl;
-  const host = manifestHostUri?.replace(/\/+$/, '');
-  if (host && !redirectUsesIpAddress(`exp://${host}`)) {
-    return `exps://${host}/--/${path}`;
+  const candidates = Array.isArray(hostCandidates) ? hostCandidates : [hostCandidates];
+  for (const candidate of candidates) {
+    const host = hostOf(candidate as string | null | undefined);
+    if (host && !redirectUsesIpAddress(`exp://${host}`)) {
+      return `exps://${host}/--/${path}`;
+    }
   }
   return linkingUrl;
 }
