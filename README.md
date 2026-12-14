@@ -1,6 +1,6 @@
 # Gourmand
 
-A Letterboxd-style app for rating restaurants from 0 to 10. Built with Expo (React Native) and Supabase, for Android and iOS, and runs in Expo Go.
+An app for logging, rating and sharing the restaurants you eat at, scored from 0 to 10. Built with Expo (React Native) and Supabase, for Android and iOS, and runs in Expo Go.
 
 **What it does**
 
