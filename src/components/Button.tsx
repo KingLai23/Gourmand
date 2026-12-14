@@ -5,7 +5,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { AppText } from '@/components/AppText';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts, radius, spacing } from '@/theme/tokens';
-import { deepen } from '@/utils/color';
+import { deepen, readableTextOn } from '@/utils/color';
 
 type Props = {
   label: string;
@@ -27,7 +27,15 @@ export function Button({ label, onPress, variant = 'primary', icon, loading, dis
   const { colors } = useTheme();
   const filled = variant === 'primary' || variant === 'danger';
   const bg = variant === 'primary' ? colors.accent : variant === 'danger' ? colors.danger : colors.surface;
-  const fg = filled ? colors.onAccent : variant === 'quietDanger' ? colors.danger : colors.text;
+  // onAccent is worked out for the accent, so the red danger fill needs its own readable text color.
+  const fg =
+    variant === 'danger'
+      ? readableTextOn(colors.danger)
+      : filled
+        ? colors.onAccent
+        : variant === 'quietDanger'
+          ? colors.danger
+          : colors.text;
   const isDisabled = disabled || loading;
   const lip = 3;
 

@@ -77,7 +77,10 @@ Google via Supabase OAuth with PKCE. `signInWithGoogle` opens an auth session in
 the code comes back either as the browser result or (on Android) as a deep link to `auth/callback`, and
 `exchangeAuthCode` makes sure each code is exchanged once. `getAuthRedirectUrl` handles the Expo Go
 cases: tunnel host (`exps://…`), the IP-address dead end, and the iOS fallback to the app's own scheme
-`foodhallto://`.
+`foodhallto://`. Expo Go on Android can report itself as a bare app (`Constants.executionEnvironment`),
+and then `Linking.createURL` returns `foodhallto://…`, which Android opens in an installed build instead
+of Expo Go. So whenever the code comes from a dev server (`Constants.expoGoConfig` is set) and a tunnel
+host is known, the tunnel address is used.
 
 ## Theme (`src/theme/`)
 

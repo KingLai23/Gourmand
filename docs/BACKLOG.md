@@ -92,26 +92,16 @@ Already correct, no action needed:
 
 ## 3. Bugs
 
-- **3.1** Settings: the accent "Reset" button's accessibility label says "Sand", but the default
-  accent is Brass. (S)
-- **3.2** The `danger` variant of `Button` uses `onAccent`, which is computed from the user's accent,
-  as its text colour. With some accents, "Delete review" fails the contrast check. (S)
-- **3.3** Rating colours are used as text without `ensureContrast` in `RatingInput` and `filters.tsx`.
-  Amber and light green on the light theme's background are well below the 4.5:1 contrast DESIGN.md
-  requires. (S)
-- **3.4** `user/[id]`: if `useFriends` fails, the Add friend button spins forever, because
+- **3.3** Rating colours (`ratingColor`, from `RATING_BANDS`) are used as text without
+  `ensureContrast` in `RatingInput` and `filters.tsx`. Amber and light green on the light theme's
+  background are well below 4.5:1. (S)
+- **3.4** `user/[id]`: if `useFriends` fails (read through `useIsFriend`), the Add friend button spins forever, because
   `isFriend` stays `undefined`. (S)
 - **3.5** The "Reviewed by me" filter puts every reviewed restaurant id into one `.in('id', …)` query
   and repeats it for every page and count. Past a few hundred reviews the URL gets too long and the
   request fails. Use a join or an RPC instead. (M)
 - **3.6** Restaurant page: the review count comes from the stats view, but the score histogram uses
   only the first 100 reviews loaded, so the two disagree past 100 reviews. (S)
-- **3.7** `ReviewForm` doesn't warn before discarding: swiping the screen down loses a filled-in
-  review. (S)
-- **3.8** `useRestaurantFilters` keeps the filters in a module-level store, so they survive sign-out
-  and carry over to the next user. (S)
-- **3.9** The error states on the profile and user screens say "Pull down to try again" but have no
-  retry button. (S)
 
 ## 4. Development workflow
 
@@ -126,11 +116,13 @@ Already correct, no action needed:
   component in each state (loading, empty, error, long text, each rating band, light and dark, several
   accents) with sample data and no sign-in, so a UI change can be checked in one place.
 - **4.5 Screenshots of the app taken automatically**, by running it on Expo web with Playwright at
-  phone size. (L) The web version needs work first: `NativeTabs` may not render on web,
-  `VisitDatePicker` opens the Android picker on every platform except iOS, photo upload uses the
-  `File` class from `expo-file-system`, and `Alert.alert` appears to do nothing on web.
-- **4.6 Unused native packages:** `expo-glass-effect`, `@expo/ui`, `expo-symbols` and `expo-device`
-  are never imported. Removing them changes the native fingerprint, so it needs a new build. (S)
+  phone size. (L) The web version needs work first: `VisitDatePicker` opens the Android picker on
+  every platform except iOS, photo upload uses the `File` class from `expo-file-system`, and
+  `Alert.alert` (still used for sign-out, removing a friend, adding a photo and error messages)
+  appears to do nothing on web.
+- **4.6 Unused native packages:** `@expo/ui`, `expo-symbols` and `expo-device` are never imported.
+  (`expo-glass-effect` is used by `FloatingTabBar`.) Removing them changes the native fingerprint, so
+  it needs a new build. (S)
 - **4.7** Saved-setting keys still start with `foodie.` (`ThemeProvider`). Renaming them needs code
   that moves the old values over, or users lose their theme. Cosmetic. (S)
 
@@ -160,12 +152,13 @@ Already correct, no action needed:
   local `Chip` in `filters.tsx` that duplicates `FilterChip`; `(tabs)/profile.tsx` and `user/[id].tsx`
   are about 70% the same (extract a shared `ProfileReviews`); and the pull-to-refresh state logic is
   copied into 6 screens.
-- **6.2 Hard-coded colours** instead of tokens: `#17110F` in `RatingBadge`, and `#FFFFFF` and `rgba(…)`
-  overlays in `PhotoViewer`, `RestaurantHero`, `PhotoPicker` and `UsernameEditor`. An `overlay` /
-  `onPhoto` token pair would cover them.
+- **6.2 Hard-coded colours** instead of tokens: the dark badge ink `#17110F` in `RatingBadge` and
+  `ScoreLegend`; `#FFFFFF` and `rgba(…)` overlays in `PhotoViewer`, `RestaurantHero` and `PhotoPicker`;
+  and the dimmed backdrop in `UsernameEditor` and `ConfirmDialog`. An `ink`, `overlay` and `onPhoto`
+  token set would cover them.
 - **6.3 Raw sizes** instead of the type and spacing scale: raw spacing values in several screens;
-  font sizes off the scale in `restaurants.tsx` (11) and `TopRatedMenu`; TextInputs that set
-  `fontSize` without `lineHeight` (`RatingInput`, `SearchBar`, `UsernameEditor`, `accent-picker`);
-  and the wordmark drawn at three different sizes (26, 34, 36).
+  11 px text, below the smallest style, in `restaurants.tsx`, `ColorSwatch` and `ReviewCard`; and
+  TextInputs that set `fontSize` without `lineHeight` (`RatingInput`, `SearchBar`, `UsernameEditor`,
+  `accent-picker`).
 - **6.4 Missing tests:** hooks, `reviewPhotos` (including the rollback when an upload fails), auth,
   and all components and screens have no tests.

@@ -3,9 +3,10 @@ import { useQueryClient } from '@tanstack/react-query';
 import Constants from 'expo-constants';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 
+import { resetRestaurantFilters } from '@/hooks/useRestaurantFilters';
 import { isSupabaseConfigured, supabase } from '@/lib/supabase';
 import { chooseAuthRedirectUrl, readAuthRedirect, redirectUsesIpAddress } from '@/utils/authUrl';
 
@@ -19,7 +20,14 @@ WebBrowser.maybeCompleteAuthSession();
  * the tunnel host comes from the manifest.
  */
 export function getAuthRedirectUrl(): string {
-  const url = chooseAuthRedirectUrl(Linking.createURL('auth/callback'), tunnelHostCandidates());
+  // expoGoConfig is only filled in when running in Expo Go from a dev server; installed builds have none.
+  const fromDevServer = Constants.expoGoConfig != null;
+  const url = chooseAuthRedirectUrl(
+    Linking.createURL('auth/callback'),
+    tunnelHostCandidates(),
+    'auth/callback',
+    fromDevServer,
+  );
   // Expo Go can reach the dev server over Wi-Fi even in tunnel mode, and then every address it knows is
   // an IP. On iOS the sign-in sheet hands back any URL with the return address's scheme without opening
   // it, so the app's own scheme (already allowed in Supabase) works even inside Expo Go.
@@ -107,6 +115,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(isSupabaseConfigured);
 
+  // Don't show the previous user's data or filters to the next one.
+  const forgetPreviousUser = useCallback(() => {
+    queryClient.clear();
+    resetRestaurantFilters();
+  }, [queryClient]);
+
   useEffect(() => {
     if (!isSupabaseConfigured) return;
     supabase.auth
@@ -114,11 +128,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .then(({ data }) => setSession(data.session))
       .finally(() => setLoading(false));
 
-    const { data } = supabase.auth.onAuthStateChange((_event, newSession) => {
+    const { data } = supabase.auth.onAuthStateChange((event, newSession) => {
       setSession(newSession);
+      // Also covers a session that ends without signOut(), e.g. when it can no longer be refreshed.
+      if (event === 'SIGNED_OUT') forgetPreviousUser();
     });
     return () => data.subscription.unsubscribe();
-  }, []);
+  }, [forgetPreviousUser]);
 
   const value = useMemo<AuthContextValue>(
     () => ({
@@ -127,10 +143,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signInWithGoogle,
       signOut: async () => {
         await supabase.auth.signOut();
-        queryClient.clear(); // don't show the previous user's data to the next one
+        forgetPreviousUser();
       },
     }),
-    [session, loading, queryClient],
+    [session, loading, forgetPreviousUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

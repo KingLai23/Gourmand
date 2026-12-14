@@ -85,6 +85,24 @@ export function missingForPost(draft: ReviewDraft): string[] {
   return missing;
 }
 
+/**
+ * True when the draft holds work that closing the form would lose: a rating, the text, the visit
+ * date or the photos differ from how the form opened. The restaurant alone doesn't count, since
+ * picking it again is quick (and the new-review screen may leave for "Edit my review" right after).
+ */
+export function hasUnsavedReviewChanges(initial: ReviewDraft, draft: ReviewDraft): boolean {
+  return (
+    draft.overall !== initial.overall ||
+    draft.food !== initial.food ||
+    draft.service !== initial.service ||
+    draft.atmosphere !== initial.atmosphere ||
+    draft.body !== initial.body ||
+    draft.visitedOn !== initial.visitedOn ||
+    draft.photos.length !== initial.photos.length ||
+    draft.photos.some((photo, i) => photo.key !== initial.photos[i].key)
+  );
+}
+
 /** Validate a draft: the clean values, or the first message for each field. */
 export function validateReview(
   draft: ReviewDraft,
