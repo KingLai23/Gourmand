@@ -29,9 +29,12 @@ iPhone build without a paid Apple Developer account).
 
 - **Database change** (`db:push`): live for everyone at once, on every phone. Nothing to install.
 - **Trying out a UI or code change:** run `npm run start:tunnel` and open the QR code or link in
-  Expo Go. The phone updates every time a file is saved. The tunnel works over the internet, so the
-  other person can open the same link on their phone from anywhere, as long as your PC keeps it
-  running. Expo Go uses the live database: anything posted while testing is real.
+  Expo Go. The phone updates every time a file is saved. The tunnel works over the internet, but on
+  a **real iPhone** Expo Go only opens the project when the phone and the PC running the server are
+  signed in to the **same Expo account** ([Expo docs](https://docs.expo.dev/troubleshooting/expo-go-sign-in-required/)).
+  Android phones can open anyone's link. So to try a change on the other person's iPhone, push it to
+  a branch and let them run `npm run start:tunnel` on their own computer. Expo Go uses the live
+  database: anything posted while testing is real.
 - **Shipping a finished code change** (`npm run update:preview`): every installed APK picks it up by
   itself on its second launch afterwards. It does not reach iPhones, which only run the app through
   Expo Go.
@@ -61,21 +64,39 @@ native change, the old APKs simply won't receive it; nothing breaks, but nobody 
 install a new build. (Expo's docs disagree with themselves about whether `fingerprint` is recommended
 over `appVersion`. It is what the repo uses and it is the safer of the two.)
 
+Things that change the hash without looking native:
+
+- **`owner` in `app.json`.** Moving the project to `kinglai23s-team` on 2026-12-14 changed it, so the
+  APKs built before then never receive another update.
+- **Windows line endings.** Git on Windows checks files out with CRLF line endings, and the cloud build
+  sees LF. `.gitignore` is hashed as raw bytes, so an update published from a Windows clone gets a
+  different hash and silently reaches nobody. Fix it once per clone (step 2 of the setup below).
+
+Before publishing, check that this computer matches the installed build:
+`npx eas-cli@latest fingerprint:compare --build-id <id>` (the id is on expo.dev, or in
+`npx eas-cli@latest build:list`). It lists every file or setting that differs.
+
 ## One-time setup for a new developer
 
-1. **Get access.** The Expo project belongs to the `kinglai23s-team` account (`owner` in `app.json`; moved there from `kinglai23` on 2026-12-14). The
-   owner invites you at expo.dev → account settings → **Members** with at least the **Developer** role
-   (needed for `eas build` and `eas update`). You also need: collaborator access on the GitHub repo
+1. **Get access.** The Expo project belongs to the `kinglai23s-team` organization (`owner` in
+   `app.json`). An owner of that organization invites you at expo.dev → account settings → **Members**
+   with at least the **Developer** role (needed for `eas build` and `eas update`). A project under a
+   personal account can't be shared this way; that is why it was moved off `kinglai23` on 2026-12-14.
+   You also need: collaborator access on the GitHub repo
    (`KingLai23/Gourmand`), and a Supabase dashboard invite if you'll touch the database or functions.
-2. **Install dependencies:** `npm ci` (exact versions from `package-lock.json`; use `npx expo install
+2. **On Windows, keep LF line endings:** `git config core.autocrlf input`, then check out the files
+   again (or re-clone). Without it, updates published from your PC don't reach installed apps (see the
+   fingerprint section above).
+3. **Install dependencies:** `npm ci` (exact versions from `package-lock.json`; use `npx expo install
    <pkg>` to add packages, never plain `npm install <pkg>`).
-3. **Log in to EAS:** `npx eas-cli@latest login`, then `npx eas-cli@latest whoami` and
+4. **Log in to EAS:** `npx eas-cli@latest login` (add `--browser` if you sign in to Expo with
+   Google), then `npx eas-cli@latest whoami` and
    `npx eas-cli@latest project:info` to confirm you can see the project.
-4. **Get the Supabase keys into `.env.local`:**
+5. **Get the Supabase keys into `.env.local`:**
    `npx eas-cli@latest env:pull --environment preview` writes `.env.local` (gitignored). The two values
    are public (they ship inside the app). Alternatively, copy them from the owner. **Never** put the
    `service_role` / secret key in it.
-5. **Install Expo Go** on your phone (Play Store / App Store).
+6. **Install Expo Go** on your phone (Play Store / App Store).
 
 ## Daily development
 
@@ -88,6 +109,18 @@ is a hostname, and without the tunnel it is your PC's IP address, which Supabase
 the full explanation.
 
 Before committing: `npm run typecheck`, `npm run lint`, `npm test`.
+
+When Expo Go seems to run old code:
+
+- **Check which app you're in.** If the installed APK is on the same phone, open the recent-apps view:
+  the card should say **Expo Go**, not Gourmand. (Sign-in used to hand Expo Go's session to the
+  installed app; `getAuthRedirectUrl` now prevents that, see ARCHITECTURE.md.)
+- **"No apps connected" when you press `r`** means the phone loaded the code but has no live link back to
+  the server, which happens over the tunnel. Then `r`, live reload and `console.log` output in the
+  terminal don't work. To load new code, close Expo Go from recent apps and scan the QR code again.
+- **Expo Go keeps the last project in memory**, so it can still open after the server has stopped. It
+  isn't getting new code then.
+- To see a value on the phone without the terminal, show it on screen or in an `Alert` for a moment.
 
 ⚠️ There is **one** Supabase project and it is the live one. Running the app in development reads and
 writes real data, and `db:push` changes the real schema. See BACKLOG.md for the case for a separate dev
