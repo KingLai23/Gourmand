@@ -120,7 +120,6 @@ Already correct, no action needed:
   database no longer has, so it can only be run there in a transaction that loads the seed and rolls
   everything back. A free second project (or `supabase start` locally, which needs Docker) for Expo Go
   and testing would leave the live project to installed apps only. This also fully fixes 1.1.
-- **4.2 CI:** a GitHub Action that runs typecheck, lint and tests on every push and pull request. (S)
 - **4.3 Branches and pull requests** between the two of us, instead of both pushing to `main`.
   (A decision, not a task.)
 - **4.4 A component gallery for development** (`src/app/dev/`, only when `__DEV__`). (M) It shows every
