@@ -40,7 +40,7 @@ Phones, one-handed, often in dim restaurants or on the street. Expo Go during de
 
 ## Evidence on Hand
 
-Real reviews from the owner (King's Wok House, Pizzeria Libretto), fictional demo restaurants and users from `supabase/seed.sql`, and photos people upload with reviews. No testimonials, press or business figures exist; don't invent any.
+The live database was cleared on 2026-12-14 (no demo data, no reviews yet); real content is whatever people review from now on, plus their own photos. `supabase/seed.sql` can add fictional demo data to a local or test database. No testimonials, press or business figures exist; don't invent any.
 
 ## Product Principles
 
