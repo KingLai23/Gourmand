@@ -126,7 +126,7 @@ Two details carry the look (the type is deliberately plain; see Typography):
 ## Elevation & Depth
 
 - **Filled controls** get a darker bottom edge (`deepen()` in `src/utils/color.ts`) and press down into it.
-- **Soft shadows** are used only on the tab bar, photo prints and the username dialog.
+- **Soft shadows** are used only on the tab bar, photo prints and the two dialogs (username, `ConfirmDialog`).
 - **Everything else is flat:** surfaces are told apart by tone and 1 px borders.
 
 ## Shapes
@@ -144,6 +144,8 @@ Two details carry the look (the type is deliberately plain; see Typography):
 - `ScoreLegend`: built from `RATING_BANDS`.
 - `AccentPreview`: a button, a chosen filter and a place tag drawn in the current accent, beside a fixed score. It is for looking only and can't be tapped.
 - `DashedLine`: drawn from segments, because dashed single-side borders are unreliable.
+- `ConfirmDialog`: yes/no questions (discard a review, delete a review) in place of the system alert. A card like the username dialog, with Cancel as a `secondary` pill and the action as `primary` or `danger`. In dark mode the card is `surfaceRaised`, because `surface` barely shows against the dimmed screen.
+- `Button` `danger`: the label picks light or dark ink, whichever reads better on the red, instead of `onAccent`.
 - `TopRatedMenu`: the menu list with a dot leader.
 - Also: `Wordmark`, `TopBar`, `FloatingTabBar`, `ColorSwatch` (circle and name), `SegmentedControl` (pill track, optional icons), `FilterChip`, `SearchBar`, `Button` (primary, secondary, danger, quietDanger, compact).
 - Icons: Ionicons.

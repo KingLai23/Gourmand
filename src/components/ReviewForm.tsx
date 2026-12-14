@@ -1,9 +1,11 @@
+import { usePreventRemove } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { PhotoPicker } from '@/components/PhotoPicker';
 import { PlacesAutocomplete } from '@/components/PlacesAutocomplete';
 import { RatingInput } from '@/components/RatingInput';
@@ -13,6 +15,7 @@ import { fonts, radius, spacing } from '@/theme/tokens';
 import type { Restaurant } from '@/types/models';
 import {
   REVIEW_BODY_MAX,
+  hasUnsavedReviewChanges,
   missingForPost,
   validateReview,
   type ReviewDraft,
@@ -36,6 +39,11 @@ type Props = {
   blockedReason?: string | null;
   /** Extra content at the bottom, e.g. a Delete button. */
   footer?: ReactNode;
+  /**
+   * Let the screen close without asking about unsaved changes, e.g. while the review is being
+   * deleted. Saving through onSubmit already allows it.
+   */
+  allowLeave?: boolean;
 };
 
 export function ReviewForm({
@@ -49,6 +57,7 @@ export function ReviewForm({
   restaurantNotice,
   blockedReason,
   footer,
+  allowLeave = false,
 }: Props) {
   const { colors } = useTheme();
   const [draft, setDraft] = useState<ReviewDraft>(initialDraft);
@@ -56,6 +65,21 @@ export function ReviewForm({
   const [attempted, setAttempted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [initial] = useState<ReviewDraft>(initialDraft);
+  const [discarded, setDiscarded] = useState(false);
+
+  // Closing the form (swipe down, back button or gesture) asks first when there is work to lose.
+  // Saving turns this off, so the screen can close itself once the review is stored.
+  const guardLeaving = hasUnsavedReviewChanges(initial, draft) && !saving && !discarded && !allowLeave;
+  // The blocked navigation, waiting for an answer in the discard dialog.
+  const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
+  usePreventRemove(guardLeaving, ({ repeat }) => setPendingLeave(() => repeat));
+  const discard = () => {
+    const leave = pendingLeave;
+    setPendingLeave(null);
+    setDiscarded(true);
+    leave?.();
+  };
 
   // Errors appear after the first Save attempt, then update live as fields are fixed.
   const validation = validateReview(draft);
@@ -206,6 +230,17 @@ export function ReviewForm({
         )}
         {footer}
       </ScrollView>
+
+      <ConfirmDialog
+        visible={pendingLeave !== null}
+        title="Discard this review?"
+        message="Your changes won’t be saved."
+        cancelLabel="Keep editing"
+        confirmLabel="Discard"
+        destructive
+        onCancel={() => setPendingLeave(null)}
+        onConfirm={discard}
+      />
     </SafeAreaView>
   );
 }

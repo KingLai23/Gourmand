@@ -104,8 +104,6 @@ Already correct, no action needed:
   request fails. Use a join or an RPC instead. (M)
 - **3.6** Restaurant page: the review count comes from the stats view, but the score histogram uses
   only the first 100 reviews loaded, so the two disagree past 100 reviews. (S)
-- **3.7** `ReviewForm` doesn't warn before discarding: swiping the screen down loses a filled-in
-  review. (S)
 - **3.8** `useRestaurantFilters` keeps the filters in a module-level store, so they survive sign-out
   and carry over to the next user. (S)
 - **3.9** The error states on the profile and user screens say "Pull down to try again" but have no

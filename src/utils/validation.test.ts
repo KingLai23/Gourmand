@@ -1,4 +1,5 @@
 import {
+  hasUnsavedReviewChanges,
   missingForPost,
   usernameError,
   usernameSchema,
@@ -112,5 +113,49 @@ describe('review photos', () => {
     const r = validateReview({ ...base, photos: [1, 2, 3, 4, 5].map(local) });
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.errors.photos).toBe('Up to 4 photos');
+  });
+});
+
+describe('hasUnsavedReviewChanges', () => {
+  const blank: ReviewDraft = {
+    restaurantId: null,
+    overall: null,
+    food: null,
+    service: null,
+    atmosphere: null,
+    body: '',
+    visitedOn: '2026-12-14',
+    photos: [],
+  };
+  const stored = { kind: 'stored' as const, path: 'u/photoAAAA1.jpg', key: 'u/photoAAAA1.jpg' };
+  const local = { kind: 'local' as const, uri: 'file:///new.jpg', key: 'k1' };
+
+  it('is false for an untouched form', () => {
+    expect(hasUnsavedReviewChanges(blank, { ...blank })).toBe(false);
+  });
+
+  it('ignores choosing a restaurant on its own', () => {
+    expect(hasUnsavedReviewChanges(blank, { ...blank, restaurantId: 'r1' })).toBe(false);
+  });
+
+  it('notices a rating, including 0', () => {
+    expect(hasUnsavedReviewChanges(blank, { ...blank, food: 0 })).toBe(true);
+  });
+
+  it('notices text, the visit date and photos', () => {
+    expect(hasUnsavedReviewChanges(blank, { ...blank, body: 'Good' })).toBe(true);
+    expect(hasUnsavedReviewChanges(blank, { ...blank, visitedOn: '2026-12-01' })).toBe(true);
+    expect(hasUnsavedReviewChanges(blank, { ...blank, photos: [local] })).toBe(true);
+  });
+
+  it('notices photos removed, replaced or reordered when editing', () => {
+    const editing = { ...blank, photos: [stored, local] };
+    expect(hasUnsavedReviewChanges(editing, { ...editing, photos: [stored] })).toBe(true);
+    expect(hasUnsavedReviewChanges(editing, { ...editing, photos: [local, stored] })).toBe(true);
+    expect(hasUnsavedReviewChanges(editing, { ...editing, photos: [stored, local] })).toBe(false);
+  });
+
+  it('is false again after an edit is undone', () => {
+    expect(hasUnsavedReviewChanges(blank, { ...blank, body: '' })).toBe(false);
   });
 });
