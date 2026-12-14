@@ -94,8 +94,6 @@ Already correct, no action needed:
 
 - **3.1** Settings: the accent "Reset" button's accessibility label says "Sand", but the default
   accent is Brass. (S)
-- **3.2** The `danger` variant of `Button` uses `onAccent`, which is computed from the user's accent,
-  as its text colour. With some accents, "Delete review" fails the contrast check. (S)
 - **3.3** Rating colours are used as text without `ensureContrast` in `RatingInput` and `filters.tsx`.
   Amber and light green on the light theme's background are well below the 4.5:1 contrast DESIGN.md
   requires. (S)
