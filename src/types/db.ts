@@ -204,6 +204,7 @@ export type Database = {
       }
     }
     Functions: {
+      avatar_url_ok: { Args: { url: string }; Returns: boolean }
       friend_reviews: {
         Args: Record<PropertyKey, never>
         Returns: {

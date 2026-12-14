@@ -15,7 +15,12 @@ insert into auth.users (instance_id, id, aud, role, email, raw_user_meta_data,
                         confirmation_token, recovery_token, email_change_token_new, email_change)
 values ('00000000-0000-0000-0000-000000000000', 'e0000000-0000-4000-8000-000000000001',
         'authenticated', 'authenticated', 'new@test.foodie.invalid',
-        '{"full_name":"José Álvarez-Smith","picture":"https://example.com/a.png"}', '', '', '', '');
+        '{"full_name":"José Álvarez-Smith","picture":"https://lh3.googleusercontent.com/a/test123=s96-c"}',
+        '', '', '', ''),
+       -- A sign-up whose picture isn't a Google photo (e.g. set through email sign-up metadata).
+       ('00000000-0000-0000-0000-000000000000', 'e0000000-0000-4000-8000-000000000002',
+        'authenticated', 'authenticated', 'pixel@test.foodie.invalid',
+        '{"full_name":"Pixel Person","avatar_url":"https://tracker.example.com/p.gif"}', '', '', '', '');
 
 do $$
 declare p record;
@@ -23,8 +28,29 @@ begin
   select * into p from public.profiles where id = 'e0000000-0000-4000-8000-000000000001';
   if p is null then raise exception 'FAIL: no profile created on sign-up'; end if;
   if p.username !~ '^Jos[0-9]{4}$' then raise exception 'FAIL: unexpected default username %', p.username; end if;
-  if p.avatar_url is distinct from 'https://example.com/a.png' then raise exception 'FAIL: avatar not copied'; end if;
+  if p.avatar_url is distinct from 'https://lh3.googleusercontent.com/a/test123=s96-c' then
+    raise exception 'FAIL: Google avatar not copied';
+  end if;
   raise notice 'PASS: profile created on sign-up (%)', p.username;
+
+  select * into p from public.profiles where id = 'e0000000-0000-4000-8000-000000000002';
+  if p is null then raise exception 'FAIL: sign-up with a non-Google picture failed'; end if;
+  if p.avatar_url is not null then raise exception 'FAIL: non-Google avatar kept: %', p.avatar_url; end if;
+  raise notice 'PASS: non-Google avatar dropped on sign-up';
+
+  -- The constraint holds even for writers that bypass column privileges.
+  begin
+    update public.profiles set avatar_url = 'https://tracker.example.com/p.gif'
+     where id = 'e0000000-0000-4000-8000-000000000001';
+    raise exception 'FAIL: non-Google avatar_url stored';
+  exception when check_violation then raise notice 'PASS: non-Google avatar_url rejected';
+  end;
+  begin
+    update public.profiles set avatar_url = 'https://script.googleusercontent.com/x'
+     where id = 'e0000000-0000-4000-8000-000000000001';
+    raise exception 'FAIL: non-photo googleusercontent host accepted';
+  exception when check_violation then raise notice 'PASS: non-photo googleusercontent host rejected';
+  end;
 end $$;
 
 -- Someone else's friends list, which maya must not be able to see.
@@ -85,7 +111,31 @@ begin
   if s.user_id <> 'd0000000-0000-4000-8000-000000000001' then raise exception 'FAIL: user_id not defaulted'; end if;
   if s.overall <> 8.3 then raise exception 'FAIL: 8.25 stored as %', s.overall; end if;
   if s.body is not null then raise exception 'FAIL: blank body not stored as null'; end if;
+  if s.created_at <> now() or s.updated_at <> now() then
+    raise exception 'FAIL: new review timestamps not set by the database (%, %)', s.created_at, s.updated_at;
+  end if;
   raise notice 'PASS: valid review created';
+
+  -- Ids and timestamps come from the database, never the client (a future created_at would pin a
+  -- review to the top of every feed and make its photo the restaurant's cover).
+  begin
+    insert into public.reviews (restaurant_id, overall, food, service, atmosphere, created_at)
+    values ('a0000000-0000-4000-8000-000000000007', 5, 5, 5, 5, '2999-01-01');
+    raise exception 'FAIL: client-chosen created_at accepted';
+  exception when insufficient_privilege then raise notice 'PASS: client created_at rejected';
+  end;
+  begin
+    insert into public.reviews (restaurant_id, overall, food, service, atmosphere, updated_at)
+    values ('a0000000-0000-4000-8000-000000000007', 5, 5, 5, 5, '2999-01-01');
+    raise exception 'FAIL: client-chosen updated_at accepted';
+  exception when insufficient_privilege then raise notice 'PASS: client updated_at rejected';
+  end;
+  begin
+    insert into public.reviews (id, restaurant_id, overall, food, service, atmosphere)
+    values ('f0000000-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000007', 5, 5, 5, 5);
+    raise exception 'FAIL: client-chosen review id accepted';
+  exception when insufficient_privilege then raise notice 'PASS: client review id rejected';
+  end;
 
   -- 500 characters exactly is fine (update own review; updated_at changes).
   update public.reviews set body = repeat('y', 500) where id = new_id;
@@ -147,7 +197,7 @@ begin
   exception when unique_violation then raise notice 'PASS: duplicate review rejected';
   end;
 
-  -- Can't post a review as someone else.
+  -- Can't post a review as someone else (user_id isn't insertable; the row policy also blocks it).
   begin
     insert into public.reviews (user_id, restaurant_id, overall, food, service, atmosphere)
     values ('d0000000-0000-4000-8000-000000000002', 'a0000000-0000-4000-8000-000000000007', 5, 5, 5, 5);
@@ -202,6 +252,14 @@ begin
   get diagnostics n = row_count;
   if n <> 0 then raise exception 'FAIL: changed another user''s username'; end if;
   raise notice 'PASS: username rules';
+
+  -- The profile picture comes from Google sign-up only; users can't change it.
+  begin
+    update public.profiles set avatar_url = 'https://lh3.googleusercontent.com/a/other'
+     where id = 'd0000000-0000-4000-8000-000000000001';
+    raise exception 'FAIL: user changed their own avatar_url';
+  exception when insufficient_privilege then raise notice 'PASS: avatar_url not user-editable';
+  end;
 
   -- Friends: add to your own list only, never yourself; friend_reviews shows only friends' reviews.
   if exists (select 1 from public.friend_reviews()) then
