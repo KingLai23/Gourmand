@@ -1,3 +1,6 @@
+// Must run before the client is created: it gives PKCE sign-in secure randomness and SHA-256.
+import '@/lib/webCrypto';
+
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
 import { AppState, Platform } from 'react-native';
