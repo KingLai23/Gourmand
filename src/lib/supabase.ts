@@ -12,15 +12,19 @@ export const isSupabaseConfigured = url.startsWith('https://') && anonKey.length
 export const supabaseUrl = url;
 export const supabaseAnonKey = anonKey;
 
+/** False when running outside an app or browser (e.g. while bundling in Node). */
+const hasStorage = Platform.OS !== 'web' || typeof window !== 'undefined';
+
 export const supabase = createClient<Database>(
   // A placeholder keeps the app bootable before keys are added; no requests are made then.
   isSupabaseConfigured ? url : 'https://not-configured.supabase.co',
   isSupabaseConfigured ? anonKey : 'not-configured',
   {
     auth: {
-      storage: AsyncStorage,
-      autoRefreshToken: true,
-      persistSession: true,
+      // Only where storage exists: build tools load this file in Node, where there's no window or AsyncStorage.
+      ...(hasStorage ? { storage: AsyncStorage } : {}),
+      autoRefreshToken: hasStorage,
+      persistSession: hasStorage,
       detectSessionInUrl: false,
       flowType: 'pkce',
     },
