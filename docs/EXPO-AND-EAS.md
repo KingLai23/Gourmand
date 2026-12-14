@@ -22,6 +22,22 @@ That gives three ways to run the app:
 | **Installed build** (EAS Build) | Our own APK, built in Expo's cloud; runs without your PC | Real-world testing and handing to friends |
 | **EAS Update** | New JS pushed over the air to installed builds | Shipping `src/` changes to people who have the APK |
 
+## Who sees a change, and when
+
+Today one of us is on Android with the APK, and the other is on iPhone with Expo Go (there is no
+iPhone build without a paid Apple Developer account).
+
+- **Database change** (`db:push`): live for everyone at once, on every phone. Nothing to install.
+- **Trying out a UI or code change:** run `npm run start:tunnel` and open the QR code or link in
+  Expo Go. The phone updates every time a file is saved. The tunnel works over the internet, so the
+  other person can open the same link on their phone from anywhere, as long as your PC keeps it
+  running. Expo Go uses the live database: anything posted while testing is real.
+- **Shipping a finished code change** (`npm run update:preview`): every installed APK picks it up by
+  itself on its second launch afterwards. It does not reach iPhones, which only run the app through
+  Expo Go.
+- **Native change** (`app.json`, a package with native code): needs a new APK, which everyone
+  re-installs.
+
 Gourmand is deliberately kept **Expo Go compatible** (PRODUCT.md): only libraries Expo Go bundles, plus
 pure-JS packages. Adding a library with native code that Expo Go lacks would force everyone onto a
 **development build** (a custom Expo Go: `eas build --profile development`). Avoid that unless the
