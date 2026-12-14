@@ -63,7 +63,7 @@ over `appVersion`. It is what the repo uses and it is the safer of the two.)
 
 ## One-time setup for a new developer
 
-1. **Get access.** The Expo project belongs to the `kinglai23` account (`owner` in `app.json`). The
+1. **Get access.** The Expo project belongs to the `kinglai23s-team` account (`owner` in `app.json`; moved there from `kinglai23` on 2026-12-14). The
    owner invites you at expo.dev → account settings → **Members** with at least the **Developer** role
    (needed for `eas build` and `eas update`). You also need: collaborator access on the GitHub repo
    (`KingLai23/Gourmand`), and a Supabase dashboard invite if you'll touch the database or functions.
