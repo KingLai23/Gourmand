@@ -53,6 +53,15 @@ begin
   end;
 end $$;
 
+-- Photo uploads are capped at 2 MB (the app's JPEGs are typically 300-600 KB).
+do $$
+begin
+  if (select file_size_limit from storage.buckets where id = 'review-photos') <> 2097152 then
+    raise exception 'FAIL: review-photos size limit is not 2 MB';
+  end if;
+  raise notice 'PASS: review-photos size limit is 2 MB';
+end $$;
+
 -- Someone else's friends list, which maya must not be able to see.
 insert into public.friendships (user_id, friend_id)
 values ('d0000000-0000-4000-8000-000000000002', 'd0000000-0000-4000-8000-000000000003');
@@ -188,6 +197,39 @@ begin
   insert into storage.objects (bucket_id, name, owner_id)
   values ('review-photos', 'd0000000-0000-4000-8000-000000000001/mine0000.jpg', 'd0000000-0000-4000-8000-000000000001');
   raise notice 'PASS: can upload into own folder';
+
+  -- Only names the app makes ("<user id>/<random id>.jpg"): no other types, sub-folders or short names.
+  begin
+    insert into storage.objects (bucket_id, name, owner_id)
+    values ('review-photos', 'd0000000-0000-4000-8000-000000000001/movie000.mp4', 'd0000000-0000-4000-8000-000000000001');
+    raise exception 'FAIL: non-.jpg upload accepted';
+  exception when insufficient_privilege then raise notice 'PASS: non-.jpg upload rejected';
+  end;
+  begin
+    insert into storage.objects (bucket_id, name, owner_id)
+    values ('review-photos', 'd0000000-0000-4000-8000-000000000001/sub/deeper00.jpg', 'd0000000-0000-4000-8000-000000000001');
+    raise exception 'FAIL: upload into a sub-folder accepted';
+  exception when insufficient_privilege then raise notice 'PASS: sub-folder upload rejected';
+  end;
+  begin
+    insert into storage.objects (bucket_id, name, owner_id)
+    values ('review-photos', 'd0000000-0000-4000-8000-000000000001/x.jpg', 'd0000000-0000-4000-8000-000000000001');
+    raise exception 'FAIL: oddly named upload accepted';
+  exception when insufficient_privilege then raise notice 'PASS: oddly named upload rejected';
+  end;
+
+  -- At most 60 uploads in 24 hours: mine0000.jpg above plus 59 more fill the allowance.
+  for i in 1..59 loop
+    insert into storage.objects (bucket_id, name, owner_id)
+    values ('review-photos', 'd0000000-0000-4000-8000-000000000001/bulk' || lpad(i::text, 4, '0') || '.jpg',
+            'd0000000-0000-4000-8000-000000000001');
+  end loop;
+  begin
+    insert into storage.objects (bucket_id, name, owner_id)
+    values ('review-photos', 'd0000000-0000-4000-8000-000000000001/oneTooMany.jpg', 'd0000000-0000-4000-8000-000000000001');
+    raise exception 'FAIL: 61st upload in a day accepted';
+  exception when insufficient_privilege then raise notice 'PASS: daily upload limit enforced';
+  end;
 
   -- One review per user per restaurant.
   begin

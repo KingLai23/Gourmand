@@ -36,10 +36,6 @@ Sizes: **S** under an hour, **M** an afternoon, **L** more.
   Someone could "review" a home address or a school. Fix: add `types` to `DETAILS_FIELD_MASK` and
   reject places that aren't food places before saving. Check first whether the extra field moves the
   request into a more expensive Places pricing tier.
-- **1.7 The photo upload rule only checks the folder.** (Low-Medium, S) A user can upload any number
-  of 5 MB files, under any name, into their own folder, and every signed-in user can read them. Fix:
-  require the same file-name pattern as `review_photo_paths_ok` in the Storage INSERT policy, and
-  consider a cap per user.
 - **1.8 The session is stored unencrypted, and Android backup is on.** (Low, S) Set
   `"android": {"allowBackup": false}` in `app.json` (needs a new build). Encrypting the session with
   a key in `expo-secure-store` is optional.
@@ -63,6 +59,8 @@ Already correct, no action needed:
 - Friends lists are private.
 - Users can't post as someone else, edit or delete others' reviews, move a review to another
   restaurant, or attach someone else's photos.
+- Photo uploads must use the app's file names, be at most 2 MB, and stay under 60 per user per day
+  (migration `photo_upload_rules`).
 - Review ids and dates, and profile pictures, are set only by the database
   (migration `lock_review_insert_and_avatar`).
 - Only the server writes restaurants. The Edge Function checks the user before calling Google and

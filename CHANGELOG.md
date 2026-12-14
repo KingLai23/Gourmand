@@ -13,9 +13,14 @@ Where a change can go live:
 
 ## 2026-12-14
 
-- **Database:** reviews' ids and dates are now always set by the database. Before, someone using a modified
-  app could choose them, and a review dated in the future would stay at the top of every feed. Migration `20261214170000_lock_review_insert_and_avatar`.
+- **Database:** photo uploads are now limited. A file must be named the way the app names
+  photos, be at most 2 MB (was 5 MB), and each user can upload at most 60 in 24 hours. Before, any
+  signed-in user could upload unlimited files of any kind into their own folder. Existing photos
+  were not affected. Migration `20261214200000_photo_upload_rules`.
+- **Database:** reviews' ids and dates are now always set by the database. Before, someone using a
+  modified app could choose them, and a review dated in the future would stay at the top of every
+  feed. Migration `20261214170000_lock_review_insert_and_avatar`.
 - **Database:** profile pictures can no longer be changed by users. The picture comes from the
   Google account at first sign-in and must be a Google profile photo, so a picture can't point at
   someone else's server to log viewers' IP addresses. Same migration. No profile was changed by it.
-- No app update was needed: the app never wrote any of these fields.
+- No app update was needed for any of these: the app already works within the new rules.
