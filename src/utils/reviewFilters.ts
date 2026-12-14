@@ -27,6 +27,7 @@ type FilterableReview = {
   user_id: string;
   overall: number;
   created_at: string;
+  visited_on: string | null;
   body: string | null;
   photo_paths: string[];
   author: { username: string } | null;
@@ -37,7 +38,20 @@ function fold(text: string): string {
   return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 }
 
-type ScoredReview = { overall: number; created_at: string; photo_paths: string[] };
+type ScoredReview = {
+  overall: number;
+  created_at: string;
+  visited_on: string | null;
+  photo_paths: string[];
+};
+
+/** Newer first, comparing ISO date strings; a missing value sorts last. */
+function desc(a: string | null, b: string | null): number {
+  if (a === b) return 0;
+  if (a === null) return 1;
+  if (b === null) return -1;
+  return a < b ? 1 : -1;
+}
 
 /** Keep reviews that pass the photo and score filters, then sort them. Returns a new array. */
 export function applyReviewFilters<T extends ScoredReview>(
@@ -48,7 +62,8 @@ export function applyReviewFilters<T extends ScoredReview>(
     (r) =>
       !(f.withPhotos && r.photo_paths.length === 0) && !(f.minOverall != null && r.overall < f.minOverall),
   );
-  const newest = (a: T, b: T) => (a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : 0);
+  // Newest = most recently visited (the date each card shows), then most recently written.
+  const newest = (a: T, b: T) => desc(a.visited_on, b.visited_on) || desc(a.created_at, b.created_at);
   const order =
     f.sort === 'highest'
       ? (a: T, b: T) => b.overall - a.overall || newest(a, b)
@@ -64,8 +79,9 @@ export function isFiltering(f: RestaurantReviewFilters): boolean {
 }
 
 /**
- * A restaurant's reviews, filtered and sorted. Your own review, when it passes the
- * filters, always comes first so you can find it.
+ * A restaurant's reviews, filtered and sorted. Under the default "Newest" sort your own review,
+ * when it passes the filters, comes first so you can find it. "Highest" and "Lowest" sort strictly
+ * by score, yours included; pinning it there made the sort look broken on short lists.
  */
 export function filterRestaurantReviews<T extends FilterableReview>(
   reviews: readonly T[],
@@ -79,6 +95,7 @@ export function filterRestaurantReviews<T extends FilterableReview>(
     return words.every((w) => haystack.includes(w));
   });
   const sorted = applyReviewFilters(matched, f);
+  if (f.sort !== 'newest') return sorted;
   const mineIndex = ctx.myId ? sorted.findIndex((r) => r.user_id === ctx.myId) : -1;
   if (mineIndex > 0) sorted.unshift(...sorted.splice(mineIndex, 1));
   return sorted;
