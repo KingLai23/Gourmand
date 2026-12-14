@@ -1,0 +1,103 @@
+# Gourmand architecture
+
+How the app is put together, for anyone about to change it. The product is in PRODUCT.md, the look in
+DESIGN.md, setup and the database rules in README.md. Written 2026-12-14 from the code at `7513c61`;
+cite symbols, not line numbers, and update this file when the structure changes.
+
+## Stack
+
+Expo SDK 58 (React Native 0.88, React 19.3, React Compiler on), Expo Router (typed routes), TanStack
+React Query for all server data, Supabase (Postgres + RLS, Auth with Google, Storage, one Edge Function).
+No global state library: server state lives in React Query, and the few client settings (theme, accent)
+live in `ThemeProvider` backed by AsyncStorage.
+
+## Startup (`src/app/_layout.tsx`)
+
+1. The native splash stays up while Gloock 400 and Jost 400/500/600 load.
+2. `QueryClientProvider` (defaults: `staleTime` 30 s, `retry` 1) → `AuthProvider` → `AppThemeProvider`.
+3. The saved session and theme settings load from AsyncStorage in parallel; `LoadingScreen` until both
+   are ready.
+4. `Stack.Protected` splits the routes on whether you're signed in.
+
+## Screens
+
+| Route | Shows | Data (hooks) | Main components |
+|---|---|---|---|
+| `(tabs)/index` Home | Wordmark, search, +; Top rated, Recently reviewed, From your friends | `useTopRated`, `useRecentReviews`, `useFriendReviews`, `useFriends`, `useRestaurantSearch` | `TopRatedMenu`, `ReviewCard compact`, `RestaurantCard`, `Section`, `SearchBar` |
+| `(tabs)/restaurants` | Paged, filtered list of reviewed places | `useRestaurantList` (infinite, 25/page) | `RestaurantCard`, `SearchBar`, `FilterChip` |
+| `(tabs)/profile` (You) | Avatar, username, stats, my reviews | `useMyProfile`, `useMyReviews` | `UsernameEditor`, `ProfileStats`, `ReviewFilterControls`, `ReviewCard` |
+| `(tabs)/friends` | Friends A–Z | `useFriends` | `PersonRow` |
+| `(tabs)/settings` | Appearance, accent colour, sign out | `useTheme`, `useAuth` | `SegmentedControl`, `ColorSwatch` |
+| `restaurant/[id]` | Hero photo, address → Maps, rating spread, reviews | `useRestaurant`, `useRestaurantStats`, `useRestaurantReviews` | `RestaurantHero`, `RatingBreakdown`, `ReviewCard` |
+| `user/[id]` | Someone's profile, add/remove friend | `useProfile`, `useUserReviews`, `useIsFriend`, `useAddFriend`/`useRemoveFriend` | `Avatar`, `ProfileStats`, `ReviewCard` |
+| `review/new` (modal) | Review form; warns if you already reviewed the place | `useRestaurant`, `useMyReviewFor`, `useCreateReview` | `ReviewForm` (`PlacesAutocomplete`, `RatingInput`, `PhotoPicker`, `VisitDatePicker`) |
+| `review/[id]/edit` (modal) | Edit or delete a review | `useReview`, `useUpdateReview`, `useDeleteReview` | `ReviewForm` |
+| `filters` (modal) | Sort, city, minimum scores, review count | `useRestaurantCount`, `useReviewedCities` | `SegmentedControl`, Slider |
+| `accent-picker` (modal) | Colour wheel + hex | none | `reanimated-color-picker` |
+| `add-friend` (modal) | Username search | `useUserSearch`, `useAddFriend` | `SearchBar`, `PersonRow` |
+| `sign-in` | Wordmark, tagline, Google button | `useAuth` | `Button` |
+| `auth/callback` | Finishes the OAuth code exchange when Android delivers it as a deep link | `exchangeAuthCode` | none |
+
+Several screens keep small private components inside the screen file (`Discover`, `FriendButton`,
+`AddButton`, a local `Section` and `Chip` in `filters.tsx`). Search the screen file when a component
+isn't in `src/components/`.
+
+## Data layer (`src/api/`)
+
+Every server read is a React Query hook. Keys:
+
+| Key prefix | Hooks | Source |
+|---|---|---|
+| `['reviews', …]` | `useReview`, `useMyReviewFor`, `useRecentReviews`, `useFriendReviews`, `useUserReviews`/`useMyReviews`, `useRestaurantReviews` | `reviews` (+ author and restaurant embeds); RPC `friend_reviews()` |
+| `['restaurants', …]` | `useRestaurant`, `useRestaurantStats`, `useTopRated`, `useRestaurantSearch`, `useRestaurantList`, `useRestaurantCount`, `useReviewedCities` | `restaurants`; views `restaurant_stats`, `reviewed_cities` |
+| `['profile', uid]` | `useProfile`, `useMyProfile` | `profiles` |
+| `['friends', …]` | `useFriends`, `useUserSearch`, `useIsFriend` | `friendships` + `profiles` |
+| `['places', …]` | `usePlaceSearch`; mutation `useSelectPlace` | Edge Function `places` |
+
+Invalidation: any review write invalidates all of `['reviews']` and `['restaurants']`; a username change
+invalidates `['reviews']`; friend changes invalidate `['friends']` and `['reviews','friends']`; sign-out
+clears the whole cache.
+
+**Restaurants are written only by the server.** The app never inserts into `restaurants`: choosing a
+place calls the `places` function's `details` action, which fetches it from Google and upserts it with
+the service role. So names and addresses always come from Google.
+
+## Database (`supabase/migrations/`)
+
+Tables `profiles`, `restaurants`, `reviews`, `friendships`; views `restaurant_stats` and
+`reviewed_cities` (both `security_invoker`); RPC `friend_reviews()`; trigger `handle_new_user` makes a
+profile on first sign-in. Access is enforced by RLS plus column-level grants; README.md "Who can do
+what" is the intended policy and `supabase/tests/smoke_test.sql` (`npm run db:test`) proves most of it.
+After a schema change: `npm run db:types` regenerates `src/types/db.ts`; `src/types/models.ts` holds
+short names.
+
+## Auth (`src/lib/auth.tsx`, `src/utils/authUrl.ts`)
+
+Google via Supabase OAuth with PKCE. `signInWithGoogle` opens an auth session in the in-app browser;
+the code comes back either as the browser result or (on Android) as a deep link to `auth/callback`, and
+`exchangeAuthCode` makes sure each code is exchanged once. `getAuthRedirectUrl` handles the Expo Go
+cases: tunnel host (`exps://…`), the IP-address dead end, and the iOS fallback to the app's own scheme
+`foodhallto://`.
+
+## Theme (`src/theme/`)
+
+`tokens.ts` holds the palette, `lightColors`/`darkColors`, `spacing`, `radius`, `fonts`, `typography`
+(seven variants) and the accent presets. `ThemeProvider` resolves light/dark/system and overrides three
+colours from the user's accent: `accent`, `onAccent` (readable text on it) and `accentText` (accent
+adjusted to 4.5:1 on the background). Use `AppText` with a `variant` and a `color` token rather than
+raw styles. The design rules live in DESIGN.md.
+
+## Photos (`src/lib/reviewPhotos.ts`)
+
+Pick (`expo-image-picker`) → shrink to ≤1600 px JPEG with `expo-image-manipulator` (which also drops
+EXIF/GPS) → upload on submit to the private `review-photos` bucket at `<uid>/<uuid>.jpg` (rolled back if
+any upload fails) → the review row stores `photo_paths`. Display goes through `reviewPhotoSource`: the
+authenticated storage URL with the session token in headers and a stable `cacheKey`, rendered by
+`ReviewPhoto` (expo-image). There are no signed URLs and no thumbnails: the same full-size file is used
+everywhere.
+
+## Tests
+
+Pure helpers in `src/utils/*.test.ts`, one error mapper in `src/api/profiles.test.ts`, the Edge
+Function's `lib.test.ts`, and the SQL smoke test. Hooks, components and screens are untested
+(`@testing-library/react-native` isn't installed).
