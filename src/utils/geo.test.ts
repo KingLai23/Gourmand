@@ -1,4 +1,13 @@
-import { distanceMeters, formatDistance, inRegion, movedFar, regionAround, regionFitting, roundPoint } from './geo';
+import {
+  distanceMeters,
+  formatDistance,
+  inRegion,
+  movedFar,
+  regionAround,
+  regionFitting,
+  roundPoint,
+  searchRadiusFor,
+} from './geo';
 
 const spadina = { lat: 43.6532, lng: -79.3976 };
 
@@ -52,5 +61,13 @@ describe('regions', () => {
     const r = regionAround(spadina, 3);
     expect(movedFar(spadina, r)).toBe(false);
     expect(movedFar(spadina, { ...r, latitude: spadina.lat + 0.02 })).toBe(true);
+  });
+
+  it('searches a radius between half the width and half the height of the view', () => {
+    // regionAround makes a square: 3 km tall and 3 km wide, so the radius is 1.5 km.
+    expect(searchRadiusFor(regionAround(spadina, 3))).toBeCloseTo(1500, -1);
+    // A view twice as tall as it is wide (1 km by 2 km) searches 750 m.
+    const tall = regionAround(spadina, 2);
+    expect(searchRadiusFor({ ...tall, longitudeDelta: tall.longitudeDelta / 2 })).toBeCloseTo(750, -1);
   });
 });

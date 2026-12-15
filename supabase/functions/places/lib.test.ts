@@ -162,7 +162,12 @@ describe('parseRequest', () => {
     expect(parseRequest({ action: 'nearby', near: { lat: 43.65, lng: -79.4 } })).toEqual({
       action: 'nearby',
       near: { lat: 43.65, lng: -79.4 },
+      radius: 1500,
+      rank: 'distance',
     });
+    expect(
+      parseRequest({ action: 'nearby', near: { lat: 43.65, lng: -79.4 }, radius: 812.4, rank: 'popularity' }),
+    ).toEqual({ action: 'nearby', near: { lat: 43.65, lng: -79.4 }, radius: 812, rank: 'popularity' });
     expect(parseRequest({ action: 'details', placeId: 'ChIJabc1234567', sessionToken })).toEqual({
       action: 'details',
       placeId: 'ChIJabc1234567',
@@ -179,6 +184,14 @@ describe('parseRequest', () => {
     expect(parseRequest({ action: 'nearby' })).toMatch(/needs a location/);
     expect(parseRequest({ action: 'nearby', near: { lat: 91, lng: 0 } })).toMatch(/in range/);
     expect(parseRequest({ action: 'nearby', near: { lat: '43', lng: 0 } })).toMatch(/in range/);
+    expect(parseRequest({ action: 'nearby', near: { lat: 43, lng: 0 }, radius: '900' })).toMatch(/Radius/);
+  });
+
+  it('keeps a nearby radius inside the allowed range', () => {
+    const near = { lat: 43.65, lng: -79.4 };
+    expect(parseRequest({ action: 'nearby', near, radius: 5 })).toMatchObject({ radius: 200 });
+    expect(parseRequest({ action: 'nearby', near, radius: 50_000 })).toMatchObject({ radius: 3000 });
+    expect(parseRequest({ action: 'nearby', near, rank: 'cheapest' })).toMatchObject({ rank: 'distance' });
   });
 });
 

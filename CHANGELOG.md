@@ -13,6 +13,11 @@ Where a change can go live:
 
 ## 2026-12-15
 
+- **Edge Function:** `places` deployed from branch `map-unreviewed-places` (before it was merged).
+  `nearby` now also takes `radius` (200 m to 3 km, default 1.5 km) and `rank` (`distance`, the
+  default, or `popularity`). Requests without them get the same answer as before, so installed apps
+  and the review picker are unchanged; the map in the next app update asks for the area on screen
+  ranked by popularity.
 - **Storage:** added small copies (`<id>_sm.jpg`, 800 px, JPEG quality 75, made with Pillow) for three
   photos uploaded before small copies existed: both Pizzeria Libretto photos and the AiTaiker one
   (56–85 KB each, beside originals of 378–495 KB). Uploaded with `supabase storage cp --remote`;

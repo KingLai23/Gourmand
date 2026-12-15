@@ -82,6 +82,12 @@ export const NEARBY_TYPES = ['restaurant', 'cafe', 'bar', 'bakery', 'meal_takeaw
 export const NEARBY_FIELD_MASK = 'places.id,places.displayName,places.formattedAddress,places.location';
 /** Metres around the map centre that nearby search covers, and that the area search leans towards. */
 export const NEARBY_RADIUS_M = 1500;
+/**
+ * The range a nearby search may ask for. The map sends the area on screen so its 20 results spread
+ * across what you see; Google charges the same for any radius.
+ */
+export const NEARBY_MIN_RADIUS_M = 200;
+export const NEARBY_MAX_RADIUS_M = 3000;
 export const BIAS_RADIUS_M = 5000;
 /**
  * A restaurant search with a known area only returns places within this many metres (Google's
@@ -222,7 +228,10 @@ export type PlacesRequest =
   | { action: 'autocomplete'; input: string; sessionToken: string; kind: 'food' | 'area'; near: LatLng | null }
   | { action: 'details'; placeId: string; sessionToken: string }
   | { action: 'locate'; placeId: string; sessionToken: string }
-  | { action: 'nearby'; near: LatLng };
+  | { action: 'nearby'; near: LatLng; radius: number; rank: NearbyRank };
+
+/** "distance": nearest first (the review picker). "popularity": best-known first (the map). */
+export type NearbyRank = 'distance' | 'popularity';
 
 const TOKEN_RE = /^[A-Za-z0-9_-]{8,64}$/;
 const PLACE_ID_RE = /^[A-Za-z0-9_-]{10,300}$/;
@@ -255,7 +264,13 @@ export function parseRequest(body: unknown): PlacesRequest | string {
 
   if (b.action === 'nearby') {
     if (!near) return 'Nearby search needs a location.';
-    return { action: 'nearby', near };
+    let radius = NEARBY_RADIUS_M;
+    if (b.radius !== undefined) {
+      if (typeof b.radius !== 'number' || !Number.isFinite(b.radius)) return 'Radius must be a number of metres.';
+      radius = Math.round(Math.min(NEARBY_MAX_RADIUS_M, Math.max(NEARBY_MIN_RADIUS_M, b.radius)));
+    }
+    const rank: NearbyRank = b.rank === 'popularity' ? 'popularity' : 'distance';
+    return { action: 'nearby', near, radius, rank };
   }
 
   const sessionToken = typeof b.sessionToken === 'string' ? b.sessionToken : '';

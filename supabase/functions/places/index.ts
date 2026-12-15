@@ -4,6 +4,7 @@
 // POST { action: "details", placeId, sessionToken }     → { restaurant: <restaurants row> }
 // POST { action: "locate", placeId, sessionToken }      → { area: { label, lat, lng } }  (an address or area)
 // POST { action: "nearby", near: { lat, lng } }         → { places: [{ placeId, name, address, lat, lng }] }
+//   nearby also takes radius (metres, 200–3000, default 1500) and rank: "distance" (default) | "popularity".
 // autocomplete also takes kind: "food" (default) | "area", and near: { lat, lng } to prefer nearby results.
 //
 // The Google key stays here (secret GOOGLE_PLACES_KEY). "details" also saves the restaurant with the
@@ -26,7 +27,6 @@ import {
   limitMessage,
   LOCATE_FIELD_MASK,
   NEARBY_FIELD_MASK,
-  NEARBY_RADIUS_M,
   NEARBY_TYPES,
   NotFoodPlaceError,
   parseAutocomplete,
@@ -37,6 +37,7 @@ import {
   SEARCH_RADIUS_M,
   type AutocompleteResponse,
   type LatLng,
+  type NearbyRank,
   type NearbyResponse,
   type PlaceDetails,
 } from './lib.ts';
@@ -104,15 +105,15 @@ async function googleAutocomplete(
   return parseAutocomplete((await res.json()) as AutocompleteResponse, { foodOnly: kind === 'food' });
 }
 
-async function googleNearby(apiKey: string, near: LatLng) {
+async function googleNearby(apiKey: string, near: LatLng, radius: number, rank: NearbyRank) {
   const res = await fetch(`${GOOGLE}/places:searchNearby`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': apiKey, 'X-Goog-FieldMask': NEARBY_FIELD_MASK },
     body: JSON.stringify({
       includedTypes: NEARBY_TYPES,
       maxResultCount: 20,
-      rankPreference: 'DISTANCE',
-      locationRestriction: circle(near, NEARBY_RADIUS_M),
+      rankPreference: rank === 'popularity' ? 'POPULARITY' : 'DISTANCE',
+      locationRestriction: circle(near, radius),
     }),
   });
   if (!res.ok) throw new Error(`Google nearby search failed (${res.status}): ${await res.text()}`);
@@ -199,7 +200,7 @@ Deno.serve(async (req) => {
       return json({ suggestions });
     }
     if (request.action === 'nearby') {
-      return json({ places: await googleNearby(placesKey, request.near) });
+      return json({ places: await googleNearby(placesKey, request.near, request.radius, request.rank) });
     }
     if (request.action === 'locate') {
       return json({ area: await googleLocate(placesKey, request.placeId, request.sessionToken) });

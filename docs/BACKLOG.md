@@ -173,3 +173,18 @@ Already correct, no action needed:
   (basic tier, 10,000 free a month, then $5 per 1,000), asked only for the card someone taps, through
   the `places` function with its own daily limit; needs the Routes API enabled on the Google Cloud
   project. Part of the map redesign in the maps and navigation UX brief for KingLai23.
+- **7.5 A shared cache for nearby searches.** (M) Today each phone keeps its own results for 30
+  minutes, so friends exploring the same area each use searches (30 a day each, 150 for everyone).
+  Saving each search's results on the server, by area, for about a week would make repeat searches
+  of popular areas free for everyone. First check Google's Places terms on what may be stored and
+  for how long (place IDs can be kept; coordinates, names and addresses have limits); it may have to
+  store only IDs and positions. Worth it once daily usage gets near the limits.
+  The phone-side half, decided together with it: keep each phone's nearby results across app
+  restarts (React Query's persister on AsyncStorage, JS-only, works in Expo Go) for as long as the
+  terms allow, ideally the whole day, so a day of looking for spots never repeats a search. The
+  data is a few KB per search.
+- **7.6 Crowded map pins.** (M) On a busy strip (Yonge St at North York Centre) unreviewed and score
+  pins pile on top of each other. Group close pins into one numbered bubble that splits as you zoom
+  in (JS-only clustering, so it stays Expo Go compatible). Related bug: on Android the tapped pin
+  doesn't come to the front, so a neighbour can cover its name tag (two places at 5000 Yonge St),
+  even though `ScoreMarker` gives the selected pin the highest `zIndex`.

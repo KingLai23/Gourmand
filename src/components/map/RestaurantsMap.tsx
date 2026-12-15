@@ -14,12 +14,18 @@ import type MapView from 'react-native-maps';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
-import { useNearbyPlaces, useSelectPlace, type NearbyPlace } from '@/api/places';
+import {
+  isLimitError,
+  useFoundNearbyPlaces,
+  useNearbyPlaces,
+  useSelectPlace,
+  type NearbyPlace,
+} from '@/api/places';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { RatingBadge } from '@/components/RatingBadge';
 import { ScoreMarker } from '@/components/map/ScoreMarker';
-import { ThemedMap } from '@/components/map/ThemedMap';
+import { MAP_CONTROL_SIZE, ThemedMap } from '@/components/map/ThemedMap';
 import { setMapArea, useMapArea } from '@/hooks/useMapArea';
 import { getCurrentPoint } from '@/lib/location';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -32,6 +38,7 @@ import {
   movedFar,
   regionAround,
   regionFitting,
+  searchRadiusFor,
   type LatLng,
   type Region,
 } from '@/utils/geo';
@@ -87,24 +94,29 @@ export function RestaurantsMap({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
   const [checkedLocation, setCheckedLocation] = useState(area !== null);
-  // Unreviewed places come from one nearby search around this point: the chosen area, or wherever
-  // the user pressed "Search this area".
-  const [nearbyCenter, setNearbyCenter] = useState<LatLng | null>(area);
+  // Unreviewed places come from nearby searches, each one Google call returning up to 20 places,
+  // best-known first, across the area on screen: the chosen area when it's picked, then wherever the
+  // user taps "Search this area". Pins from earlier searches stay.
+  const [nearbySearch, setNearbySearch] = useState<NearbySearch | null>(area && searchAround(area));
   const [pickedPlaceId, setPickedPlaceId] = useState<string | null>(null);
   const [areaSeen, setAreaSeen] = useState(area);
   if (area !== areaSeen) {
     setAreaSeen(area);
-    setNearbyCenter(area);
+    setNearbySearch(area && searchAround(area));
     setPickedPlaceId(null);
   }
 
   const places = useMemo(() => (restaurants ?? []).filter(located), [restaurants]);
-  const nearby = useNearbyPlaces(showUnreviewed ? nearbyCenter : null);
+  const nearby = useNearbyPlaces(showUnreviewed ? (nearbySearch?.center ?? null) : null, {
+    radius: nearbySearch?.radius,
+    rank: 'popularity',
+  });
+  const found = useFoundNearbyPlaces(nearby.data);
   const unreviewed = useMemo(() => {
     if (!showUnreviewed) return [];
     const reviewed = new Set(places.map((p) => p.google_place_id));
-    return (nearby.data ?? []).filter((p) => !reviewed.has(p.placeId));
-  }, [showUnreviewed, places, nearby.data]);
+    return found.filter((p) => !reviewed.has(p.placeId));
+  }, [showUnreviewed, places, found]);
 
   // The first time a map opens with no area chosen, centre on the user (asking once for location).
   // If they say no, the map fits the restaurants instead.
@@ -141,11 +153,24 @@ export function RestaurantsMap({
   const selected = places.find((p) => p.id === selectedId) ?? null;
   const picked = unreviewed.find((p) => p.placeId === pickedPlaceId) ?? null;
   const origin: LatLng | null = area?.kind === 'me' ? area : null;
-  const showSearchHere = showUnreviewed && !!region && (!nearbyCenter || movedFar(nearbyCenter, region));
+  const movedAway = !!region && (!nearbySearch || movedFar(nearbySearch.center, region));
+  // The one control for unreviewed places, under the top row: what the last search is doing, or
+  // the button for a new one.
+  const searchState: SearchState | null = !showUnreviewed
+    ? null
+    : nearby.isFetching
+      ? 'searching'
+      : nearby.isError && isLimitError(nearby.error)
+        ? 'limit'
+        : movedAway
+          ? 'offer'
+          : nearby.isError
+            ? 'failed'
+            : null;
 
   const searchHere = () => {
     if (!region) return;
-    setNearbyCenter({ lat: region.latitude, lng: region.longitude });
+    setNearbySearch({ center: { lat: region.latitude, lng: region.longitude }, radius: searchRadiusFor(region) });
     setPickedPlaceId(null);
   };
 
@@ -182,7 +207,7 @@ export function RestaurantsMap({
 
   const cardSpace = picked ? 110 : variant === 'carousel' ? (inView.length ? 110 : 0) : selected ? 110 : 0;
   const carousel = variant === 'carousel' && inView.length > 0 && !picked;
-  const counting = loading || (showUnreviewed && nearby.isFetching);
+  const counting = loading;
   const countText = (() => {
     const parts: string[] = [];
     if (inView.length > 0) {
@@ -213,43 +238,43 @@ export function RestaurantsMap({
         accessibilityLabel={showUnreviewed ? 'Map of restaurants' : 'Map of reviewed restaurants'}
         overlay={
           <>
-            {showSearchHere && (
-              <Pressable
-                onPress={searchHere}
-                hitSlop={6}
-                accessibilityRole="button"
-                style={[styles.searchHere, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                <Ionicons name="search" size={14} color={colors.accentText} />
-                <AppText variant="label" style={styles.searchHereText}>
-                  Search this area
-                </AppText>
-              </Pressable>
+            {searchState && (
+              <SearchControl
+                state={searchState}
+                onSearch={searchHere}
+                onRetry={() => nearby.refetch()}
+                maxWidth={width - spacing.lg * 2}
+              />
             )}
-            {failed && !loading ? (
-              <Pressable
-                onPress={onRetry}
-                hitSlop={6}
-                accessibilityRole="button"
-                accessibilityLabel="Couldn’t load restaurants. Try again."
-                style={[
-                  styles.count,
-                  styles.countRow,
-                  { backgroundColor: colors.surface, borderColor: colors.danger },
-                ]}>
-                <Ionicons name="refresh" size={14} color={colors.danger} />
-                <AppText variant="caption">Couldn’t load places · Try again</AppText>
-              </Pressable>
-            ) : (
-              <View
-                accessibilityLiveRegion="polite"
-                style={[styles.count, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                {counting ? (
-                  <ActivityIndicator size="small" color={colors.accentText} />
-                ) : (
-                  <AppText variant="caption">{countText}</AppText>
-                )}
-              </View>
-            )}
+            <View style={styles.topRow} pointerEvents="box-none">
+              {failed && !loading ? (
+                <Pressable
+                  onPress={onRetry}
+                  hitSlop={6}
+                  accessibilityRole="button"
+                  accessibilityLabel="Couldn’t load restaurants. Try again."
+                  style={[
+                    styles.count,
+                    styles.countRow,
+                    { backgroundColor: colors.surface, borderColor: colors.danger },
+                  ]}>
+                  <Ionicons name="refresh" size={14} color={colors.danger} />
+                  <AppText variant="caption">Couldn’t load places · Try again</AppText>
+                </Pressable>
+              ) : (
+                <View
+                  accessibilityLiveRegion="polite"
+                  style={[styles.count, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                  {counting ? (
+                    <ActivityIndicator size="small" color={colors.accentText} />
+                  ) : (
+                    <AppText variant="caption" numberOfLines={1}>
+                      {countText}
+                    </AppText>
+                  )}
+                </View>
+              )}
+            </View>
           </>
         }>
         {unreviewed.map((p) => (
@@ -326,6 +351,69 @@ export function RestaurantsMap({
         </View>
       )}
     </View>
+  );
+}
+
+type NearbySearch = { center: LatLng; radius: number };
+
+/** The search that covers the map as it first opens on an area. */
+const searchAround = (center: LatLng): NearbySearch => ({ center, radius: searchRadiusFor(regionAround(center, 3)) });
+
+type SearchState = 'offer' | 'searching' | 'failed' | 'limit';
+
+/**
+ * The pill under the top row for finding unreviewed places: "Search this area" once the map has
+ * moved, then what that search is doing. A failed search offers a retry; the daily limit says so
+ * plainly instead of leaving the map quietly empty.
+ */
+function SearchControl({
+  state,
+  onSearch,
+  onRetry,
+  maxWidth,
+}: {
+  state: SearchState;
+  onSearch: () => void;
+  onRetry: () => void;
+  maxWidth: number;
+}) {
+  const { colors } = useTheme();
+  const content = {
+    offer: { icon: 'search', text: 'Search this area', color: colors.accentText, onPress: onSearch },
+    searching: { icon: null, text: 'Searching this area…', color: colors.accentText, onPress: undefined },
+    failed: { icon: 'refresh', text: 'Couldn’t search here · Try again', color: colors.danger, onPress: onRetry },
+    limit: { icon: 'time-outline', text: 'Daily search limit reached', color: colors.textMuted, onPress: undefined },
+  }[state] as { icon: keyof typeof Ionicons.glyphMap | null; text: string; color: string; onPress?: () => void };
+
+  return (
+    <Pressable
+      onPress={content.onPress}
+      disabled={!content.onPress}
+      hitSlop={6}
+      accessibilityRole={content.onPress ? 'button' : 'text'}
+      accessibilityLiveRegion="polite"
+      accessibilityState={{ busy: state === 'searching' }}
+      accessibilityHint={state === 'limit' ? 'More searches are available tomorrow.' : undefined}
+      style={({ pressed }) => [
+        styles.searchHere,
+        {
+          maxWidth,
+          backgroundColor: pressed ? colors.surfaceRaised : colors.surface,
+          borderColor: state === 'failed' ? colors.danger : colors.border,
+        },
+      ]}>
+      {content.icon ? (
+        <Ionicons name={content.icon} size={14} color={content.color} />
+      ) : (
+        <ActivityIndicator size="small" color={content.color} />
+      )}
+      <AppText
+        variant="label"
+        numberOfLines={1}
+        style={[styles.searchHereText, state === 'limit' && { color: colors.textSecondary }]}>
+        {content.text}
+      </AppText>
+    </Pressable>
   );
 }
 
@@ -419,10 +507,18 @@ function PlaceCard({
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   center: { alignItems: 'center', justifyContent: 'center' },
-  count: {
+  // The count pill shares the top edge with the locate button: centred on it, never running under it.
+  topRow: {
     position: 'absolute',
-    top: 12,
-    left: 12,
+    top: spacing.md,
+    left: spacing.md,
+    right: spacing.md + MAP_CONTROL_SIZE + spacing.sm,
+    height: MAP_CONTROL_SIZE,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  count: {
+    flexShrink: 1,
     minHeight: 30,
     justifyContent: 'center',
     paddingHorizontal: spacing.md,
@@ -432,7 +528,7 @@ const styles = StyleSheet.create({
   countRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   searchHere: {
     position: 'absolute',
-    top: 52,
+    top: spacing.md + MAP_CONTROL_SIZE + spacing.sm,
     alignSelf: 'center',
     flexDirection: 'row',
     alignItems: 'center',

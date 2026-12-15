@@ -1,4 +1,5 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMemo } from 'react';
 
 import { supabase } from '@/lib/supabase';
 import type { Restaurant, RestaurantStats } from '@/types/models';
@@ -27,9 +28,27 @@ export async function functionErrorMessage(error: unknown): Promise<string> {
   return error instanceof Error ? error.message : 'Something went wrong. Please try again.';
 }
 
+/** A failed call to the places function; `status` is its HTTP status (429: a daily limit), when known. */
+export class PlacesError extends Error {
+  constructor(
+    message: string,
+    readonly status: number | null,
+  ) {
+    super(message);
+  }
+}
+
+/** Whether a places call was refused because a daily search limit was reached. */
+export function isLimitError(error: unknown): boolean {
+  return error instanceof PlacesError && error.status === 429;
+}
+
 async function callPlaces<T>(body: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.functions.invoke<T>('places', { body });
-  if (error) throw new Error(await functionErrorMessage(error));
+  if (error) {
+    const status = (error as { context?: { status?: unknown } }).context?.status;
+    throw new PlacesError(await functionErrorMessage(error), typeof status === 'number' ? status : null);
+  }
   if (!data) throw new Error('Restaurant search returned nothing. Please try again.');
   return data;
 }
@@ -91,20 +110,45 @@ export function useLocateArea() {
   });
 }
 
-/** Restaurants, cafés and bars within about 1.5 km of a point, nearest first. */
-export function useNearbyPlaces(near: LatLng | null) {
+/**
+ * Up to 20 restaurants, cafés and bars around a point: by default within about 1.5 km, nearest
+ * first; or within `radius` metres, best-known first. Each search is one Google call and counts
+ * once toward the daily limits, so results are kept for 30 minutes on this phone.
+ */
+export function useNearbyPlaces(
+  near: LatLng | null,
+  { radius, rank = 'distance' }: { radius?: number; rank?: 'distance' | 'popularity' } = {},
+) {
   const point = near ? roundPoint(near) : null;
+  const meters = radius === undefined ? undefined : Math.round(radius / 100) * 100; // reuse near-identical searches
   return useQuery({
-    queryKey: ['places', 'nearby', point],
+    queryKey: ['places', 'nearby', point, meters ?? null, rank],
     enabled: point !== null,
     staleTime: 30 * 60_000, // places don't move; don't pay for the same search twice
     gcTime: 60 * 60_000,
     retry: false,
     queryFn: async () => {
-      const data = await callPlaces<{ places: NearbyPlace[] }>({ action: 'nearby', near: point });
+      const data = await callPlaces<{ places: NearbyPlace[] }>({ action: 'nearby', near: point, radius: meters, rank });
       return data.places;
     },
   });
+}
+
+/**
+ * Every place any nearby search on this phone has found and still holds (for up to an hour), so
+ * the map keeps earlier searches' pins when you search somewhere else. `latest` is the newest
+ * search's data; passing it makes the list update when that search arrives.
+ */
+export function useFoundNearbyPlaces(latest: NearbyPlace[] | undefined): NearbyPlace[] {
+  const queryClient = useQueryClient();
+  return useMemo(() => {
+    const byId = new Map<string, NearbyPlace>();
+    for (const p of latest ?? []) byId.set(p.placeId, p);
+    for (const [, data] of queryClient.getQueriesData<NearbyPlace[]>({ queryKey: ['places', 'nearby'] })) {
+      for (const p of data ?? []) if (!byId.has(p.placeId)) byId.set(p.placeId, p);
+    }
+    return [...byId.values()];
+  }, [queryClient, latest]);
 }
 
 /** Gourmand's scores for any of these Google places that have been reviewed, by Google place id. */

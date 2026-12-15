@@ -79,6 +79,17 @@ export function roundPoint(p: LatLng, decimals = 3): LatLng {
   return { lat: Math.round(p.lat * f) / f, lng: Math.round(p.lng * f) / f };
 }
 
+/**
+ * The radius for a nearby search that covers what a region shows: between half its width and half
+ * its height, so a tall phone map isn't searched mostly off screen. Pins found outside the view
+ * still show when you pan to them.
+ */
+export function searchRadiusFor(r: Region): number {
+  const heightM = r.latitudeDelta * 111_000;
+  const widthM = r.longitudeDelta * 111_000 * Math.cos(toRad(r.latitude));
+  return Math.round((heightM + widthM) / 4);
+}
+
 /** Whether the map has moved far enough from `from` that a new nearby search is worth offering. */
 export function movedFar(from: LatLng, to: Region): boolean {
   const spanM = to.latitudeDelta * 111_000;

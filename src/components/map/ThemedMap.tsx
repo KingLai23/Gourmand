@@ -30,6 +30,18 @@ const DARK_STYLE: MapStyleElement[] = [
     elementType: 'geometry',
     stylers: [{ color: '#34302d' }],
   },
+  // Buildings clearly lighter than the land, with an edge, so blocks read as in the light map;
+  // roads lighter again, so streets still lead.
+  {
+    featureType: 'landscape.man_made',
+    elementType: 'geometry.fill',
+    stylers: [{ color: '#2a2623' }],
+  },
+  {
+    featureType: 'landscape.man_made',
+    elementType: 'geometry.stroke',
+    stylers: [{ color: '#38332f' }],
+  },
   {
     featureType: 'poi',
     elementType: 'geometry',
@@ -43,7 +55,7 @@ const DARK_STYLE: MapStyleElement[] = [
   {
     featureType: 'road',
     elementType: 'geometry',
-    stylers: [{ color: '#2a2725' }],
+    stylers: [{ color: '#3a3531' }],
   },
   {
     featureType: 'road',
@@ -53,7 +65,7 @@ const DARK_STYLE: MapStyleElement[] = [
   {
     featureType: 'road.highway',
     elementType: 'geometry',
-    stylers: [{ color: '#3a3532' }],
+    stylers: [{ color: '#4a423b' }],
   },
   {
     featureType: 'transit',
@@ -174,6 +186,9 @@ type Props = {
   accessibilityLabel: string;
 };
 
+/** The locate button's size; overlays line up beside and below it. */
+export const MAP_CONTROL_SIZE = 44;
+
 /** A map in the app's colours, with the user's blue dot and an optional locate button. */
 export function ThemedMap({
   ref,
@@ -244,8 +259,8 @@ const styles = StyleSheet.create({
   locate: {
     position: 'absolute',
     right: 12,
-    width: 44,
-    height: 44,
+    width: MAP_CONTROL_SIZE,
+    height: MAP_CONTROL_SIZE,
     borderRadius: radius.pill,
     borderWidth: 1,
     alignItems: 'center',

@@ -85,6 +85,14 @@ puts the one round the corner back on top at no extra cost. The form asks for th
 the map opens or a search starts and keeps the answer even if the map closes; without an area it
 says so and offers "Use my location".
 
+The Home and Restaurants maps (`RestaurantsMap`) show unreviewed places from the same `nearby`
+action, asked differently: the radius covers the area on screen (`searchRadiusFor`, 200 m to 3 km)
+and Google ranks by popularity, so the 20 results spread across the view instead of bunching round
+its centre. The map searches once when it opens on an area, then only when "Search this area" is
+tapped. Pins from every search this phone still holds stay on the map (`useFoundNearbyPlaces`).
+The pill under the top row shows the search's state: searching, failed with a retry, or the daily
+limit reached (`isLimitError`, an HTTP 429).
+
 ## Database (`supabase/migrations/`)
 
 Tables `profiles`, `restaurants`, `reviews`, `friendships`, the saved weekly charts
@@ -114,6 +122,13 @@ Google. A refused call never reaches Google and costs nothing.
 | `locate` | Choosing an area or address on the map | 20 | (shared with `details`) |
 | `nearby` | Restaurants near a point on the map | 30 | 150 |
 
+- **What one call is:** one request to Google, counted once whatever it returns. One `nearby`
+  call is one search and brings back up to 20 places, so 30 a day is 30 searches (up to about 600
+  places), not 30 restaurants.
+- **What the app reuses:** each phone keeps a nearby search's results for 30 minutes (matched to
+  the centre rounded to about 100 m and the radius to 100 m), so searching the same spot again in
+  that time costs nothing. Nothing is kept once the app closes, and nothing is shared between
+  people: two people searching the same street each use a search. A shared cache is backlog 7.5.
 - **Per user** stops one person or script from hammering the function. Normal use is far below:
   one place search is a handful of autocompletes, one review one `details`.
 - **All users together** stops many accounts adding up. It is set per kind of Google charge (`details`
