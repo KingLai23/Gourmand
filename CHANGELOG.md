@@ -13,6 +13,14 @@ Where a change can go live:
 
 ## 2026-12-14
 
+- **App build (Android):** a new preview APK, build `81de69c2`, runtime `64a8671e`. It is the first
+  build since the project moved to `kinglai23s-team`, so the APKs before it receive no more updates;
+  install this one over them. It adds the native parts made since the last build: `expo-crypto` for
+  sign-in, the maps with `expo-location` and `expo-clipboard`, Android backups turned off, the round
+  "G" on the Android splash instead of the clipped wordmark, and three unused packages removed. Its
+  JavaScript is `main` as of the friend-button and photo-upload fixes, so the weekly Top 10 below
+  and the later speed fixes reach it as app updates. Checked on a Pixel 7: splash, Google sign-in,
+  maps and the location prompt.
 - **Database:** the weekly Top 10 for Home. New tables `top_rated_weeks` and `top_rated_entries`
   hold one saved chart per week, ranked on the reviews written before that Monday 00:00 Toronto
   time. The app reads it through the new `weekly_top_rated()` function, which also saves each new

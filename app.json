@@ -9,6 +9,7 @@
     "userInterfaceStyle": "automatic",
     "android": {
       "package": "com.kinglai23.gourmand",
+      "allowBackup": false,
       "adaptiveIcon": {
         "backgroundColor": "#17110F",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -28,7 +29,11 @@
         {
           "backgroundColor": "#17110F",
           "image": "./assets/images/splash-gourmand.png",
-          "imageWidth": 280
+          "imageWidth": 280,
+          "android": {
+            "image": "./assets/images/android-icon-foreground.png",
+            "imageWidth": 288
+          }
         }
       ],
       "@react-native-community/datetimepicker",

@@ -36,9 +36,9 @@ Sizes: **S** under an hour, **M** an afternoon, **L** more.
   Someone could "review" a home address or a school. Fix: add `types` to `DETAILS_FIELD_MASK` and
   reject places that aren't food places before saving. Check first whether the extra field moves the
   request into a more expensive Places pricing tier.
-- **1.8 The session is stored unencrypted, and Android backup is on.** (Low, S) Set
-  `"android": {"allowBackup": false}` in `app.json` (needs a new build). Encrypting the session with
-  a key in `expo-secure-store` is optional.
+- **1.8 The session is stored unencrypted** in AsyncStorage. (Low, S) Android backup is off, so it
+  only leaves the phone if the phone itself is compromised. Encrypting it with a key in
+  `expo-secure-store` would close that too; optional.
 - **1.9 Smaller findings.** (Info)
   - `visited_on` has no lower bound.
   - Usernames can look alike (`maya.eats` and `maya_eats`), and no names are reserved.
@@ -118,9 +118,6 @@ Already correct, no action needed:
   every platform except iOS, photo upload uses the `File` class from `expo-file-system`, and
   `Alert.alert` (still used for sign-out, removing a friend, adding a photo and error messages)
   appears to do nothing on web.
-- **4.6 Unused native packages:** `@expo/ui`, `expo-symbols` and `expo-device` are never imported.
-  (`expo-glass-effect` is used by `FloatingTabBar`.) Removing them changes the native fingerprint, so
-  it needs a new build. (S)
 - **4.7** Saved-setting keys still start with `foodie.` (`ThemeProvider`). Renaming them needs code
   that moves the old values over, or users lose their theme. Cosmetic. (S)
 
