@@ -146,7 +146,7 @@ Two details carry the look (the type is deliberately plain; see Typography):
 - `DashedLine`: drawn from segments, because dashed single-side borders are unreliable.
 - `ConfirmDialog`: yes/no questions (discard a review, delete a review) in place of the system alert. A card like the username dialog, with Cancel as a `secondary` pill and the action as `primary` or `danger`. In dark mode the card is `surfaceRaised`, because `surface` barely shows against the dimmed screen.
 - `Button` `danger`: the label picks light or dark ink, whichever reads better on the red, instead of `onAccent`.
-- `TopRatedMenu`: the menu list with a dot leader.
+- `WeeklyChart`: Home's weekly Top 10. A "Top 10" cover in the accent beside "Top rated this week", "See all" and a map button (the Top 10 on Home's map). The number one gets a spotlight card: ink-dark in light mode, `surfaceRaised` in dark mode, with its cover photo, a large badge with the band name, "#1 this week" and its run on top, and "See the place" / "On the map". Numbers 2 to 10 follow in a sideways row of cards: cover, rank chip, a movement tag (green caret up, red caret down, "NEW" in the accent, a dash for no change) and a small badge. Places with no photo show their monogram.
 - **Maps** (`src/components/map/`, react-native-maps: Apple Maps on iOS, Google Maps on Android):
   - `ThemedMap`: the map in app colours. Android gets a warm dark style in dark mode; iOS follows the scheme. Business pins are hidden so only ours show. Includes the blue dot and a round locate button.
   - `ScoreMarker`: the pin is a small score sticker with a tail, in the band colour with dark ink, untilted. Selected pins grow and get a name tag. Google places nobody has reviewed show a fork icon on `surface`.

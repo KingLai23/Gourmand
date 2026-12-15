@@ -62,6 +62,8 @@ type Props = {
    * as plain pins you can tap to review. Off while searching or filtering by score.
    */
   showUnreviewed?: boolean;
+  /** Open framed on these restaurants rather than on the chosen area (Home's Top 10 map). */
+  fitToRestaurants?: boolean;
 };
 
 /**
@@ -77,6 +79,7 @@ export function RestaurantsMap({
   bottomInset,
   countSuffix,
   showUnreviewed = false,
+  fitToRestaurants = false,
 }: Props) {
   const { colors } = useTheme();
   const { width } = useWindowDimensions();
@@ -130,7 +133,9 @@ export function RestaurantsMap({
   }, [area]);
 
   // The map reads this only when it mounts, which waits until the location and the data are known.
-  const initialRegion = area ? regionAround(area, 3) : (regionFitting(places) ?? FALLBACK_REGION);
+  const initialRegion =
+    (fitToRestaurants ? regionFitting(places) : null) ??
+    (area ? regionAround(area, 3) : (regionFitting(places) ?? FALLBACK_REGION));
 
   const inView = useMemo(() => {
     if (!region) return places;
@@ -172,7 +177,7 @@ export function RestaurantsMap({
     if (result.ok) setMapArea({ kind: 'me', label: 'Near me', ...result.point }); // the area effect moves the map
   };
 
-  if (!checkedLocation || (loading && !area)) {
+  if (!checkedLocation || (loading && (!area || fitToRestaurants))) {
     return (
       <View style={[styles.flex, styles.center, { backgroundColor: colors.surfaceRaised }]}>
         <ActivityIndicator color={colors.accentText} />

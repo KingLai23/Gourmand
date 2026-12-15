@@ -2,7 +2,7 @@ import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-qu
 
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
-import type { Restaurant, RestaurantStats, ReviewedCity } from '@/types/models';
+import type { ChartEntry, Restaurant, RestaurantStats, ReviewedCity } from '@/types/models';
 import { buildQueryPlan, type QueryPlan, type RestaurantFilters } from '@/utils/restaurantFilters';
 import { containsPattern } from '@/utils/search';
 
@@ -41,21 +41,42 @@ export function useRestaurantStats(id: string | undefined) {
   });
 }
 
-/** Highest average overall first; more reviews breaks ties. Only restaurants with reviews. */
-export function useTopRated(limit = 10) {
+/** How many places Home's weekly chart shows. */
+export const WEEKLY_CHART_SIZE = 10;
+
+/**
+ * This week's Top 10: the ranking of reviews written before this Monday (Toronto time), with each
+ * place's movement since last week. Fixed for the week; the server saves a new chart on Monday.
+ */
+export function useWeeklyChart() {
   return useQuery({
-    queryKey: [...restaurantKeys.all, 'top', limit] as const,
-    queryFn: async (): Promise<RestaurantStats[]> => {
-      const { data, error } = await supabase
-        .from('restaurant_stats')
-        .select('*')
-        .order('avg_overall', { ascending: false })
-        .order('review_count', { ascending: false })
-        .limit(limit);
+    queryKey: [...restaurantKeys.all, 'weekly-chart', WEEKLY_CHART_SIZE] as const,
+    queryFn: async (): Promise<ChartEntry[]> => {
+      const { data, error } = await supabase.rpc('weekly_top_rated', { max_rank: WEEKLY_CHART_SIZE });
       if (error) throw error;
-      return data;
+      return data as ChartEntry[];
     },
   });
+}
+
+/** A chart place in the shape the maps take, with the chart week's scores. */
+export function chartEntryAsStats(e: ChartEntry): RestaurantStats {
+  return {
+    id: e.restaurant_id,
+    google_place_id: null,
+    name: e.name,
+    address: null,
+    city: e.city,
+    lat: e.lat,
+    lng: e.lng,
+    avg_overall: e.avg_overall,
+    avg_food: e.avg_food,
+    avg_service: e.avg_service,
+    avg_atmosphere: e.avg_atmosphere,
+    review_count: e.review_count,
+    last_reviewed_at: null,
+    cover_photo_path: e.cover_photo_path,
+  };
 }
 
 /** Reviewed restaurants whose name contains the query, best rated first. */

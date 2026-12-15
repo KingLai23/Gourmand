@@ -172,6 +172,78 @@ export type Database = {
           },
         ]
       }
+      top_rated_entries: {
+        Row: {
+          avg_atmosphere: number
+          avg_food: number
+          avg_overall: number
+          avg_service: number
+          rank: number
+          restaurant_id: string
+          review_count: number
+          week_start: string
+        }
+        ComputedFields: never
+        Insert: {
+          avg_atmosphere: number
+          avg_food: number
+          avg_overall: number
+          avg_service: number
+          rank: number
+          restaurant_id: string
+          review_count: number
+          week_start: string
+        }
+        Update: {
+          avg_atmosphere?: number
+          avg_food?: number
+          avg_overall?: number
+          avg_service?: number
+          rank?: number
+          restaurant_id?: string
+          review_count?: number
+          week_start?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "top_rated_entries_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurant_stats"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "top_rated_entries_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "top_rated_entries_week_start_fkey"
+            columns: ["week_start"]
+            isOneToOne: false
+            referencedRelation: "top_rated_weeks"
+            referencedColumns: ["week_start"]
+          },
+        ]
+      }
+      top_rated_weeks: {
+        Row: {
+          taken_at: string
+          week_start: string
+        }
+        ComputedFields: never
+        Insert: {
+          taken_at?: string
+          week_start: string
+        }
+        Update: {
+          taken_at?: string
+          week_start?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       restaurant_stats: {
@@ -205,6 +277,7 @@ export type Database = {
     }
     Functions: {
       avatar_url_ok: { Args: { url: string }; Returns: boolean }
+      chart_week_start: { Args: { moment: string }; Returns: string }
       friend_reviews: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -231,6 +304,32 @@ export type Database = {
       review_photo_paths_ok: {
         Args: { owner: string; paths: string[] }
         Returns: boolean
+      }
+      save_missing_top_rated_weeks: {
+        Args: { first_week: string }
+        Returns: undefined
+      }
+      save_top_rated_week: { Args: { week: string }; Returns: undefined }
+      weekly_top_rated: {
+        Args: { max_rank?: number }
+        Returns: {
+          avg_atmosphere: number
+          avg_food: number
+          avg_overall: number
+          avg_service: number
+          city: string
+          cover_photo_path: string
+          has_previous_chart: boolean
+          lat: number
+          lng: number
+          name: string
+          previous_rank: number
+          rank: number
+          restaurant_id: string
+          review_count: number
+          week_start: string
+          weeks_on_top: number
+        }[]
       }
     }
     Enums: {

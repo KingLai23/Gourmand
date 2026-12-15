@@ -23,7 +23,7 @@ live in `ThemeProvider` backed by AsyncStorage.
 
 | Route | Shows | Data (hooks) | Main components |
 |---|---|---|---|
-| `(tabs)/index` Home | Wordmark, search, +; Top rated, Recently reviewed, From your friends | `useTopRated`, `useRecentReviews`, `useFriendReviews`, `useFriends`, `useRestaurantSearch` | `TopRatedMenu`, `ReviewCard compact`, `RestaurantCard`, `Section`, `SearchBar` |
+| `(tabs)/index` Home | Wordmark, search, +; weekly Top 10 (list, all-places map or Top 10 map), Recently reviewed, From your friends | `useWeeklyChart`, `useRecentReviews`, `useFriendReviews`, `useFriends`, `useRestaurantSearch` | `WeeklyChart`, `ReviewCard compact`, `RestaurantCard`, `Section`, `SearchBar` |
 | `(tabs)/restaurants` | Paged, filtered list of reviewed places | `useRestaurantList` (infinite, 25/page) | `RestaurantCard`, `SearchBar`, `FilterChip` |
 | `(tabs)/profile` (You) | Avatar, username, stats, my reviews | `useMyProfile`, `useMyReviews` | `UsernameEditor`, `ProfileStats`, `ReviewFilterControls`, `ReviewCard` |
 | `(tabs)/friends` | Friends A–Z | `useFriends` | `PersonRow` |
@@ -49,7 +49,7 @@ Every server read is a React Query hook. Keys:
 | Key prefix | Hooks | Source |
 |---|---|---|
 | `['reviews', …]` | `useReview`, `useMyReviewFor`, `useRecentReviews`, `useFriendReviews`, `useUserReviews`/`useMyReviews`, `useRestaurantReviews` | `reviews` (+ author and restaurant embeds); RPC `friend_reviews()` |
-| `['restaurants', …]` | `useRestaurant`, `useRestaurantStats`, `useTopRated`, `useRestaurantSearch`, `useRestaurantList`, `useRestaurantCount`, `useReviewedCities` | `restaurants`; views `restaurant_stats`, `reviewed_cities` |
+| `['restaurants', …]` | `useRestaurant`, `useRestaurantStats`, `useWeeklyChart`, `useRestaurantSearch`, `useRestaurantList`, `useRestaurantCount`, `useReviewedCities` | `restaurants`; views `restaurant_stats`, `reviewed_cities`; RPC `weekly_top_rated()` |
 | `['profile', uid]` | `useProfile`, `useMyProfile` | `profiles` |
 | `['friends', …]` | `useFriends`, `useUserSearch`, `useIsFriend` | `friendships` + `profiles` |
 | `['places', …]` | `usePlaceSearch`; mutation `useSelectPlace` | Edge Function `places` |
@@ -64,9 +64,11 @@ the service role. So names and addresses always come from Google.
 
 ## Database (`supabase/migrations/`)
 
-Tables `profiles`, `restaurants`, `reviews`, `friendships`; views `restaurant_stats` and
-`reviewed_cities` (both `security_invoker`); RPC `friend_reviews()`; trigger `handle_new_user` makes a
-profile on first sign-in. Access is enforced by RLS plus column-level grants; README.md "Who can do
+Tables `profiles`, `restaurants`, `reviews`, `friendships`, and the saved weekly charts
+`top_rated_weeks` and `top_rated_entries` (no direct access); views `restaurant_stats` and
+`reviewed_cities` (both `security_invoker`); RPCs `friend_reviews()` and `weekly_top_rated()` (security
+definer: it saves any missing chart weeks, then returns this week's chart with last week's places);
+trigger `handle_new_user` makes a profile on first sign-in. Access is enforced by RLS plus column-level grants; README.md "Who can do
 what" is the intended policy and `supabase/tests/smoke_test.sql` (`npm run db:test`) proves most of it.
 After a schema change: `npm run db:types` regenerates `src/types/db.ts`; `src/types/models.ts` holds
 short names.

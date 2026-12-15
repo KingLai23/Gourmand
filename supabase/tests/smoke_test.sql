@@ -344,6 +344,34 @@ begin
   raise notice 'PASS: friends lists are private and only yours to change';
 end $$;
 
+-- The weekly Top 10: readable through weekly_top_rated() only.
+do $$
+declare
+  n int;
+  bad int;
+begin
+  select count(*), count(*) filter (where c.rank <> c.n)
+    into n, bad
+  from (select t.rank, row_number() over (order by t.rank) as n from public.weekly_top_rated(10) t) c;
+  if n > 10 then raise exception 'FAIL: weekly_top_rated(10) returned % rows', n; end if;
+  if bad > 0 then raise exception 'FAIL: weekly chart ranks are not 1, 2, 3, …'; end if;
+  if exists (select 1 from public.weekly_top_rated(10) t where t.weeks_on_top is not null and t.rank <> 1) then
+    raise exception 'FAIL: weeks_on_top set below number one';
+  end if;
+  raise notice 'PASS: weekly chart (% places)', n;
+
+  begin
+    perform 1 from public.top_rated_entries limit 1;
+    raise exception 'FAIL: signed-in user can read top_rated_entries';
+  exception when insufficient_privilege then raise notice 'PASS: chart tables not readable directly';
+  end;
+  begin
+    perform public.save_top_rated_week(public.chart_week_start(now()) - 7000);
+    raise exception 'FAIL: signed-in user can save a chart week';
+  exception when insufficient_privilege then raise notice 'PASS: chart weeks only saved by the server';
+  end;
+end $$;
+
 -- ── Signed out (anon): no access at all ───────────────────────────────────
 reset role;
 set local role anon;
@@ -364,6 +392,11 @@ begin
     perform 1 from public.friendships limit 1;
     raise exception 'FAIL: anon can read friendships';
   exception when insufficient_privilege then raise notice 'PASS: anon can''t read friendships';
+  end;
+  begin
+    perform 1 from public.weekly_top_rated(10) limit 1;
+    raise exception 'FAIL: anon can read the weekly chart';
+  exception when insufficient_privilege then raise notice 'PASS: anon can''t read the weekly chart';
   end;
 end $$;
 
