@@ -13,6 +13,13 @@ Where a change can go live:
 
 ## 2026-12-15
 
+- **App update (Android):** update group `940a3351` on the `preview` channel, for runtime `64a8671e`,
+  from `main` at `969717a`. On the Home and Restaurants maps each search spreads up to 20 unreviewed
+  places, best known first, across the area on screen (using the `places` function deployed below),
+  and pins from earlier searches stay. One pill under the top row shows "Search this area",
+  searching, a retry when a search fails, or the daily limit. The dark map shows buildings and
+  streets more clearly. Checked in Expo Go on Android in light and dark: two searches at North York
+  Centre gave 36 unreviewed places along Yonge St.
 - **Edge Function:** `places` deployed from branch `map-unreviewed-places` (before it was merged).
   `nearby` now also takes `radius` (200 m to 3 km, default 1.5 km) and `rank` (`distance`, the
   default, or `popularity`). Requests without them get the same answer as before, so installed apps
