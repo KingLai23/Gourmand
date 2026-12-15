@@ -13,6 +13,17 @@ Where a change can go live:
 
 ## 2026-12-14
 
+- **Database:** profile pictures people can pick. New column `profiles.avatar_choice`, which holds
+  one of the app's 8 food characters (`tomato`, `dumpling`, `avocado`, `onigiri`, `egg`, `pizza`,
+  `mushroom`, `boba`) or null for the Google photo; a check constraint rejects anything else.
+  Signed-in users may update it on their own profile; `avatar_url` is still not editable, so nobody
+  can upload a picture. Migration `20261215010000_avatar_choice`. Checked on the live database: the
+  column, the allowed names and the privileges are as intended. Apps already installed don't use it,
+  so nothing changed for them.
+- **Not on phones yet: choosing a profile picture** (branch `profile-pictures`, merged to `main`).
+  Tap your picture on You to pick one of 8 food
+  characters, or keep your Google photo. Needs the database change above, which is live. JavaScript
+  only (the pictures are SVGs drawn by expo-image), so an app update brings it.
 - **Not on phones yet: a slimmer tab bar and tidier Home** (branch `tab-bar-and-home-cards`, merged
   to `main`). JavaScript only, so an app update (`npm run update:preview`) brings it; not yet checked
   on a phone. What it changes:

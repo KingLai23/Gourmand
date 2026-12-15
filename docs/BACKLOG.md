@@ -61,8 +61,9 @@ Already correct, no action needed:
   restaurant, or attach someone else's photos.
 - Photo uploads must use the app's file names, be at most 2 MB, and stay under 60 per user per day
   (migration `photo_upload_rules`).
-- Review ids and dates, and profile pictures, are set only by the database
-  (migration `lock_review_insert_and_avatar`).
+- Review ids and dates, and Google profile photos, are set only by the database
+  (migration `lock_review_insert_and_avatar`). The only picture users can pick is one of the
+  app's own, by name (migration `avatar_choice`).
 - Only the server writes restaurants. The Edge Function checks the user before calling Google and
   validates every input.
 - There are no secrets in the repo.

@@ -18,6 +18,7 @@ import { reviewKeys, useMyReviews } from '@/api/reviews';
 import { AppText } from '@/components/AppText';
 import { useTabBarInset } from '@/components/FloatingTabBar';
 import { Avatar } from '@/components/Avatar';
+import { AvatarPicker } from '@/components/AvatarPicker';
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
 import { ProfileStats } from '@/components/ProfileStats';
@@ -46,6 +47,7 @@ export default function ProfileScreen() {
   const reviews = useMyReviews();
   const [filters, setFilters] = useState<RestaurantReviewFilters>(DEFAULT_REVIEW_FILTERS);
   const [refreshing, setRefreshing] = useState(false);
+  const [picking, setPicking] = useState(false);
   const scrollRef = useRef<ScrollViewInstance>(null);
   useScrollToTop(scrollRef);
 
@@ -101,13 +103,28 @@ export default function ProfileScreen() {
         />
 
         <View style={styles.header}>
-          {/* The picture sits in a dashed accent ring, with a little fork-and-knife badge. */}
-          <View style={[styles.ring, { borderColor: colors.accentText }]}>
-            <Avatar uri={profile?.avatar_url} name={profile?.username ?? '?'} size={64} />
+          {/* The picture sits in a dashed accent ring; tapping it opens the picker, as its pencil
+              badge says. */}
+          <Pressable
+            onPress={() => setPicking(true)}
+            disabled={!profile}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel="Change your picture"
+            style={({ pressed }) => [styles.ring, { borderColor: colors.accentText }, pressed && styles.pressed]}>
+            <Avatar
+              uri={profile?.avatar_url}
+              choice={profile?.avatar_choice}
+              name={profile?.username ?? '?'}
+              size={64}
+            />
             <View style={[styles.ringBadge, { backgroundColor: colors.text, borderColor: colors.background }]}>
-              <Ionicons name="restaurant" size={11} color={colors.background} />
+              <Ionicons name="pencil" size={11} color={colors.background} />
             </View>
-          </View>
+          </Pressable>
+          {profile && (
+            <AvatarPicker visible={picking} onClose={() => setPicking(false)} profile={profile} />
+          )}
           <View style={styles.identity}>
             {isLoading ? (
               <ActivityIndicator color={colors.accentText} style={styles.alignStart} />
@@ -218,6 +235,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   ring: { padding: 4, borderRadius: radius.pill, borderWidth: 2, borderStyle: 'dashed' },
+  pressed: { opacity: 0.7 },
   ringBadge: {
     position: 'absolute',
     right: -2,

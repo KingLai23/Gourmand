@@ -91,7 +91,7 @@ export default function UserProfileScreen() {
         <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accentText} />
       }>
       <View style={styles.header}>
-        <Avatar uri={person.avatar_url} name={person.username} size={64} />
+        <Avatar uri={person.avatar_url} choice={person.avatar_choice} name={person.username} size={64} />
         <View style={styles.identity}>
           <AppText style={styles.name} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
             {person.username}

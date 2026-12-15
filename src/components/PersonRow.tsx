@@ -10,6 +10,7 @@ import { radius, spacing } from '@/theme/tokens';
 type Props = {
   username: string;
   avatarUrl: string | null;
+  avatarChoice?: string | null;
   subtitle?: string;
   onPress?: () => void;
   /** Shown on the right, e.g. an Add button. Without one, a chevron shows when tappable. */
@@ -17,7 +18,7 @@ type Props = {
 };
 
 /** A person in a list: picture, username and an optional line under it. */
-export function PersonRow({ username, avatarUrl, subtitle, onPress, accessory }: Props) {
+export function PersonRow({ username, avatarUrl, avatarChoice, subtitle, onPress, accessory }: Props) {
   const { colors } = useTheme();
   return (
     <Pressable
@@ -32,7 +33,7 @@ export function PersonRow({ username, avatarUrl, subtitle, onPress, accessory }:
           borderColor: colors.border,
         },
       ]}>
-      <Avatar uri={avatarUrl} name={username} size={44} />
+      <Avatar uri={avatarUrl} choice={avatarChoice} name={username} size={44} />
       <View style={styles.text}>
         <AppText variant="label" numberOfLines={1}>
           {username}

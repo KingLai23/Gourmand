@@ -356,6 +356,24 @@ begin
   exception when insufficient_privilege then raise notice 'PASS: avatar_url not user-editable';
   end;
 
+  -- Instead, users pick one of the app's own pictures, by name, or null for their Google photo.
+  update public.profiles set avatar_choice = 'dumpling' where id = 'd0000000-0000-4000-8000-000000000001';
+  get diagnostics n = row_count;
+  if n <> 1 then raise exception 'FAIL: could not pick an avatar'; end if;
+  update public.profiles set avatar_choice = null where id = 'd0000000-0000-4000-8000-000000000001';
+  get diagnostics n = row_count;
+  if n <> 1 then raise exception 'FAIL: could not go back to the Google photo'; end if;
+  begin
+    update public.profiles set avatar_choice = 'https://tracker.example.com/p.gif'
+     where id = 'd0000000-0000-4000-8000-000000000001';
+    raise exception 'FAIL: unknown avatar_choice accepted';
+  exception when check_violation then raise notice 'PASS: unknown avatar_choice rejected';
+  end;
+  update public.profiles set avatar_choice = 'pizza' where id = 'd0000000-0000-4000-8000-000000000002';
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FAIL: changed another user''s avatar_choice'; end if;
+  raise notice 'PASS: avatar_choice rules';
+
   -- Friends: add to your own list only, never yourself; friend_reviews shows only friends' reviews.
   if exists (select 1 from public.friend_reviews()) then
     raise exception 'FAIL: friend_reviews returned reviews before adding any friends';

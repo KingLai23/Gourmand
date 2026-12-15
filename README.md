@@ -96,7 +96,7 @@ The function limits how many Google calls each user, and all users together, can
 
 - Signed-out visitors can't see anything.
 - Signed-in users can read every profile, restaurant and review.
-- Users can only change their own username and their own reviews, and can't move a review to another restaurant.
+- Users can only change their own username, their own profile picture (one of the app's 8, or back to their Google photo; nothing can be uploaded) and their own reviews, and can't move a review to another restaurant.
 - Users can only upload photos to, and delete photos from, their own folder, and a review can only list its author's photos.
 - Nobody can add restaurants directly from the app.
 - Nobody can read or change the saved weekly charts directly; the app reads this week's chart through `weekly_top_rated()`.

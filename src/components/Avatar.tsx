@@ -4,20 +4,32 @@ import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/AppText';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/tokens';
+import { findAvatarChoice } from '@/utils/avatars';
 
-type Props = { uri: string | null | undefined; name: string; size?: number };
+type Props = {
+  /** The Google photo (`profiles.avatar_url`). */
+  uri: string | null | undefined;
+  /** One of Gourmand's own pictures (`profiles.avatar_choice`); wins over the Google photo. */
+  choice?: string | null;
+  name: string;
+  size?: number;
+};
 
-/** A round profile picture, or the username's first letter on the accent when there isn't one. */
-export function Avatar({ uri, name, size = 36 }: Props) {
+/**
+ * A round profile picture: the Gourmand picture the person chose, else their Google photo, else
+ * the username's first letter on the accent.
+ */
+export function Avatar({ uri, choice, name, size = 36 }: Props) {
   const { colors } = useTheme();
   const shape = { width: size, height: size, borderRadius: size / 2 };
-  if (uri) {
+  const picked = findAvatarChoice(choice);
+  if (picked || uri) {
     return (
       <Image
-        source={{ uri }}
+        source={picked ? picked.source : { uri }}
         style={shape}
         contentFit="cover"
-        transition={150}
+        transition={picked ? 0 : 150}
         accessibilityIgnoresInvertColors
       />
     );

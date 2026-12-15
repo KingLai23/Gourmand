@@ -37,6 +37,7 @@ export default function AddFriendScreen() {
           <PersonRow
             username={item.username}
             avatarUrl={item.avatar_url}
+            avatarChoice={item.avatar_choice}
             accessory={<AddButton userId={item.id} username={item.username} added={friendIds.has(item.id)} />}
           />
         )}

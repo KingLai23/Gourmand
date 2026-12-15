@@ -72,6 +72,7 @@ export type Database = {
       }
       profiles: {
         Row: {
+          avatar_choice: string | null
           avatar_url: string | null
           created_at: string
           id: string
@@ -79,12 +80,14 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          avatar_choice?: string | null
           avatar_url?: string | null
           created_at?: string
           id: string
           username: string
         }
         Update: {
+          avatar_choice?: string | null
           avatar_url?: string | null
           created_at?: string
           id?: string

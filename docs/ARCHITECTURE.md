@@ -25,7 +25,7 @@ live in `ThemeProvider` backed by AsyncStorage.
 |---|---|---|---|
 | `(tabs)/index` Home | Wordmark, search, +; weekly Top 10 (list, all-places map or Top 10 map), Recently reviewed, From your friends | `useWeeklyChart`, `useRecentReviews`, `useFriendReviews`, `useFriends`, `useRestaurantSearch` | `WeeklyChart`, `ReviewCard compact`, `RestaurantCard`, `Section`, `SearchBar` |
 | `(tabs)/restaurants` | Paged, filtered list of reviewed places | `useRestaurantList` (infinite, 25/page) | `RestaurantCard`, `SearchBar`, `FilterChip` |
-| `(tabs)/profile` (You) | Avatar, username, stats, my reviews | `useMyProfile`, `useMyReviews` | `UsernameEditor`, `ProfileStats`, `ReviewFilterControls`, `ReviewCard` |
+| `(tabs)/profile` (You) | Avatar (tap to change), username, stats, my reviews | `useMyProfile`, `useMyReviews`, `useUpdateAvatarChoice` | `AvatarPicker`, `UsernameEditor`, `ProfileStats`, `ReviewFilterControls`, `ReviewCard` |
 | `(tabs)/friends` | Friends A–Z | `useFriends` | `PersonRow` |
 | `(tabs)/settings` | Appearance, accent colour, sign out | `useTheme`, `useAuth` | `SegmentedControl`, `ColorSwatch` |
 | `restaurant/[id]` | Hero photo, address → Maps, rating spread, reviews | `useRestaurant`, `useRestaurantStats`, `useRestaurantReviews` | `RestaurantHero`, `RatingBreakdown`, `ReviewCard` |
@@ -69,7 +69,7 @@ Tables `profiles`, `restaurants`, `reviews`, `friendships`, the saved weekly cha
 function's daily counts, no access from the app; see "Limits on Google Places calls"); views `restaurant_stats` and
 `reviewed_cities` (both `security_invoker`); RPCs `friend_reviews()` and `weekly_top_rated()` (security
 definer: it saves any missing chart weeks, then returns this week's chart with last week's places);
-trigger `handle_new_user` makes a profile on first sign-in. Access is enforced by RLS plus column-level grants; README.md "Who can do
+trigger `handle_new_user` makes a profile on first sign-in, copying the Google photo into `avatar_url`. `profiles.avatar_choice` names one of the app's own pictures (`src/utils/avatars.ts`, art in `assets/avatars/`) or is null for the Google photo; a check constraint allows only those names. Access is enforced by RLS plus column-level grants; README.md "Who can do
 what" is the intended policy and `supabase/tests/smoke_test.sql` (`npm run db:test`) proves most of it.
 After a schema change: `npm run db:types` regenerates `src/types/db.ts`; `src/types/models.ts` holds
 short names.

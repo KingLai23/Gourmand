@@ -163,7 +163,12 @@ export default function SettingsScreen() {
         <View style={[styles.card, styles.account, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           {session?.user.email && (
             <View style={styles.signedIn}>
-              <Avatar uri={profile?.avatar_url} name={profile?.username ?? session.user.email} size={48} />
+              <Avatar
+                uri={profile?.avatar_url}
+                choice={profile?.avatar_choice}
+                name={profile?.username ?? session.user.email}
+                size={48}
+              />
               <View style={styles.flex}>
                 <AppText variant="caption" color="textSecondary">
                   Signed in as

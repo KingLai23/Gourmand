@@ -146,6 +146,9 @@ Two details carry the look (the type is deliberately plain; see Typography):
 - `AccentPreview`: a button, a chosen filter and a place tag drawn in the current accent, beside a fixed score. It is for looking only and can't be tapped.
 - `DashedLine`: drawn from segments, because dashed single-side borders are unreliable.
 - `ConfirmDialog`: every question and message that used to be a system alert (discard or delete a review, sign out, remove a friend, errors). A card like the username dialog, with Cancel as a `secondary` pill and the action as `primary` or `danger`; messages that only need acknowledging have a single OK. In dark mode the card is `surfaceRaised`, because `surface` barely shows against the dimmed screen. Screens open it with the `useDialog()` hook, which also keeps it inside screens shown as modals, as iOS requires.
+- `Avatar`: round. The chosen food character (`avatar_choice`) wins, then the Google photo, then the username's initial on the accent.
+- **Profile pictures** (`assets/avatars/*.svg`, listed in `src/utils/avatars.ts`): 8 food characters, Tomato, Dumpling, Avocado, Onigiri, Fried egg, Pizza, Mushroom and Bubble tea, each on its own bright background. They share one face (ink eyes with a white glint, rosy cheeks, a small smile) and a 3 px ink (`#2B1D17`) outline, like the score stickers. Drawn on a 120 square that `Avatar` clips to a circle, so keep each character inside the circle. Shown as SVGs through expo-image, which draws them natively, so new ones need no new build. Plain shapes only (paths, circles, ellipses, `transform`), no filters, masks or CSS, so Android's SVG renderer draws them the same. A new one also needs its name added to the database's check constraint.
+- `AvatarPicker`: tapping your picture on You (its ring has a pencil badge) opens a dialog card in `ConfirmDialog`'s colors: a 3×3 grid of your Google photo (or initial) then the 8 characters, the chosen one ringed in `accentText`, and Cancel / Save.
 - `ActionSheet`: a choice between a few actions ("Add a photo": take one or pick from the library). A floating card near the bottom, in `ConfirmDialog`'s colors, with an icon chip per option and a Cancel pill. The app uses no system alerts any more.
 - `Button` `danger`: the label picks light or dark ink, whichever reads better on the red, instead of `onAccent`.
 - `WeeklyChart`: Home's weekly Top 10. A "Top 10" cover in the accent beside "Top rated this week", "See all" and a map button (the Top 10 on Home's map). The number one gets a spotlight card: ink-dark in light mode, `surfaceRaised` in dark mode, with its cover photo, a large badge with the band name, "#1 this week" and its run on top, and "See the place" / "On the map". Numbers 2 to 10 follow in a sideways row of cards: cover, rank chip, a movement tag (green caret up, red caret down, "NEW" in the accent, a dash for no change) and a small badge. Places with no photo show their monogram.
@@ -164,7 +167,7 @@ Two details carry the look (the type is deliberately plain; see Typography):
 ## Do's and Don'ts
 
 - Do keep scores the most legible thing on any screen.
-- Do use people's own photos. Without one, show a monogram: an Avatar initial in DM Sans bold on the accent, or a restaurant monogram in `accentText`.
+- Do use people's own photos for reviews. Profile pictures are a Google photo or one of the app's 8 food characters; people can't upload one. Without either, show a monogram: an Avatar initial in DM Sans bold on the accent, or a restaurant monogram in `accentText`.
 - Don't let anything about scores depend on the accent color.
 - Don't use gradients, glow, emoji or Unicode glyphs as decoration or icons. Glass is for the tab bar only.
 - Don't add a third typeface.

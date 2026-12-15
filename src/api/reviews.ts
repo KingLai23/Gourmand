@@ -9,7 +9,7 @@ import { removedPhotoPaths } from '@/utils/photos';
 import type { ReviewValues } from '@/utils/validation';
 
 export type ReviewWithRestaurant = Review & { restaurant: Restaurant | null };
-export type ReviewAuthor = Pick<Profile, 'username' | 'avatar_url'>;
+export type ReviewAuthor = Pick<Profile, 'username' | 'avatar_url' | 'avatar_choice'>;
 export type ReviewWithAuthor = Review & { author: ReviewAuthor | null };
 
 /** Most reviews a restaurant page loads at once. */
@@ -103,7 +103,7 @@ export function useRecentReviews(limit = 10) {
     queryFn: async (): Promise<FeedReview[]> => {
       const { data, error } = await supabase
         .from('reviews')
-        .select('*, author:profiles(username, avatar_url), restaurant:restaurants(id, name, city)')
+        .select('*, author:profiles(username, avatar_url, avatar_choice), restaurant:restaurants(id, name, city)')
         .order('created_at', { ascending: false })
         .limit(limit);
       if (error) throw error;
@@ -122,7 +122,7 @@ export function useFriendReviews(limit = 10) {
     queryFn: async (): Promise<FeedReview[]> => {
       const { data, error } = await supabase
         .rpc('friend_reviews')
-        .select('*, author:profiles(username, avatar_url), restaurant:restaurants(id, name, city)')
+        .select('*, author:profiles(username, avatar_url, avatar_choice), restaurant:restaurants(id, name, city)')
         .order('created_at', { ascending: false })
         .limit(limit);
       if (error) throw error;
@@ -165,7 +165,7 @@ export function useRestaurantReviews(restaurantId: string | undefined) {
     queryFn: async (): Promise<ReviewWithAuthor[]> => {
       const { data, error } = await supabase
         .from('reviews')
-        .select('*, author:profiles(username, avatar_url)')
+        .select('*, author:profiles(username, avatar_url, avatar_choice)')
         .eq('restaurant_id', restaurantId!)
         .order('created_at', { ascending: false })
         .limit(RESTAURANT_REVIEWS_LIMIT);

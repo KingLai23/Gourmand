@@ -4,6 +4,7 @@ import { RARELY_CHANGES } from '@/api/staleTimes';
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
 import type { Profile } from '@/types/models';
+import type { AvatarChoice } from '@/utils/avatars';
 import { findCachedProfile } from '@/utils/cachedProfile';
 import { usernameSchema } from '@/utils/validation';
 
@@ -79,6 +80,35 @@ export function useUpdateUsername() {
     onSuccess: (profile) => {
       queryClient.setQueryData(profileKeys.me(userId), profile);
       // Reviews show the author's username, so anything holding reviews needs fresh data.
+      queryClient.invalidateQueries({ queryKey: ['reviews'] });
+    },
+  });
+}
+
+/**
+ * Pick one of Gourmand's own pictures (an `AvatarChoice` name), or null to go back to the Google
+ * photo. The database accepts only the names in its list, so no picture can be uploaded.
+ */
+export function useUpdateAvatarChoice() {
+  const { session } = useAuth();
+  const queryClient = useQueryClient();
+  const userId = session?.user.id;
+
+  return useMutation({
+    mutationFn: async (choice: AvatarChoice | null): Promise<Profile> => {
+      if (!userId) throw new Error('You need to be signed in.');
+      const { data, error } = await supabase
+        .from('profiles')
+        .update({ avatar_choice: choice })
+        .eq('id', userId)
+        .select('*')
+        .single();
+      if (error) throw new Error('Couldn’t save your picture. Please try again.');
+      return data;
+    },
+    onSuccess: (profile) => {
+      queryClient.setQueryData(profileKeys.me(userId), profile);
+      // Review cards show the author's picture, so anything holding reviews needs fresh data.
       queryClient.invalidateQueries({ queryKey: ['reviews'] });
     },
   });

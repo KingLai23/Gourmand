@@ -28,4 +28,4 @@ export type ChartEntry = Omit<
   cover_photo_path: string | null;
 };
 /** The public part of a profile: what other people see. */
-export type PublicProfile = Pick<Profile, 'id' | 'username' | 'avatar_url'>;
+export type PublicProfile = Pick<Profile, 'id' | 'username' | 'avatar_url' | 'avatar_choice'>;

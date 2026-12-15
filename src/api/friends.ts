@@ -41,7 +41,7 @@ export function useFriends() {
       // Row-level security only returns the signed-in user's own list.
       const { data, error } = await supabase
         .from('friendships')
-        .select('created_at, friend:profiles!friendships_friend_id_fkey(id, username, avatar_url)')
+        .select('created_at, friend:profiles!friendships_friend_id_fkey(id, username, avatar_url, avatar_choice)')
         .eq('user_id', userId!)
         .limit(1000);
       if (error) throw error;
@@ -70,7 +70,7 @@ export function useUserSearch(query: string) {
     queryFn: async (): Promise<PublicProfile[]> => {
       const { data, error } = await supabase
         .from('profiles')
-        .select('id, username, avatar_url')
+        .select('id, username, avatar_url, avatar_choice')
         .ilike('username', pattern!)
         .neq('id', userId!)
         .order('username')

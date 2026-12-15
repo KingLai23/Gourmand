@@ -18,7 +18,7 @@ export const COMPACT_REVIEW_WIDTH = 290;
 type Props = {
   review: Review;
   /** Who wrote it. Leave out on screens where it's always the same person. */
-  author?: { username: string; avatar_url: string | null } | null;
+  author?: { username: string; avatar_url: string | null; avatar_choice?: string | null } | null;
   /**
    * Show the restaurant's name as the heading. With `author` too (Home's feeds), the author's
    * name moves under it; without (profiles), only the restaurant shows.
@@ -85,10 +85,10 @@ export function ReviewCard({
         {headingIsAuthor &&
           (authorLink ? (
             <Pressable onPress={onAuthorPress} hitSlop={6} accessibilityRole="link" accessibilityLabel={authorLink}>
-              <Avatar uri={author.avatar_url} name={author.username} size={40} />
+              <Avatar uri={author.avatar_url} choice={author.avatar_choice} name={author.username} size={40} />
             </Pressable>
           ) : (
-            <Avatar uri={author.avatar_url} name={author.username} size={40} />
+            <Avatar uri={author.avatar_url} choice={author.avatar_choice} name={author.username} size={40} />
           ))}
         <View style={styles.flex}>
           <View style={styles.nameRow}>
@@ -119,7 +119,7 @@ export function ReviewCard({
               accessibilityRole={authorLink ? 'link' : undefined}
               accessibilityLabel={authorLink}
               style={styles.authorRow}>
-              <Avatar uri={author.avatar_url} name={author.username} size={20} />
+              <Avatar uri={author.avatar_url} choice={author.avatar_choice} name={author.username} size={20} />
               <AppText variant="caption" color="textSecondary" numberOfLines={1} style={styles.shrink}>
                 {author.username}
               </AppText>

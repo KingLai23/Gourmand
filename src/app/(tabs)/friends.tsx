@@ -62,6 +62,7 @@ export default function FriendsScreen() {
           <PersonRow
             username={item.username}
             avatarUrl={item.avatar_url}
+            avatarChoice={item.avatar_choice}
             subtitle={`Friends since ${new Date(item.friendsSince).toLocaleDateString(undefined, {
               month: 'short',
               year: 'numeric',
