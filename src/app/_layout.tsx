@@ -89,6 +89,7 @@ function ThemedNavigation() {
         <Stack.Protected guard={signedIn} redirectTo="sign-in">
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="restaurant/[id]" options={{ title: '' }} />
+          <Stack.Screen name="restaurant-map/[id]" options={{ title: '' }} />
           <Stack.Screen name="user/[id]" options={{ title: '' }} />
           <Stack.Screen name="add-friend" options={{ title: 'Add friend', presentation: 'modal' }} />
           <Stack.Screen name="review/new" options={{ title: 'New review', presentation: 'modal' }} />

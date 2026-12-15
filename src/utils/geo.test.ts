@@ -1,0 +1,56 @@
+import { distanceMeters, formatDistance, inRegion, movedFar, regionAround, regionFitting, roundPoint } from './geo';
+
+const spadina = { lat: 43.6532, lng: -79.3976 };
+
+describe('distanceMeters', () => {
+  it('is zero for the same point and about 1.1 km for 0.01° of latitude', () => {
+    expect(distanceMeters(spadina, spadina)).toBe(0);
+    const d = distanceMeters(spadina, {
+      lat: spadina.lat + 0.01,
+      lng: spadina.lng,
+    });
+    expect(d).toBeGreaterThan(1100);
+    expect(d).toBeLessThan(1125);
+  });
+});
+
+describe('formatDistance', () => {
+  it('uses metres under 1 km and one decimal under 10 km', () => {
+    expect(formatDistance(3)).toBe('10 m');
+    expect(formatDistance(124)).toBe('120 m');
+    expect(formatDistance(1440)).toBe('1.4 km');
+    expect(formatDistance(12_400)).toBe('12 km');
+  });
+});
+
+describe('regions', () => {
+  it('centres a region on a point and contains it', () => {
+    const r = regionAround(spadina, 3);
+    expect(r.latitude).toBe(spadina.lat);
+    expect(r.latitudeDelta).toBeCloseTo(3 / 111);
+    expect(r.longitudeDelta).toBeGreaterThan(r.latitudeDelta); // wider in degrees away from the equator
+    expect(inRegion(spadina, r)).toBe(true);
+    expect(inRegion({ lat: spadina.lat + 0.1, lng: spadina.lng }, r)).toBe(false);
+  });
+
+  it('fits several points, and returns null for none', () => {
+    const points = [spadina, { lat: 43.7, lng: -79.3 }];
+    const r = regionFitting(points)!;
+    points.forEach((p) => expect(inRegion(p, r)).toBe(true));
+    expect(regionFitting([])).toBeNull();
+    expect(regionFitting([spadina])!.latitudeDelta).toBeCloseTo(2 / 111);
+  });
+
+  it('rounds points to about 100 m', () => {
+    expect(roundPoint({ lat: 43.65324, lng: -79.39768 })).toEqual({
+      lat: 43.653,
+      lng: -79.398,
+    });
+  });
+
+  it('notices when the map moved a real distance', () => {
+    const r = regionAround(spadina, 3);
+    expect(movedFar(spadina, r)).toBe(false);
+    expect(movedFar(spadina, { ...r, latitude: spadina.lat + 0.02 })).toBe(true);
+  });
+});

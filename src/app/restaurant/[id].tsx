@@ -22,6 +22,7 @@ import { RatingBreakdown } from '@/components/RatingBreakdown';
 import { ReviewCard } from '@/components/ReviewCard';
 import { RestaurantHero } from '@/components/RestaurantHero';
 import { ReviewFilterControls } from '@/components/ReviewFilterControls';
+import { useCopyText } from '@/hooks/useCopyText';
 import { useOpenProfile } from '@/hooks/useOpenProfile';
 import { useAuth } from '@/lib/auth';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -49,6 +50,7 @@ export default function RestaurantDetailScreen() {
   const [filters, setFilters] = useState<RestaurantReviewFilters>(DEFAULT_REVIEW_FILTERS);
   const update = (patch: Partial<RestaurantReviewFilters>) => setFilters((f) => ({ ...f, ...patch }));
   const [refreshing, setRefreshing] = useState(false);
+  const { copied, copy } = useCopyText();
 
   const refresh = async () => {
     setRefreshing(true);
@@ -90,10 +92,14 @@ export default function RestaurantDetailScreen() {
   // Every review photo, newest review first (reviews arrive newest first).
   const photos = all.flatMap((r) => r.photo_paths);
 
-  const openMaps = () =>
-    Linking.openURL(mapsUrl(place, Platform.OS)).catch(() => {
-      /* No maps app or browser available: nothing useful to do. */
-    });
+  // Gourmand's own map when the place has a position; otherwise the phone's maps app can still search the address.
+  const hasPosition = place.lat != null && place.lng != null;
+  const openMap = () =>
+    hasPosition
+      ? router.push(`/restaurant-map/${place.id}`)
+      : Linking.openURL(mapsUrl(place, Platform.OS)).catch(() => {
+          /* No maps app or browser available: nothing useful to do. */
+        });
 
   return (
     // The page itself shows the name, so the header stays blank (just the back button).
@@ -108,17 +114,39 @@ export default function RestaurantDetailScreen() {
             {place.name}
           </AppText>
           {place.address && (
-            <Pressable
-              onPress={openMaps}
-              accessibilityRole="link"
-              accessibilityLabel={`${place.address}. Open in Maps`}
-              style={({ pressed }) => [styles.addressRow, { opacity: pressed ? 0.6 : 1 }]}>
-              <Ionicons name="location-outline" size={16} color={colors.accentText} />
-              <AppText color="textSecondary" style={styles.flex}>
-                {place.address}
-              </AppText>
-              <Ionicons name="open-outline" size={14} color={colors.textMuted} />
-            </Pressable>
+            <View style={styles.addressRow}>
+              <Pressable
+                onPress={openMap}
+                onLongPress={() => copy(place.address!, 'Address copied')}
+                accessibilityRole={hasPosition ? 'button' : 'link'}
+                accessibilityLabel={`${place.address}. ${hasPosition ? 'Show on map' : 'Open in Maps'}`}
+                accessibilityHint="Long press to copy the address"
+                style={({ pressed }) => [styles.addressLink, { opacity: pressed ? 0.6 : 1 }]}>
+                <Ionicons name={hasPosition ? 'map-outline' : 'location-outline'} size={16} color={colors.accentText} />
+                <AppText color="textSecondary" style={styles.flex}>
+                  {place.address}
+                </AppText>
+                <Ionicons name={hasPosition ? 'chevron-forward' : 'open-outline'} size={14} color={colors.textMuted} />
+              </Pressable>
+              <Pressable
+                onPress={() => copy(place.address!, 'Address copied')}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityLabel={copied ? 'Address copied' : 'Copy address'}
+                style={({ pressed }) => [
+                  styles.copyButton,
+                  {
+                    backgroundColor: pressed ? colors.surfaceRaised : colors.surface,
+                    borderColor: copied ? colors.accent : colors.border,
+                  },
+                ]}>
+                <Ionicons
+                  name={copied ? 'checkmark' : 'copy-outline'}
+                  size={16}
+                  color={copied ? colors.accentText : colors.textSecondary}
+                />
+              </Pressable>
+            </View>
           )}
         </View>
 
@@ -218,7 +246,16 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl },
   content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl },
   header: { gap: spacing.xs },
-  addressRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  addressRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  addressLink: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 44 },
+  copyButton: {
+    width: 38,
+    height: 38,
+    borderRadius: 999,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   flex: { flex: 1 },
   section: { gap: spacing.md, marginTop: spacing.sm },
   centerText: { textAlign: 'center' },

@@ -1,14 +1,29 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import type MapView from 'react-native-maps';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
-import { usePlaceSearch, useSelectPlace } from '@/api/places';
+import {
+  useNearbyPlaces,
+  usePlaceSearch,
+  useScoresForPlaces,
+  useSelectPlace,
+  type NearbyPlace,
+} from '@/api/places';
 import { AppText } from '@/components/AppText';
+import { Button } from '@/components/Button';
+import { AreaChips } from '@/components/map/AreaChips';
+import { MapToggleButton } from '@/components/map/MapToggleButton';
+import { ScoreMarker } from '@/components/map/ScoreMarker';
+import { ThemedMap } from '@/components/map/ThemedMap';
 import { SearchBar } from '@/components/SearchBar';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import { setMapArea, useMapArea } from '@/hooks/useMapArea';
+import { getCurrentPoint } from '@/lib/location';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/tokens';
 import type { Restaurant } from '@/types/models';
+import { distanceMeters, formatDistance, movedFar, regionAround, type LatLng, type Region } from '@/utils/geo';
 import { uuidv4 } from '@/utils/uuid';
 
 type Props = {
@@ -20,15 +35,70 @@ type Props = {
   error?: string;
 };
 
-/** Search Google Places for a restaurant; picking one saves it and returns the restaurants row. */
+const MAP_HEIGHT = 260;
+const NEARBY_ROWS = 6;
+
+/**
+ * Pick the restaurant for a review: search Google Places by name, or pick from a map of places near
+ * you (or near an address you type). Picking one saves it and returns the restaurants row.
+ */
 export function PlacesAutocomplete({ selected, onSelect, locked, initialQuery = '', error }: Props) {
   const { colors } = useTheme();
+  const area = useMapArea();
   const [query, setQuery] = useState(initialQuery);
   // One Google billing session per search: autocomplete requests, then a single details request.
   const [sessionToken, setSessionToken] = useState(uuidv4);
   const debounced = useDebouncedValue(query, 300);
-  const search = usePlaceSearch(debounced, sessionToken);
+  const [showMap, setShowMap] = useState(!initialQuery);
+  const [searchCenter, setSearchCenter] = useState<LatLng | null>(null);
+  const [region, setRegion] = useState<Region | null>(null);
+  const [candidateId, setCandidateId] = useState<string | null>(null);
+  const [locating, setLocating] = useState(false);
+  const mapRef = useRef<MapView>(null);
+
+  const center = searchCenter ?? area;
+  const search = usePlaceSearch(debounced, sessionToken, { near: center });
+  const nearby = useNearbyPlaces(showMap && !selected ? center : null);
+  const places = useMemo(() => nearby.data ?? [], [nearby.data]);
+  const scores = useScoresForPlaces(places.map((p) => p.placeId));
   const select = useSelectPlace();
+
+  // Opening the picker with no area yet: centre on the user (asking once for location).
+  const [askedForLocation, setAskedForLocation] = useState(area !== null);
+  useEffect(() => {
+    if (askedForLocation || !showMap || selected || locked) return;
+    let cancelled = false;
+    getCurrentPoint().then((result) => {
+      if (cancelled) return;
+      if (result.ok) setMapArea({ kind: 'me', label: 'Near me', ...result.point });
+      setAskedForLocation(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [askedForLocation, showMap, selected, locked]);
+
+  // A new area (Near me, or a typed address) moves the map and searches there.
+  const lastArea = useRef(area);
+  useEffect(() => {
+    if (!area || area === lastArea.current) return;
+    lastArea.current = area;
+    setSearchCenter(null);
+    setCandidateId(null);
+    mapRef.current?.animateToRegion(regionAround(area, 1.6), 400);
+  }, [area]);
+
+  const choose = (placeId: string) =>
+    select.mutate(
+      { placeId, sessionToken },
+      {
+        onSuccess: (restaurant) => {
+          setSessionToken(uuidv4()); // the details call ends the session
+          setCandidateId(null);
+          onSelect(restaurant);
+        },
+      },
+    );
 
   if (selected) {
     return (
@@ -64,13 +134,107 @@ export function PlacesAutocomplete({ selected, onSelect, locked, initialQuery = 
 
   const typedEnough = debounced.trim().length >= 2;
   const results = search.data ?? [];
-  const message = select.error?.message ?? search.error?.message ?? error;
+  const message = select.error?.message ?? search.error?.message ?? nearby.error?.message ?? error;
+  const candidate = places.find((p) => p.placeId === candidateId) ?? null;
+  const showSearchHere = !!center && !!region && movedFar(center, region);
+  const distanceTo = (p: NearbyPlace) => (center ? formatDistance(distanceMeters(center, p)) : null);
+
+  const locate = async () => {
+    setLocating(true);
+    const result = await getCurrentPoint();
+    setLocating(false);
+    if (result.ok) setMapArea({ kind: 'me', label: 'Near me', ...result.point });
+  };
+
+  const searchHere = () => {
+    if (!region) return;
+    setSearchCenter({ lat: region.latitude, lng: region.longitude });
+    setCandidateId(null);
+  };
 
   return (
     <View style={styles.container}>
       <View style={styles.row}>
         <SearchBar value={query} onChangeText={setQuery} placeholder="Search for a restaurant" />
+        <MapToggleButton showingMap={showMap} onToggle={() => setShowMap((v) => !v)} />
       </View>
+
+      {showMap && <AreaChips prefix="Near" />}
+
+      {showMap && center && (
+        <ThemedMap
+          ref={mapRef}
+          style={[styles.map, { borderColor: colors.border }]}
+          initialRegion={regionAround(center, 1.6)}
+          onRegionChangeComplete={setRegion}
+          onPress={() => setCandidateId(null)}
+          onLocate={locate}
+          locating={locating}
+          accessibilityLabel="Map of restaurants nearby"
+          overlay={
+            <>
+              {showSearchHere && (
+                <Pressable
+                  onPress={searchHere}
+                  hitSlop={6}
+                  accessibilityRole="button"
+                  style={[styles.searchHere, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                  <Ionicons name="search" size={14} color={colors.accentText} />
+                  <AppText variant="label" style={styles.searchHereText}>
+                    Search this area
+                  </AppText>
+                </Pressable>
+              )}
+              {nearby.isFetching && (
+                <View style={[styles.mapSpinner, { backgroundColor: colors.surface }]}>
+                  <ActivityIndicator size="small" color={colors.accentText} />
+                </View>
+              )}
+            </>
+          }>
+          {places.map((p) => {
+            const stats = scores.data?.get(p.placeId);
+            return (
+              <ScoreMarker
+                key={p.placeId}
+                point={p}
+                score={stats?.avg_overall ?? null}
+                selected={p.placeId === candidateId}
+                label={p.placeId === candidateId ? p.name : undefined}
+                accessibilityLabel={
+                  stats?.avg_overall != null
+                    ? `${p.name}, rated ${stats.avg_overall.toFixed(1)} on Gourmand`
+                    : `${p.name}, not reviewed on Gourmand yet`
+                }
+                onPress={() => setCandidateId(p.placeId)}
+              />
+            );
+          })}
+        </ThemedMap>
+      )}
+
+      {showMap && !center && askedForLocation && (
+        <View style={[styles.map, styles.mapEmpty, { borderColor: colors.border, backgroundColor: colors.surface }]}>
+          <Ionicons name="map-outline" size={26} color={colors.textMuted} />
+          <AppText variant="caption" color="textSecondary" style={styles.centerText}>
+            Use your location or search for an address to see restaurants on the map.
+          </AppText>
+        </View>
+      )}
+
+      {candidate && !typedEnough && (
+        <View style={[styles.candidate, { backgroundColor: colors.surface, borderColor: colors.accent }]}>
+          <View style={styles.flex}>
+            <AppText variant="label" numberOfLines={1}>
+              {candidate.name}
+            </AppText>
+            <AppText variant="caption" color="textSecondary" numberOfLines={1}>
+              {[distanceTo(candidate), candidate.address].filter(Boolean).join(' · ')}
+            </AppText>
+          </View>
+          <Button label="Choose" compact loading={select.isPending} onPress={() => choose(candidate.placeId)} />
+        </View>
+      )}
 
       {(search.isFetching || select.isPending) && <ActivityIndicator color={colors.accentText} />}
 
@@ -86,48 +250,48 @@ export function PlacesAutocomplete({ selected, onSelect, locked, initialQuery = 
         </AppText>
       )}
 
-      {results.length > 0 && (
+      {typedEnough && results.length > 0 && (
         <View style={[styles.results, { borderColor: colors.border, backgroundColor: colors.surface }]}>
           {results.map((r, i) => (
-            <Pressable
+            <PlaceRow
               key={r.placeId}
+              first={i === 0}
+              name={r.name}
+              detail={r.secondary}
               disabled={select.isPending}
-              onPress={() =>
-                select.mutate(
-                  { placeId: r.placeId, sessionToken },
-                  {
-                    onSuccess: (restaurant) => {
-                      setSessionToken(uuidv4()); // the details call ends the session
-                      onSelect(restaurant);
-                    },
-                  },
-                )
-              }
-              accessibilityRole="button"
-              accessibilityLabel={`${r.name}${r.secondary ? `, ${r.secondary}` : ''}`}
-              style={({ pressed }) => [
-                styles.result,
-                i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-                pressed && { backgroundColor: colors.surfaceRaised },
-              ]}>
-              <Ionicons name="location-outline" size={18} color={colors.textMuted} />
-              <View style={styles.flex}>
-                <AppText variant="label" numberOfLines={1}>
-                  {r.name}
-                </AppText>
-                {r.secondary && (
-                  <AppText variant="caption" color="textSecondary" numberOfLines={1}>
-                    {r.secondary}
-                  </AppText>
-                )}
-              </View>
-            </Pressable>
+              onPress={() => choose(r.placeId)}
+            />
           ))}
         </View>
       )}
 
-      {/* Google requires attribution when showing Places results without a Google map. */}
-      {results.length > 0 && (
+      {showMap && !typedEnough && places.length > 0 && (
+        <View style={[styles.results, { borderColor: colors.border, backgroundColor: colors.surface }]}>
+          <AppText variant="overline" color="textSecondary" style={styles.listTitle}>
+            Nearby · tap to pick
+          </AppText>
+          {places.slice(0, NEARBY_ROWS).map((p) => (
+            <PlaceRow
+              key={p.placeId}
+              name={p.name}
+              detail={p.address}
+              trailing={distanceTo(p)}
+              highlighted={p.placeId === candidateId}
+              disabled={select.isPending}
+              onPress={() => choose(p.placeId)}
+            />
+          ))}
+        </View>
+      )}
+
+      {showMap && !typedEnough && nearby.isSuccess && places.length === 0 && (
+        <AppText variant="caption" color="textMuted">
+          No restaurants found right around here. Move the map, or search by name.
+        </AppText>
+      )}
+
+      {/* Google requires attribution when showing Places results. */}
+      {(results.length > 0 || places.length > 0) && (
         <AppText variant="caption" color="textMuted" style={styles.attribution}>
           Powered by Google
         </AppText>
@@ -136,9 +300,62 @@ export function PlacesAutocomplete({ selected, onSelect, locked, initialQuery = 
   );
 }
 
+function PlaceRow({
+  name,
+  detail,
+  trailing,
+  first = false,
+  highlighted = false,
+  disabled,
+  onPress,
+}: {
+  name: string;
+  detail: string | null;
+  trailing?: string | null;
+  first?: boolean;
+  highlighted?: boolean;
+  disabled?: boolean;
+  onPress: () => void;
+}) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      disabled={disabled}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={[name, detail, trailing].filter(Boolean).join(', ')}
+      style={({ pressed }) => [
+        styles.result,
+        !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+        { backgroundColor: pressed ? colors.surfaceRaised : highlighted ? colors.background : 'transparent' },
+      ]}>
+      <Ionicons
+        name={highlighted ? 'checkmark-circle' : 'location-outline'}
+        size={18}
+        color={highlighted ? colors.accentText : colors.textMuted}
+      />
+      <View style={styles.flex}>
+        <AppText variant="label" numberOfLines={1}>
+          {name}
+        </AppText>
+        {detail && (
+          <AppText variant="caption" color="textSecondary" numberOfLines={1}>
+            {detail}
+          </AppText>
+        )}
+      </View>
+      {trailing && (
+        <AppText variant="caption" color="textMuted">
+          {trailing}
+        </AppText>
+      )}
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   container: { gap: spacing.sm },
-  row: { flexDirection: 'row' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   flex: { flex: 1 },
   selected: {
     flexDirection: 'row',
@@ -148,7 +365,44 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     borderWidth: 1,
   },
+  map: { height: MAP_HEIGHT, borderRadius: radius.lg, borderWidth: 1 },
+  mapEmpty: { alignItems: 'center', justifyContent: 'center', gap: spacing.sm, padding: spacing.xl },
+  centerText: { textAlign: 'center' },
+  searchHere: {
+    position: 'absolute',
+    top: 12,
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 36,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+  },
+  searchHereText: { fontSize: 13, lineHeight: 17 },
+  mapSpinner: {
+    position: 'absolute',
+    left: 12,
+    top: 12,
+    width: 32,
+    height: 32,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  candidate: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingVertical: spacing.sm,
+    paddingLeft: spacing.md,
+    paddingRight: spacing.sm,
+    borderRadius: radius.lg,
+    borderWidth: 2,
+  },
   results: { borderRadius: radius.lg, borderWidth: 1, overflow: 'hidden' },
+  listTitle: { paddingHorizontal: spacing.md, paddingTop: spacing.md, paddingBottom: spacing.xs },
   result: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -126,7 +126,7 @@ Two details carry the look (the type is deliberately plain; see Typography):
 ## Elevation & Depth
 
 - **Filled controls** get a darker bottom edge (`deepen()` in `src/utils/color.ts`) and press down into it.
-- **Soft shadows** are used only on the tab bar, photo prints and the two dialogs (username, `ConfirmDialog`).
+- **Soft shadows** are used only on the tab bar, photo prints, the two dialogs (username, `ConfirmDialog`), and controls floating over a map (place cards, the locate button), which need lifting off a busy street map.
 - **Everything else is flat:** surfaces are told apart by tone and 1 px borders.
 
 ## Shapes
@@ -147,6 +147,14 @@ Two details carry the look (the type is deliberately plain; see Typography):
 - `ConfirmDialog`: yes/no questions (discard a review, delete a review) in place of the system alert. A card like the username dialog, with Cancel as a `secondary` pill and the action as `primary` or `danger`. In dark mode the card is `surfaceRaised`, because `surface` barely shows against the dimmed screen.
 - `Button` `danger`: the label picks light or dark ink, whichever reads better on the red, instead of `onAccent`.
 - `TopRatedMenu`: the menu list with a dot leader.
+- **Maps** (`src/components/map/`, react-native-maps: Apple Maps on iOS, Google Maps on Android):
+  - `ThemedMap`: the map in app colours. Android gets a warm dark style in dark mode; iOS follows the scheme. Business pins are hidden so only ours show. Includes the blue dot and a round locate button.
+  - `ScoreMarker`: the pin is a small score sticker with a tail, in the band colour with dark ink, untilted. Selected pins grow and get a name tag. Google places nobody has reviewed show a fork icon on `surface`.
+  - `RestaurantsMap`: Home (one card for the tapped pin) and Restaurants (a snapping row of cards for the places in view). A count pill in the top left doubles as the retry button. Unreviewed places nearby (Google nearby search) show as plain fork pins under the score pins, with a "Review it" card. They're hidden while searching by name or filtering, and "Search this area" loads more after the map moves.
+  - `AreaChips` ("Near me" / "Area or address") and `AreaSheet` ("Search near"): one shared area for every map, with recent typed areas saved.
+  - `MapToggleButton`: the round list/map switch beside a search bar.
+  - Restaurant map (`src/app/restaurant-map/[id].tsx`): tapping the address on a restaurant page opens Gourmand's map, centred on that place with its name tag, and other reviewed places around it. A floating card has the address (tap to copy), Copy address and Directions (the phone's maps app). The restaurant page also has a round copy button next to the address, and a long press on the address copies it. Copying gives a success haptic and the button shows a check for two seconds.
+  - The review picker (`PlacesAutocomplete`) puts a 260 px map under the search bar, then a "Nearby" list. Tapping a pin shows a "Choose" card; tapping a row picks it straight away.
 - Also: `Wordmark`, `TopBar`, `FloatingTabBar`, `ColorSwatch` (circle and name), `SegmentedControl` (pill track, optional icons), `FilterChip`, `SearchBar`, `Button` (primary, secondary, danger, quietDanger, compact).
 - Icons: Ionicons.
 - The app icon and splash still use the earlier brass "G" design. Changing them needs a new native build.

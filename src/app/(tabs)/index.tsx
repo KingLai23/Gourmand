@@ -5,13 +5,16 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, V
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
-import { restaurantKeys, useRestaurantSearch, useTopRated } from '@/api/restaurants';
+import { restaurantKeys, useMapRestaurants, useRestaurantSearch, useTopRated } from '@/api/restaurants';
 import { friendKeys, useFriends } from '@/api/friends';
 import { reviewKeys, useFriendReviews, useRecentReviews, type FeedReview } from '@/api/reviews';
 import { AppText } from '@/components/AppText';
 import { useTabBarInset } from '@/components/FloatingTabBar';
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
+import { AreaChips } from '@/components/map/AreaChips';
+import { MapToggleButton } from '@/components/map/MapToggleButton';
+import { RestaurantsMap } from '@/components/map/RestaurantsMap';
 import { RestaurantCard } from '@/components/RestaurantCard';
 import { ReviewCard } from '@/components/ReviewCard';
 import { SearchBar } from '@/components/SearchBar';
@@ -25,6 +28,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/tokens';
 import type { RestaurantStats } from '@/types/models';
 import { deepen } from '@/utils/color';
+import { DEFAULT_FILTERS } from '@/utils/restaurantFilters';
 
 const openRestaurant = (r: { id: string | null }) => r.id && router.push(`/restaurant/${r.id}`);
 
@@ -36,6 +40,7 @@ export default function HomeScreen() {
   const debounced = useDebouncedValue(query, 300);
   const searching = debounced.trim().length > 0;
   const [refreshing, setRefreshing] = useState(false);
+  const [showMap, setShowMap] = useState(false);
 
   const refresh = async () => {
     setRefreshing(true);
@@ -46,6 +51,41 @@ export default function HomeScreen() {
     ]);
     setRefreshing(false);
   };
+
+  const searchRow = (
+    <View style={styles.searchRow}>
+      <SearchBar value={query} onChangeText={setQuery} />
+      <MapToggleButton showingMap={showMap} onToggle={() => setShowMap((v) => !v)} />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Write a review"
+        onPress={() => router.push('/review/new')}
+        style={({ pressed }) => [
+          styles.addButton,
+          {
+            backgroundColor: colors.accent,
+            borderBottomColor: deepen(colors.accent, 0.3),
+            borderBottomWidth: pressed ? 1 : 3,
+            transform: [{ translateY: pressed ? 2 : 0 }],
+          },
+        ]}>
+        <Ionicons name="add" size={22} color={colors.onAccent} />
+      </Pressable>
+    </View>
+  );
+
+  if (showMap) {
+    return (
+      <SafeAreaView edges={['top']} style={[styles.flex, { backgroundColor: colors.background }]}>
+        <View style={[styles.top, styles.mapHeader]}>
+          <TopBar />
+          {searchRow}
+          <AreaChips />
+        </View>
+        <HomeMap query={debounced} bottomInset={tabInset} />
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView edges={['top']} style={[styles.flex, { backgroundColor: colors.background }]}>
@@ -59,30 +99,29 @@ export default function HomeScreen() {
         }>
         <View style={styles.top}>
           <TopBar />
-
-          <View style={styles.searchRow}>
-            <SearchBar value={query} onChangeText={setQuery} />
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Write a review"
-              onPress={() => router.push('/review/new')}
-              style={({ pressed }) => [
-                styles.addButton,
-                {
-                  backgroundColor: colors.accent,
-                  borderBottomColor: deepen(colors.accent, 0.3),
-                  borderBottomWidth: pressed ? 1 : 3,
-                  transform: [{ translateY: pressed ? 2 : 0 }],
-                },
-              ]}>
-              <Ionicons name="add" size={22} color={colors.onAccent} />
-            </Pressable>
-          </View>
+          {searchRow}
         </View>
 
         {searching ? <SearchResults query={debounced} /> : <Discover />}
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+/** Every reviewed place on a map; the search box narrows the pins by name. */
+function HomeMap({ query, bottomInset }: { query: string; bottomInset: number }) {
+  const places = useMapRestaurants({ ...DEFAULT_FILTERS, name: query });
+  return (
+    <RestaurantsMap
+      restaurants={places.data}
+      loading={places.isLoading}
+      failed={places.isError}
+      onRetry={() => places.refetch()}
+      variant="card"
+      showUnreviewed={!query.trim()}
+      bottomInset={bottomInset}
+      countSuffix={query.trim() ? `matching “${query.trim()}”` : undefined}
+    />
   );
 }
 
@@ -262,6 +301,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { padding: spacing.lg, gap: spacing.xl, paddingBottom: spacing.xxl },
   top: { gap: spacing.md },
+  mapHeader: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.md },
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   addButton: {
     width: 42,

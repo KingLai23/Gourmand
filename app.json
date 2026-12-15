@@ -33,6 +33,12 @@
       ],
       "@react-native-community/datetimepicker",
       [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Gourmand uses your location to show restaurants near you on the map."
+        }
+      ],
+      [
         "expo-image-picker",
         {
           "photosPermission": "Gourmand lets you add photos from your library to your reviews.",

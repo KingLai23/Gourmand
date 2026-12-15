@@ -2,6 +2,9 @@
 //
 // POST { action: "autocomplete", input, sessionToken } → { suggestions: [{ placeId, name, secondary }] }
 // POST { action: "details", placeId, sessionToken }     → { restaurant: <restaurants row> }
+// POST { action: "locate", placeId, sessionToken }      → { area: { label, lat, lng } }  (an address or area)
+// POST { action: "nearby", near: { lat, lng } }         → { places: [{ placeId, name, address, lat, lng }] }
+// autocomplete also takes kind: "food" (default) | "area", and near: { lat, lng } to prefer nearby results.
 //
 // The Google key stays here (secret GOOGLE_PLACES_KEY). "details" also saves the restaurant with the
 // service role, so restaurant names and addresses always come from Google, never from the app.
@@ -11,12 +14,21 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 import {
+  BIAS_RADIUS_M,
   DETAILS_FIELD_MASK,
   FOOD_TYPES,
+  LOCATE_FIELD_MASK,
+  NEARBY_FIELD_MASK,
+  NEARBY_RADIUS_M,
+  NEARBY_TYPES,
   parseAutocomplete,
+  parseNearby,
   parseRequest,
+  placeToArea,
   placeToRestaurant,
   type AutocompleteResponse,
+  type LatLng,
+  type NearbyResponse,
   type PlaceDetails,
 } from './lib.ts';
 
@@ -41,7 +53,18 @@ function serviceRoleKey(): string | undefined {
   }
 }
 
-async function googleAutocomplete(apiKey: string, input: string, sessionToken: string) {
+const circle = (near: LatLng, radius: number) => ({
+  circle: { center: { latitude: near.lat, longitude: near.lng }, radius },
+});
+
+async function googleAutocomplete(
+  apiKey: string,
+  input: string,
+  sessionToken: string,
+  kind: 'food' | 'area',
+  near: LatLng | null,
+) {
+  const bias = near ? { locationBias: circle(near, BIAS_RADIUS_M) } : {};
   const call = (withTypes: boolean) =>
     fetch(`${GOOGLE}/places:autocomplete`, {
       method: 'POST',
@@ -49,15 +72,39 @@ async function googleAutocomplete(apiKey: string, input: string, sessionToken: s
       body: JSON.stringify({
         input,
         sessionToken,
+        ...bias,
         ...(withTypes ? { includedPrimaryTypes: FOOD_TYPES } : {}),
       }),
     });
 
-  let res = await call(true);
+  // Areas and addresses are any kind of place, so they skip the food filter.
+  let res = await call(kind === 'food');
   // If Google ever rejects the type filter, fall back to an unfiltered search rather than failing.
-  if (res.status === 400) res = await call(false);
+  if (res.status === 400 && kind === 'food') res = await call(false);
   if (!res.ok) throw new Error(`Google autocomplete failed (${res.status}): ${await res.text()}`);
   return parseAutocomplete((await res.json()) as AutocompleteResponse);
+}
+
+async function googleNearby(apiKey: string, near: LatLng) {
+  const res = await fetch(`${GOOGLE}/places:searchNearby`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': apiKey, 'X-Goog-FieldMask': NEARBY_FIELD_MASK },
+    body: JSON.stringify({
+      includedTypes: NEARBY_TYPES,
+      maxResultCount: 20,
+      rankPreference: 'DISTANCE',
+      locationRestriction: circle(near, NEARBY_RADIUS_M),
+    }),
+  });
+  if (!res.ok) throw new Error(`Google nearby search failed (${res.status}): ${await res.text()}`);
+  return parseNearby((await res.json()) as NearbyResponse);
+}
+
+async function googleLocate(apiKey: string, placeId: string, sessionToken: string) {
+  const url = `${GOOGLE}/places/${encodeURIComponent(placeId)}?sessionToken=${encodeURIComponent(sessionToken)}`;
+  const res = await fetch(url, { headers: { 'X-Goog-Api-Key': apiKey, 'X-Goog-FieldMask': LOCATE_FIELD_MASK } });
+  if (!res.ok) throw new Error(`Google place lookup failed (${res.status}): ${await res.text()}`);
+  return placeToArea((await res.json()) as PlaceDetails);
 }
 
 async function googleDetails(apiKey: string, placeId: string, sessionToken: string) {
@@ -106,8 +153,20 @@ Deno.serve(async (req) => {
 
   try {
     if (request.action === 'autocomplete') {
-      const suggestions = await googleAutocomplete(placesKey, request.input, request.sessionToken);
+      const suggestions = await googleAutocomplete(
+        placesKey,
+        request.input,
+        request.sessionToken,
+        request.kind,
+        request.near,
+      );
       return json({ suggestions });
+    }
+    if (request.action === 'nearby') {
+      return json({ places: await googleNearby(placesKey, request.near) });
+    }
+    if (request.action === 'locate') {
+      return json({ area: await googleLocate(placesKey, request.placeId, request.sessionToken) });
     }
 
     const place = await googleDetails(placesKey, request.placeId, request.sessionToken);
