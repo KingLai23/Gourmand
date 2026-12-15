@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 
 import { reviewKeys } from '@/api/reviews';
+import { RARELY_CHANGES } from '@/api/staleTimes';
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
 import type { PublicProfile } from '@/types/models';
@@ -35,6 +36,7 @@ export function useFriends() {
   return useQuery({
     queryKey: friendKeys.list(userId),
     enabled: !!userId,
+    staleTime: RARELY_CHANGES,
     queryFn: async (): Promise<Friend[]> => {
       // Row-level security only returns the signed-in user's own list.
       const { data, error } = await supabase

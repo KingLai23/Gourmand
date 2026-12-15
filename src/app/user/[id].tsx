@@ -30,7 +30,7 @@ export default function UserProfileScreen() {
   const queryClient = useQueryClient();
   const { session } = useAuth();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const profile = useProfile(id);
+  const profile = useProfile(id, { placeholderFromCache: true });
   const reviews = useUserReviews(id);
   const [filters, setFilters] = useState<RestaurantReviewFilters>(DEFAULT_REVIEW_FILTERS);
   const [refreshing, setRefreshing] = useState(false);
@@ -95,8 +95,9 @@ export default function UserProfileScreen() {
           <AppText style={styles.name} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
             {person.username}
           </AppText>
+          {/* Until the full profile arrives the date is unknown; keep its line so nothing moves. */}
           <AppText variant="caption" color="textMuted">
-            Member since {memberSince}
+            {profile.isPlaceholderData ? ' ' : `Member since ${memberSince}`}
           </AppText>
           <View style={styles.friendButton}>
             <FriendButton userId={person.id} username={person.username} />

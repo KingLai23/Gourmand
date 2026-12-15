@@ -131,11 +131,7 @@ Already correct, no action needed:
   it up to 400. Render only the visible ones (FlatList or a pager). (S)
 - **5.3 Long lists render every row.** (M) The You tab and user profiles (up to 1000 reviews) and the
   restaurant page (100) build every `ReviewCard` inside a ScrollView. Use FlatList and pagination.
-- **5.4 The restaurant page waits for three requests.** The `RestaurantStats` row the user tapped is
-  already cached; pass it as `placeholderData` so the page appears immediately. (S)
 - **5.5 The filter sliders** send a count query at every 0.5 step while dragging. Debounce them. (S)
-- **5.7** Every query uses a 30-second `staleTime`. Friends, profiles and cities change rarely and
-  could use several minutes. (S)
 - **5.8 Later, at scale:** `restaurant_stats` groups the whole `reviews` table on every query. A
   materialized view or stored counters would fix that. Not needed yet. (L)
 

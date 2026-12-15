@@ -1,8 +1,10 @@
-import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 
+import { RARELY_CHANGES } from '@/api/staleTimes';
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
 import type { ChartEntry, Restaurant, RestaurantStats, ReviewedCity } from '@/types/models';
+import { findCachedRestaurant, hasStats, type CachedRestaurant } from '@/utils/cachedRestaurant';
 import { buildQueryPlan, type QueryPlan, type RestaurantFilters } from '@/utils/restaurantFilters';
 import { containsPattern } from '@/utils/search';
 
@@ -12,10 +14,29 @@ export const restaurantKeys = {
   stats: (id: string | undefined) => ['restaurants', 'stats', id] as const,
 };
 
+/** The restaurant `id` from any list or review already in the cache (see findCachedRestaurant). */
+function cachedRestaurant(queryClient: QueryClient, id: string | undefined): CachedRestaurant | undefined {
+  if (!id) return undefined;
+  for (const [, data] of queryClient.getQueriesData({})) {
+    const found = findCachedRestaurant(data, id);
+    if (found) return found;
+  }
+  return undefined;
+}
+
 export function useRestaurant(id: string | undefined) {
+  const queryClient = useQueryClient();
   return useQuery({
     queryKey: restaurantKeys.byId(id),
     enabled: !!id,
+    // Show the restaurant from the list it was tapped in while its own row loads.
+    placeholderData: (): Restaurant | undefined => {
+      const row = cachedRestaurant(queryClient, id);
+      if (!row) return undefined;
+      const { name, address, city, lat, lng, google_place_id } = row;
+      // created_at isn't in the stats view and the page doesn't show it; the real row replaces this.
+      return { id: row.id, name, address, city, lat, lng, google_place_id, created_at: row.created_at ?? '' };
+    },
     queryFn: async (): Promise<Restaurant> => {
       const { data, error } = await supabase.from('restaurants').select('*').eq('id', id!).single();
       if (error) throw error;
@@ -26,9 +47,15 @@ export function useRestaurant(id: string | undefined) {
 
 /** Averages and review count for one restaurant; null when it has no reviews. */
 export function useRestaurantStats(id: string | undefined) {
+  const queryClient = useQueryClient();
   return useQuery({
     queryKey: restaurantKeys.stats(id),
     enabled: !!id,
+    // Lists hold the same stats row, so the averages can show at once too.
+    placeholderData: (): RestaurantStats | undefined => {
+      const row = cachedRestaurant(queryClient, id);
+      return row && hasStats(row) ? row : undefined;
+    },
     queryFn: async (): Promise<RestaurantStats | null> => {
       const { data, error } = await supabase
         .from('restaurant_stats')
@@ -201,6 +228,7 @@ export function useRestaurantCount(filters: RestaurantFilters) {
 export function useReviewedCities() {
   return useQuery({
     queryKey: [...restaurantKeys.all, 'cities'] as const,
+    staleTime: RARELY_CHANGES,
     queryFn: async (): Promise<ReviewedCity[]> => {
       const { data, error } = await supabase.from('reviewed_cities').select('*').order('city');
       if (error) throw error;

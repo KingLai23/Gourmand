@@ -1,8 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { RARELY_CHANGES } from '@/api/staleTimes';
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
 import type { Profile } from '@/types/models';
+import { findCachedProfile } from '@/utils/cachedProfile';
 import { usernameSchema } from '@/utils/validation';
 
 export const profileKeys = {
@@ -16,11 +18,25 @@ export function useMyProfile() {
   return useProfile(session?.user.id);
 }
 
-/** Anyone's profile. */
-export function useProfile(userId: string | undefined) {
+/**
+ * Anyone's profile. With `placeholderFromCache`, the name and picture show at once from the friends
+ * list, a search or a review card while the profile loads. `created_at` is empty until then (check
+ * `isPlaceholderData`), so only screens that handle that should ask for it.
+ */
+export function useProfile(userId: string | undefined, options?: { placeholderFromCache?: boolean }) {
+  const queryClient = useQueryClient();
   return useQuery({
     queryKey: profileKeys.me(userId),
     enabled: !!userId,
+    staleTime: RARELY_CHANGES,
+    placeholderData: (): Profile | undefined => {
+      if (!options?.placeholderFromCache || !userId) return undefined;
+      for (const [, data] of queryClient.getQueriesData({})) {
+        const found = findCachedProfile(data, userId);
+        if (found) return { ...found, created_at: '' };
+      }
+      return undefined;
+    },
     queryFn: async (): Promise<Profile> => {
       const { data, error } = await supabase.from('profiles').select('*').eq('id', userId!).single();
       if (error) throw error;
