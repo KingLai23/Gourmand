@@ -55,38 +55,40 @@ export async function choosePhotos(limit: number): Promise<DraftPhoto[]> {
 
 /**
  * Upload the photos picked on this phone and return every photo's Storage path, in order.
- * If any upload fails, the ones that did upload are deleted again and the error is thrown.
+ * The uploads run at the same time. If any fails, this waits for the rest to finish, deletes every
+ * one that did upload, and throws: deleting as soon as the first failed would miss uploads still in
+ * flight and leave them in Storage with no review.
  */
 export async function uploadDraftPhotos(
   userId: string,
   photos: DraftPhoto[],
 ): Promise<{ paths: string[]; uploaded: string[] }> {
-  const uploaded: string[] = [];
-  try {
-    const paths: string[] = [];
-    for (const photo of photos) {
-      if (photo.kind === 'stored') {
-        paths.push(photo.path);
-        continue;
-      }
+  const results = await Promise.allSettled(
+    photos.map(async (photo) => {
+      if (photo.kind === 'stored') return { path: photo.path, isNew: false };
       const path = newPhotoPath(userId, uuidv4());
       const bytes = await new File(photo.uri).arrayBuffer();
       const { error } = await supabase.storage
         .from(REVIEW_PHOTOS_BUCKET)
         .upload(path, bytes, { contentType: 'image/jpeg', upsert: false });
       if (error) throw error;
-      uploaded.push(path);
-      paths.push(path);
-    }
-    return { paths, uploaded };
-  } catch (e) {
+      return { path, isNew: true };
+    }),
+  );
+
+  const done = results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []));
+  const uploaded = done.filter((d) => d.isNew).map((d) => d.path);
+  const failure = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+  if (failure) {
     await deleteReviewPhotos(uploaded);
+    const reason: unknown = failure.reason;
     throw new Error(
       `Couldn’t upload your photos. Check your connection and try again.${
-        e instanceof Error && e.message ? ` (${e.message})` : ''
+        reason instanceof Error && reason.message ? ` (${reason.message})` : ''
       }`,
     );
   }
+  return { paths: done.map((d) => d.path), uploaded };
 }
 
 /** Best-effort delete (e.g. after a review or photo is removed); failures only leave unused files. */

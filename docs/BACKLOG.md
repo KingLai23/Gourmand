@@ -95,8 +95,6 @@ Already correct, no action needed:
 - **3.3** Rating colours (`ratingColor`, from `RATING_BANDS`) are used as text without
   `ensureContrast` in `RatingInput` and `filters.tsx`. Amber and light green on the light theme's
   background are well below 4.5:1. (S)
-- **3.4** `user/[id]`: if `useFriends` fails (read through `useIsFriend`), the Add friend button spins forever, because
-  `isFriend` stays `undefined`. (S)
 - **3.5** The "Reviewed by me" filter puts every reviewed restaurant id into one `.in('id', …)` query
   and repeats it for every page and count. Past a few hundred reviews the URL gets too long and the
   request fails. Use a join or an RPC instead. (M)
@@ -139,8 +137,6 @@ Already correct, no action needed:
 - **5.4 The restaurant page waits for three requests.** The `RestaurantStats` row the user tapped is
   already cached; pass it as `placeholderData` so the page appears immediately. (S)
 - **5.5 The filter sliders** send a count query at every 0.5 step while dragging. Debounce them. (S)
-- **5.6 Photos are resized and uploaded one at a time.** Running them with `Promise.all` makes posting
-  a review with 4 photos noticeably faster. (S)
 - **5.7** Every query uses a 30-second `staleTime`. Friends, profiles and cities change rarely and
   could use several minutes. (S)
 - **5.8 Later, at scale:** `restaurant_stats` groups the whole `reviews` table on every query. A

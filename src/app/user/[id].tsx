@@ -3,7 +3,7 @@ import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
-import { friendKeys, useAddFriend, useIsFriend, useRemoveFriend } from '@/api/friends';
+import { friendKeys, useAddFriend, useFriends, useIsFriend, useRemoveFriend } from '@/api/friends';
 import { profileKeys, useProfile } from '@/api/profiles';
 import { reviewKeys, useUserReviews } from '@/api/reviews';
 import { AppText } from '@/components/AppText';
@@ -164,11 +164,27 @@ export default function UserProfileScreen() {
 
 /** "Add friend", or "Friends" (tap to remove, after a confirm). */
 function FriendButton({ userId, username }: { userId: string; username: string }) {
+  const friends = useFriends(); // the same cached query useIsFriend reads
   const isFriend = useIsFriend(userId);
   const add = useAddFriend();
   const remove = useRemoveFriend();
 
   const onError = (e: Error) => Alert.alert('Something went wrong', e.message);
+
+  // Without the friends list we can't tell which button to show. Offer a retry rather than
+  // spinning forever, or an "Add friend" that may fail because they're already a friend.
+  if (isFriend === undefined && friends.isError) {
+    return (
+      <Button
+        label="Try again"
+        icon="refresh"
+        variant="secondary"
+        compact
+        loading={friends.isFetching}
+        onPress={() => friends.refetch()}
+      />
+    );
+  }
 
   if (isFriend) {
     return (
