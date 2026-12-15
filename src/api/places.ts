@@ -4,7 +4,13 @@ import { supabase } from '@/lib/supabase';
 import type { Restaurant, RestaurantStats } from '@/types/models';
 import { roundPoint, type LatLng } from '@/utils/geo';
 
-export type PlaceSuggestion = { placeId: string; name: string; secondary: string | null };
+/** `distanceMeters`: from the search's area; null when no area was sent. */
+export type PlaceSuggestion = {
+  placeId: string;
+  name: string;
+  secondary: string | null;
+  distanceMeters: number | null;
+};
 export type NearbyPlace = { placeId: string; name: string; address: string | null; lat: number; lng: number };
 
 /** The Edge Function returns { error } with a readable message; surface it instead of "non-2xx". */

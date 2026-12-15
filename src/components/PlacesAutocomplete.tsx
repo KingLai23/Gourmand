@@ -24,6 +24,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/tokens';
 import type { Restaurant } from '@/types/models';
 import { distanceMeters, formatDistance, movedFar, regionAround, type LatLng, type Region } from '@/utils/geo';
+import { combinePlaceResults } from '@/utils/placeMatch';
 import { uuidv4 } from '@/utils/uuid';
 
 type Props = {
@@ -49,6 +50,7 @@ export function PlacesAutocomplete({ selected, onSelect, locked, initialQuery = 
   // One Google billing session per search: autocomplete requests, then a single details request.
   const [sessionToken, setSessionToken] = useState(uuidv4);
   const debounced = useDebouncedValue(query, 300);
+  const typing = debounced.trim().length >= 2;
   const [showMap, setShowMap] = useState(!initialQuery);
   const [searchCenter, setSearchCenter] = useState<LatLng | null>(null);
   const [region, setRegion] = useState<Region | null>(null);
@@ -58,25 +60,41 @@ export function PlacesAutocomplete({ selected, onSelect, locked, initialQuery = 
 
   const center = searchCenter ?? area;
   const search = usePlaceSearch(debounced, sessionToken, { near: center });
-  const nearby = useNearbyPlaces(showMap && !selected ? center : null);
+  // The places around the area: for the map, and while typing to put matching ones first (see
+  // combinePlaceResults). One request per area, cached.
+  const nearby = useNearbyPlaces((showMap || typing) && !selected ? center : null);
   const places = useMemo(() => nearby.data ?? [], [nearby.data]);
+  const results = useMemo(
+    () => (typing ? combinePlaceResults(debounced, places, search.data ?? [], center) : []),
+    [typing, debounced, places, search.data, center],
+  );
   const scores = useScoresForPlaces(places.map((p) => p.placeId));
   const select = useSelectPlace();
 
-  // Opening the picker with no area yet: centre on the user (asking once for location).
+  // With no area yet, find the user (asking once for location) as soon as the map opens or a search
+  // starts, so the search can stay local. A fix can take a few seconds; it is kept even if the map
+  // closes meanwhile, and only dropped when the form itself goes away.
+  // `locationRequested` guards the one automatic request; `askedForLocation` drives what is shown.
+  const locationRequested = useRef(area !== null);
   const [askedForLocation, setAskedForLocation] = useState(area !== null);
+  const [locationError, setLocationError] = useState<string | null>(null);
+  const mounted = useRef(true);
+  useEffect(
+    () => () => {
+      mounted.current = false;
+    },
+    [],
+  );
+  const wantsLocation = showMap || typing;
   useEffect(() => {
-    if (askedForLocation || !showMap || selected || locked) return;
-    let cancelled = false;
+    if (locationRequested.current || !wantsLocation || selected || locked) return;
+    locationRequested.current = true;
     getCurrentPoint().then((result) => {
-      if (cancelled) return;
+      if (!mounted.current) return;
       if (result.ok) setMapArea({ kind: 'me', label: 'Near me', ...result.point });
       setAskedForLocation(true);
     });
-    return () => {
-      cancelled = true;
-    };
-  }, [askedForLocation, showMap, selected, locked]);
+  }, [wantsLocation, selected, locked]);
 
   // A new area (Near me, or a typed address) moves the map and searches there.
   const lastArea = useRef(area);
@@ -132,8 +150,6 @@ export function PlacesAutocomplete({ selected, onSelect, locked, initialQuery = 
     );
   }
 
-  const typedEnough = debounced.trim().length >= 2;
-  const results = search.data ?? [];
   const message = select.error?.message ?? search.error?.message ?? nearby.error?.message ?? error;
   const candidate = places.find((p) => p.placeId === candidateId) ?? null;
   const showSearchHere = !!center && !!region && movedFar(center, region);
@@ -141,9 +157,12 @@ export function PlacesAutocomplete({ selected, onSelect, locked, initialQuery = 
 
   const locate = async () => {
     setLocating(true);
+    setLocationError(null);
     const result = await getCurrentPoint();
+    if (!mounted.current) return;
     setLocating(false);
     if (result.ok) setMapArea({ kind: 'me', label: 'Near me', ...result.point });
+    else setLocationError(result.message);
   };
 
   const searchHere = () => {
@@ -222,7 +241,7 @@ export function PlacesAutocomplete({ selected, onSelect, locked, initialQuery = 
         </View>
       )}
 
-      {candidate && !typedEnough && (
+      {candidate && !typing && (
         <View style={[styles.candidate, { backgroundColor: colors.surface, borderColor: colors.accent }]}>
           <View style={styles.flex}>
             <AppText variant="label" numberOfLines={1}>
@@ -244,20 +263,31 @@ export function PlacesAutocomplete({ selected, onSelect, locked, initialQuery = 
         </AppText>
       )}
 
-      {typedEnough && !search.isFetching && !search.isError && results.length === 0 && (
+      {typing && !search.isFetching && !search.isError && !nearby.isFetching && results.length === 0 && (
         <AppText variant="caption" color="textMuted">
           No places found. Try the name and the neighbourhood or city.
         </AppText>
       )}
 
-      {typedEnough && results.length > 0 && (
+      {/* Without an area the search can't stay local: Google then guesses from our server's location. */}
+      {typing && !center && (
+        <View style={styles.noArea}>
+          <AppText variant="caption" color="textMuted" style={styles.noAreaText}>
+            {locationError ?? 'Results aren’t limited to your area yet.'}
+          </AppText>
+          <Button label="Use my location" icon="locate-outline" variant="secondary" compact loading={locating} onPress={locate} />
+        </View>
+      )}
+
+      {typing && results.length > 0 && (
         <View style={[styles.results, { borderColor: colors.border, backgroundColor: colors.surface }]}>
           {results.map((r, i) => (
             <PlaceRow
               key={r.placeId}
               first={i === 0}
               name={r.name}
-              detail={r.secondary}
+              detail={r.detail}
+              trailing={r.distanceMeters ? formatDistance(r.distanceMeters) : null}
               disabled={select.isPending}
               onPress={() => choose(r.placeId)}
             />
@@ -265,7 +295,7 @@ export function PlacesAutocomplete({ selected, onSelect, locked, initialQuery = 
         </View>
       )}
 
-      {showMap && !typedEnough && places.length > 0 && (
+      {showMap && !typing && places.length > 0 && (
         <View style={[styles.results, { borderColor: colors.border, backgroundColor: colors.surface }]}>
           <AppText variant="overline" color="textSecondary" style={styles.listTitle}>
             Nearby · tap to pick
@@ -284,7 +314,7 @@ export function PlacesAutocomplete({ selected, onSelect, locked, initialQuery = 
         </View>
       )}
 
-      {showMap && !typedEnough && nearby.isSuccess && places.length === 0 && (
+      {showMap && !typing && nearby.isSuccess && places.length === 0 && (
         <AppText variant="caption" color="textMuted">
           No restaurants found right around here. Move the map, or search by name.
         </AppText>
@@ -354,6 +384,8 @@ function PlaceRow({
 }
 
 const styles = StyleSheet.create({
+  noArea: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  noAreaText: { flex: 1 },
   container: { gap: spacing.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   flex: { flex: 1 },

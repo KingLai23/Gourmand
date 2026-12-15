@@ -28,14 +28,9 @@ Sizes: **S** under an hour, **M** an afternoon, **L** more.
   identities, that may give them a way into the real person's account once they sign in with Google
   (account pre-hijacking). Fix: turn off Email in Authentication →
   Providers, and check that Phone and Anonymous are off too.
-- **1.5 Google-side limits on the Places key.** (Dashboard, S) The `places` function now has daily
-  limits (docs/ARCHITECTURE.md). Still to do: daily quotas on Places API (New) and a budget alert in
-  Google Cloud, a hard stop even if the function had a bug; and stop retrying autocomplete without the
-  type filter when Google answers 400 (each retry is a second billed call).
-- **1.6 `details` saves any Google place, not only places that serve food.** (Low-Medium, S)
-  Someone could "review" a home address or a school. Fix: add `types` to `DETAILS_FIELD_MASK` and
-  reject places that aren't food places before saving. Check first whether the extra field moves the
-  request into a more expensive Places pricing tier.
+- **1.5 Google-side limits on the Places key.** (Dashboard, S) The `places` function has daily
+  limits (docs/ARCHITECTURE.md). Still to do in Google Cloud: daily quotas on Places API (New) and a
+  budget alert, a hard stop even if the function had a bug.
 - **1.8 The session is stored unencrypted** in AsyncStorage. (Low, S) Android backup is off, so it
   only leaves the phone if the phone itself is compromised. Encrypting it with a key in
   `expo-secure-store` would close that too; optional.
@@ -79,7 +74,9 @@ Already correct, no action needed:
 - **2.2 A privacy policy and terms**, hosted at a URL and linked from Settings and the sign-in
   screen. (M) They need to cover the Google account data we keep (name, email, picture), that reviews
   and photos are visible to every user, Supabase and Google as processors, and how long data is kept
-  and how to delete it. After that, fill in Google Play's Data safety form and Apple's privacy labels.
+  and how to delete it. Also location: asked for only while the app is open, used only to find nearby
+  places, rounded to about 1 km and sent to Google through our server for that search, never stored;
+  people who say no can still pick an area by hand. After that, fill in Google Play's Data safety form and Apple's privacy labels.
 - **2.3 Report and block** for user content (Apple guideline 1.2). (L) Report a review or a user,
   block a user, a way for us to remove reported content, and a contact address.
 - **2.4 Sign in with Apple** on iOS. Apple requires it when Google is the only sign-in option
@@ -148,5 +145,25 @@ Already correct, no action needed:
   11 px text, below the smallest style, in `restaurants.tsx`, `ColorSwatch` and `ReviewCard`; and
   TextInputs that set `fontSize` without `lineHeight` (`RatingInput`, `SearchBar`, `UsernameEditor`,
   `accent-picker`).
-- **6.4 Missing tests:** hooks, `reviewPhotos` (including the rollback when an upload fails), auth,
-  and all components and screens have no tests.
+- **6.4 Missing tests:** hooks, auth, and all components and screens have no tests. (`reviewPhotos`
+  uploads, including the clean-up when one fails, are covered.)
+
+## 7. Ideas
+
+- **7.1 "Searching near" chip in the review form.** The restaurant search already uses the area
+  picked on the form's map, but that's hidden until you open the map. A chip above the search box
+  ("Searching near: Near me ▾") would show the area and change it in place: your location or a typed
+  address or neighbourhood. Design for KingLai23.
+- **7.2 "You're at a restaurant: review it?"** When the app opens, look up the nearest food place
+  (one `nearby` call, which has a daily limit) and offer to start a review there. Works with the
+  location permission the app already asks for, only while the app is open. Doing it with the app
+  closed would need "always" location access, which the stores review closely; avoid unless it's
+  clearly worth it.
+- **7.3 Nearest branch of a chain, and more than five results.** (M) Google's autocomplete returns
+  at most five suggestions, chosen by relevance across the 50 km area, and the nearby matches only
+  reach 1.5 km. So for a chain the branch you'd expect can be missing: searching "bb.q chicken" near
+  Steeles listed branches 4.9 to 49 km away but not the one 4.2 km away. Apps like Google Maps always
+  show the nearest branch first, so people will expect it. Fix: a "Not listed? Show more nearby" row
+  at the end of the list that runs a Text Search (New) for the typed name, ranked by distance, up to
+  20 places in a scrollable list. It is a pricier call than autocomplete (Pro), so only on tap, with
+  its own daily limit in `DAILY_LIMITS` / `GLOBAL_DAILY_LIMITS`.

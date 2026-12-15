@@ -16,22 +16,25 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 import {
+  AUTOCOMPLETE_FIELD_MASK,
   BIAS_RADIUS_M,
   DAILY_LIMITS,
+  DETAILS_FIELD_MASK,
+  FOOD_TYPES,
   globalLimitFor,
   isLimitVerdict,
   limitMessage,
-  DETAILS_FIELD_MASK,
-  FOOD_TYPES,
   LOCATE_FIELD_MASK,
   NEARBY_FIELD_MASK,
   NEARBY_RADIUS_M,
   NEARBY_TYPES,
+  NotFoodPlaceError,
   parseAutocomplete,
   parseNearby,
   parseRequest,
   placeToArea,
   placeToRestaurant,
+  SEARCH_RADIUS_M,
   type AutocompleteResponse,
   type LatLng,
   type NearbyResponse,
@@ -70,25 +73,35 @@ async function googleAutocomplete(
   kind: 'food' | 'area',
   near: LatLng | null,
 ) {
-  const bias = near ? { locationBias: circle(near, BIAS_RADIUS_M) } : {};
-  const call = (withTypes: boolean) =>
-    fetch(`${GOOGLE}/places:autocomplete`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': apiKey },
-      body: JSON.stringify({
-        input,
-        sessionToken,
-        ...bias,
-        ...(withTypes ? { includedPrimaryTypes: FOOD_TYPES } : {}),
-      }),
-    });
-
-  // Areas and addresses are any kind of place, so they skip the food filter.
-  let res = await call(kind === 'food');
-  // If Google ever rejects the type filter, fall back to an unfiltered search rather than failing.
-  if (res.status === 400 && kind === 'food') res = await call(false);
+  // A restaurant search stays within the area (otherwise same-named places anywhere take the five
+  // slots); an area search, used to jump elsewhere, only leans towards it. `origin` adds distances.
+  const where = !near
+    ? {}
+    : {
+        ...(kind === 'food'
+          ? { locationRestriction: circle(near, SEARCH_RADIUS_M) }
+          : { locationBias: circle(near, BIAS_RADIUS_M) }),
+        origin: { latitude: near.lat, longitude: near.lng },
+      };
+  // Areas and addresses are any kind of place, so they skip the food filter. If Google rejects the
+  // filter (a 400, e.g. after renaming a type), the search fails and the log says why: retrying
+  // without it would return every kind of place and bill a second call each time.
+  const res = await fetch(`${GOOGLE}/places:autocomplete`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Goog-Api-Key': apiKey,
+      'X-Goog-FieldMask': AUTOCOMPLETE_FIELD_MASK,
+    },
+    body: JSON.stringify({
+      input,
+      sessionToken,
+      ...where,
+      ...(kind === 'food' ? { includedPrimaryTypes: FOOD_TYPES } : {}),
+    }),
+  });
   if (!res.ok) throw new Error(`Google autocomplete failed (${res.status}): ${await res.text()}`);
-  return parseAutocomplete((await res.json()) as AutocompleteResponse);
+  return parseAutocomplete((await res.json()) as AutocompleteResponse, { foodOnly: kind === 'food' });
 }
 
 async function googleNearby(apiKey: string, near: LatLng) {
@@ -201,6 +214,7 @@ Deno.serve(async (req) => {
     if (error) throw new Error(`Saving restaurant failed: ${error.message}`);
     return json({ restaurant });
   } catch (e) {
+    if (e instanceof NotFoodPlaceError) return json({ error: e.message }, 422);
     console.error(e);
     return json({ error: 'Restaurant search failed. Please try again.' }, 502);
   }

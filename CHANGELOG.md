@@ -11,6 +11,14 @@ Where a change can go live:
 - **App build:** a new build with `npm run build:android` (needed for native changes).
 - **Dashboard:** a setting changed by hand in Supabase, Google Cloud or Expo.
 
+## 2026-12-15
+
+- **Edge Function:** `places` keeps restaurant search local and food-only. With a known area it
+  only returns places within 50 km, with their distance; it drops non-food suggestions such as
+  supermarkets; it saves a chosen place only if Google lists it as a food or drink place; and it no
+  longer retries autocomplete without the food filter. Deployed from `main` (this commit's code);
+  see docs/ARCHITECTURE.md.
+
 ## 2026-12-14
 
 - **Not on phones yet: simpler review previews on Home** (branch `simpler-review-previews`, merged

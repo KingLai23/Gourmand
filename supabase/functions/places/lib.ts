@@ -8,9 +8,71 @@
  * Autocomplete filter. It matches a place's *primary* type only, so "restaurant" alone would miss
  * e.g. "ramen_restaurant"; "food" is Google's broad collection type. Max five entries.
  */
+/**
+ * Autocomplete's filter (includedPrimaryTypes): at most 5 values, matched against a place's primary
+ * type only. The broad Table B "food" catches the many specific restaurant types ("ramen_restaurant"
+ * and so on) but also supermarkets, so food searches check each suggestion's types afterwards
+ * (parseAutocomplete's foodOnly).
+ */
 export const FOOD_TYPES = ['food', 'restaurant', 'cafe', 'bar', 'bakery'];
 
-export const DETAILS_FIELD_MASK = 'id,displayName,formattedAddress,location,addressComponents';
+export const DETAILS_FIELD_MASK = 'id,displayName,formattedAddress,location,addressComponents,types';
+/**
+ * Google's "Food and Drink" place types (Table A of Google's place types, as of 2026). A place counts
+ * as a food place only if one of its types is here. The broad Table B type "food" is deliberately not
+ * included: Google also gives it to supermarkets, and every real food place has a specific type such
+ * as "restaurant" or "ramen_restaurant" besides. `details` saves only food places, and food searches
+ * drop the rest, so a house, a school or a supermarket can't become a "restaurant".
+ */
+export const FOOD_AND_DRINK_TYPES: ReadonlySet<string> = new Set([
+  'acai_shop', 'afghani_restaurant', 'african_restaurant', 'american_restaurant',
+  'argentinian_restaurant', 'asian_fusion_restaurant', 'asian_restaurant',
+  'australian_restaurant', 'austrian_restaurant', 'bagel_shop', 'bakery',
+  'bangladeshi_restaurant', 'bar', 'bar_and_grill', 'barbecue_restaurant', 'basque_restaurant',
+  'bavarian_restaurant', 'beer_garden', 'belgian_restaurant', 'bistro', 'brazilian_restaurant',
+  'breakfast_restaurant', 'brewery', 'brewpub', 'british_restaurant', 'brunch_restaurant',
+  'buffet_restaurant', 'burmese_restaurant', 'burrito_restaurant', 'cafe', 'cafeteria',
+  'cajun_restaurant', 'cake_shop', 'californian_restaurant', 'cambodian_restaurant',
+  'candy_store', 'cantonese_restaurant', 'caribbean_restaurant', 'cat_cafe', 'chicken_restaurant',
+  'chicken_wings_restaurant', 'chilean_restaurant', 'chinese_noodle_restaurant',
+  'chinese_restaurant', 'chocolate_factory', 'chocolate_shop', 'cocktail_bar', 'coffee_roastery',
+  'coffee_shop', 'coffee_stand', 'colombian_restaurant', 'confectionery', 'croatian_restaurant',
+  'cuban_restaurant', 'czech_restaurant', 'danish_restaurant', 'deli', 'dessert_restaurant',
+  'dessert_shop', 'dim_sum_restaurant', 'diner', 'dog_cafe', 'donut_shop', 'dumpling_restaurant',
+  'dutch_restaurant', 'eastern_european_restaurant', 'ethiopian_restaurant',
+  'european_restaurant', 'falafel_restaurant', 'family_restaurant', 'fast_food_restaurant',
+  'filipino_restaurant', 'fine_dining_restaurant', 'fish_and_chips_restaurant',
+  'fondue_restaurant', 'food_court', 'french_restaurant', 'fusion_restaurant', 'gastropub',
+  'german_restaurant', 'greek_restaurant', 'gyro_restaurant', 'halal_restaurant',
+  'hamburger_restaurant', 'hawaiian_restaurant', 'hookah_bar', 'hot_dog_restaurant',
+  'hot_dog_stand', 'hot_pot_restaurant', 'hungarian_restaurant', 'ice_cream_shop',
+  'indian_restaurant', 'indonesian_restaurant', 'irish_pub', 'irish_restaurant',
+  'israeli_restaurant', 'italian_restaurant', 'japanese_curry_restaurant',
+  'japanese_izakaya_restaurant', 'japanese_restaurant', 'juice_shop', 'kebab_shop',
+  'korean_barbecue_restaurant', 'korean_restaurant', 'latin_american_restaurant',
+  'lebanese_restaurant', 'lounge_bar', 'malaysian_restaurant', 'meal_delivery', 'meal_takeaway',
+  'mediterranean_restaurant', 'mexican_restaurant', 'middle_eastern_restaurant',
+  'mongolian_barbecue_restaurant', 'moroccan_restaurant', 'noodle_shop',
+  'north_indian_restaurant', 'oyster_bar_restaurant', 'pakistani_restaurant', 'pastry_shop',
+  'persian_restaurant', 'peruvian_restaurant', 'pizza_delivery', 'pizza_restaurant',
+  'polish_restaurant', 'portuguese_restaurant', 'pub', 'ramen_restaurant', 'restaurant',
+  'romanian_restaurant', 'russian_restaurant', 'salad_shop', 'sandwich_shop',
+  'scandinavian_restaurant', 'seafood_restaurant', 'shawarma_restaurant', 'snack_bar',
+  'soul_food_restaurant', 'soup_restaurant', 'south_american_restaurant',
+  'south_indian_restaurant', 'southwestern_us_restaurant', 'spanish_restaurant', 'sports_bar',
+  'sri_lankan_restaurant', 'steak_house', 'sushi_restaurant', 'swiss_restaurant',
+  'taco_restaurant', 'taiwanese_restaurant', 'tapas_restaurant', 'tea_house',
+  'tex_mex_restaurant', 'thai_restaurant', 'tibetan_restaurant', 'tonkatsu_restaurant',
+  'turkish_restaurant', 'ukrainian_restaurant', 'vegan_restaurant', 'vegetarian_restaurant',
+  'vietnamese_restaurant', 'western_restaurant', 'wine_bar', 'winery', 'yakiniku_restaurant',
+  'yakitori_restaurant',
+]);
+
+/** True when one of Google's types for a place is a food or drink type. */
+export function isFoodPlace(types: readonly string[] | undefined): boolean {
+  return (types ?? []).some((t) => FOOD_AND_DRINK_TYPES.has(t));
+}
+
 
 /** Just enough to centre the map on an address or area the user typed. */
 export const LOCATE_FIELD_MASK = 'id,displayName,location';
@@ -18,14 +80,30 @@ export const LOCATE_FIELD_MASK = 'id,displayName,location';
 /** Nearby search: types must be Table A types (not the "food" collection). */
 export const NEARBY_TYPES = ['restaurant', 'cafe', 'bar', 'bakery', 'meal_takeaway'];
 export const NEARBY_FIELD_MASK = 'places.id,places.displayName,places.formattedAddress,places.location';
-/** Metres around the map centre that nearby search covers, and that autocomplete leans towards. */
+/** Metres around the map centre that nearby search covers, and that the area search leans towards. */
 export const NEARBY_RADIUS_M = 1500;
 export const BIAS_RADIUS_M = 5000;
+/**
+ * A restaurant search with a known area only returns places within this many metres (Google's
+ * maximum), so its five suggestions are local matches instead of same-named places worldwide.
+ * Searching elsewhere means picking that area on the map first.
+ */
+export const SEARCH_RADIUS_M = 50_000;
+
+/** Autocomplete fields read: the place, its name and address, its types, and the distance to `near`. */
+export const AUTOCOMPLETE_FIELD_MASK = [
+  'suggestions.placePrediction.placeId',
+  'suggestions.placePrediction.text',
+  'suggestions.placePrediction.structuredFormat',
+  'suggestions.placePrediction.types',
+  'suggestions.placePrediction.distanceMeters',
+].join(',');
 
 export type LatLng = { lat: number; lng: number };
 export type NearbyPlace = { placeId: string; name: string; address: string | null; lat: number; lng: number };
 
-export type Suggestion = { placeId: string; name: string; secondary: string | null };
+/** `distanceMeters`: straight-line distance from the search's `near` point, when one was sent. */
+export type Suggestion = { placeId: string; name: string; secondary: string | null; distanceMeters: number | null };
 
 export type RestaurantInput = {
   google_place_id: string;
@@ -45,6 +123,8 @@ export type AutocompleteResponse = {
       placeId?: string;
       text?: Text;
       structuredFormat?: { mainText?: Text; secondaryText?: Text };
+      types?: string[];
+      distanceMeters?: number;
     };
   }[];
 };
@@ -55,10 +135,15 @@ export type PlaceDetails = {
   formattedAddress?: string;
   location?: { latitude?: number; longitude?: number };
   addressComponents?: AddressComponent[];
+  types?: string[];
 };
 
-/** Place predictions only (query predictions are dropped), deduplicated by place ID. */
-export function parseAutocomplete(json: AutocompleteResponse): Suggestion[] {
+/**
+ * Place predictions only (query predictions are dropped), deduplicated by place ID. With `foodOnly`,
+ * predictions Google typed as something other than food (a supermarket, say) are dropped too; one
+ * without types is kept, since `details` checks it again before anything is saved.
+ */
+export function parseAutocomplete(json: AutocompleteResponse, { foodOnly = false } = {}): Suggestion[] {
   const seen = new Set<string>();
   const out: Suggestion[] = [];
   for (const s of json.suggestions ?? []) {
@@ -66,8 +151,15 @@ export function parseAutocomplete(json: AutocompleteResponse): Suggestion[] {
     if (!p?.placeId || seen.has(p.placeId)) continue;
     const name = p.structuredFormat?.mainText?.text ?? p.text?.text;
     if (!name) continue;
+    if (foodOnly && p.types && !isFoodPlace(p.types)) continue;
     seen.add(p.placeId);
-    out.push({ placeId: p.placeId, name, secondary: p.structuredFormat?.secondaryText?.text ?? null });
+    out.push({
+      placeId: p.placeId,
+      name,
+      secondary: p.structuredFormat?.secondaryText?.text ?? null,
+      // Google leaves the field out at 0 m; that case reads as "no distance" rather than "0 m".
+      distanceMeters: typeof p.distanceMeters === 'number' && p.distanceMeters > 0 ? p.distanceMeters : null,
+    });
   }
   return out;
 }
@@ -104,9 +196,15 @@ export function pickCity(components: AddressComponent[] | undefined): string | n
   return find('locality') ?? find('postal_town') ?? find('administrative_area_level_3') ?? find('sublocality');
 }
 
+/** Thrown by placeToRestaurant for a place that isn't a food or drink place. */
+export class NotFoodPlaceError extends Error {}
+
 export function placeToRestaurant(place: PlaceDetails): RestaurantInput {
   const name = place.displayName?.text?.trim();
   if (!place.id || !name) throw new Error('Google returned a place without an ID or name.');
+  if (!isFoodPlace(place.types)) {
+    throw new NotFoodPlaceError('That place isn’t a restaurant, café, bar or other food place.');
+  }
   const lat = place.location?.latitude;
   const lng = place.location?.longitude;
   return {
@@ -197,9 +295,9 @@ export const DAILY_LIMITS: Record<Action, number> = {
 /**
  * Most calls per day from all users together, for each kind of Google charge, so many accounts can't
  * add up past it. `details` and `locate` are the same Place Details charge, so they share a limit.
- * Google gives each charge a free monthly allowance (in 2026: 10,000 autocomplete requests, 5,000 to
- * 10,000 Place Details depending on fields, 5,000 Nearby Search); 30 days at these limits stays
- * inside it. Check Google's price list before raising them.
+ * Google gives each charge a free monthly allowance (in 2026: 10,000 autocomplete requests, 5,000
+ * Place Details at the Pro rate, which displayName puts us in, 5,000 Nearby Search); 30 days at these
+ * limits stays inside it. Check Google's price list before raising them.
  */
 export const GLOBAL_DAILY_LIMITS: { actions: Action[]; limit: number }[] = [
   { actions: ['autocomplete'], limit: 300 },

@@ -60,7 +60,30 @@ clears the whole cache.
 
 **Restaurants are written only by the server.** The app never inserts into `restaurants`: choosing a
 place calls the `places` function's `details` action, which fetches it from Google and upserts it with
-the service role. So names and addresses always come from Google.
+the service role. So names and addresses always come from Google. It saves only places Google lists
+as food or drink places (`isFoodPlace`: `food` or a type from Google's "Food and Drink" list
+anywhere in the place's types); anything else, such as a house or a school, gets "That place isn't a
+restaurant, café, bar or other food place." (422). Autocomplete asks Google for food places only and
+doesn't retry without that filter, so a rejected filter shows up as an error instead of a second
+billed call.
+
+**Restaurant search stays local.** Google's autocomplete returns at most five suggestions, ranked by
+how well the name matches, and a location *bias* only nudges them, so same-named places anywhere
+could take the slots. When the review form knows an area (your location, or an area picked on its
+map), the function asks Google with a `locationRestriction` circle of 50 km (`SEARCH_RADIUS_M`,
+Google's maximum) and an `origin`, so only places in that area come back, each with its distance.
+The map's own area search keeps a 5 km bias instead, since it is how you jump somewhere else.
+Google's food filter (`includedPrimaryTypes`) only checks a place's primary type, and its broad
+"food" type also covers supermarkets, so the function drops suggestions whose types aren't on the
+food list (`parseAutocomplete`'s `foodOnly`).
+
+The form then builds its list with `combinePlaceResults` (`src/utils/placeMatch.ts`): places from the
+map's nearby search (within 1.5 km of the area, loaded once per area, also while the map is closed)
+whose names match what was typed come first, then Google's suggestions, each group nearest first and
+without repeats. For a chain, Google's five slots may all go to other branches; the nearby search
+puts the one round the corner back on top at no extra cost. The form asks for the location once when
+the map opens or a search starts and keeps the answer even if the map closes; without an area it
+says so and offers "Use my location".
 
 ## Database (`supabase/migrations/`)
 
@@ -93,11 +116,11 @@ Google. A refused call never reaches Google and costs nothing.
 
 - **Per user** stops one person or script from hammering the function. Normal use is far below:
   one place search is a handful of autocompletes, one review one `details`.
-- **All users together** stops many accounts adding up. It is set per kind of Google charge
-  (`details` and `locate` are both Place Details), so that 30 days at the limits stay inside Google's
-  free monthly allowance for each (in 2026: 10,000 autocomplete requests, 5,000 to 10,000 Place
-  Details depending on the fields asked for, 5,000 Nearby Search; check Google's price list before
-  raising a limit). A test in `lib.test.ts` checks this.
+- **All users together** stops many accounts adding up. It is set per kind of Google charge (`details`
+  and `locate` are both Place Details), so that 30 days at the limits stay inside Google's free
+  monthly allowance for each (in 2026: 10,000 autocomplete requests, 5,000 Place Details at the Pro
+  rate, which asking for a place's name puts every lookup in, 5,000 Nearby Search; check Google's
+  price list before raising a limit). A test in `lib.test.ts` checks this.
 - **How it's counted:** before calling Google the function calls `take_places_call()` with the
   service role. It counts the call only if both limits allow it, one caller at a time so calls at the
   same moment can't both slip under a limit, and answers `ok`, `user_limit` or `global_limit`. Refused

@@ -1,9 +1,13 @@
 import {
   DAILY_LIMITS,
+  FOOD_TYPES,
   GLOBAL_DAILY_LIMITS,
   globalLimitFor,
   isLimitVerdict,
+  isFoodPlace,
   limitMessage,
+  NEARBY_TYPES,
+  NotFoodPlaceError,
   parseAutocomplete,
   parseNearby,
   parseRequest,
@@ -29,13 +33,35 @@ describe('parseAutocomplete', () => {
       ],
     });
     expect(result).toEqual([
-      { placeId: 'ChIJabc1234567', name: 'Pai', secondary: 'Duncan Street, Toronto' },
-      { placeId: 'ChIJxyz7654321', name: 'Fallback name', secondary: null },
+      { placeId: 'ChIJabc1234567', name: 'Pai', secondary: 'Duncan Street, Toronto', distanceMeters: null },
+      { placeId: 'ChIJxyz7654321', name: 'Fallback name', secondary: null, distanceMeters: null },
     ]);
   });
 
   it('handles an empty response', () => {
     expect(parseAutocomplete({})).toEqual([]);
+  });
+
+  it('drops places Google typed as something other than food, in food searches only', () => {
+    const json = {
+      suggestions: [
+        { placePrediction: { placeId: 'ChIJburger0001', text: { text: 'Fresh Burger' }, types: ['hamburger_restaurant', 'restaurant', 'food'] } },
+        { placePrediction: { placeId: 'ChIJmarket0001', text: { text: 'T&T Supermarket' }, types: ['supermarket', 'grocery_store', 'food', 'store'] } },
+        { placePrediction: { placeId: 'ChIJnotypes001', text: { text: 'No types given' } } },
+      ],
+    };
+    expect(parseAutocomplete(json, { foodOnly: true }).map((s) => s.name)).toEqual(['Fresh Burger', 'No types given']);
+    expect(parseAutocomplete(json).map((s) => s.name)).toEqual(['Fresh Burger', 'T&T Supermarket', 'No types given']);
+  });
+
+  it('passes on the distance from the search point, but not a zero one', () => {
+    const json = {
+      suggestions: [
+        { placePrediction: { placeId: 'ChIJfar0000001', text: { text: 'Far' }, distanceMeters: 2300 } },
+        { placePrediction: { placeId: 'ChIJhere000001', text: { text: 'Here' }, distanceMeters: 0 } },
+      ],
+    };
+    expect(parseAutocomplete(json).map((s) => s.distanceMeters)).toEqual([2300, null]);
   });
 });
 
@@ -61,6 +87,7 @@ describe('placeToRestaurant', () => {
         formattedAddress: '18 Duncan St, Toronto, ON M5H 3G8, Canada',
         location: { latitude: 43.6479, longitude: -79.3884 },
         addressComponents: [{ longText: 'Toronto', types: ['locality'] }],
+        types: ['thai_restaurant', 'restaurant', 'food', 'point_of_interest', 'establishment'],
       }),
     ).toEqual({
       google_place_id: 'ChIJabc1234567',
@@ -74,6 +101,35 @@ describe('placeToRestaurant', () => {
 
   it('rejects a place without an id or name', () => {
     expect(() => placeToRestaurant({ id: 'x' })).toThrow();
+  });
+
+  it('refuses places that aren’t food or drink places, such as a house or a school', () => {
+    const base = { id: 'ChIJabc1234567', displayName: { text: 'Somewhere' } };
+    expect(() => placeToRestaurant({ ...base, types: ['premise', 'street_address'] })).toThrow(NotFoodPlaceError);
+    expect(() => placeToRestaurant({ ...base, types: ['school', 'point_of_interest'] })).toThrow(NotFoodPlaceError);
+    expect(() => placeToRestaurant(base)).toThrow(NotFoodPlaceError); // no types at all
+  });
+});
+
+describe('isFoodPlace', () => {
+  it('accepts a food type anywhere in the list, not only the first', () => {
+    expect(isFoodPlace(['hotel', 'lodging', 'restaurant', 'establishment'])).toBe(true);
+    expect(isFoodPlace(['gas_station', 'cafe'])).toBe(true);
+    expect(isFoodPlace(['coffee_shop', 'store'])).toBe(true);
+    expect(isFoodPlace(['ramen_restaurant'])).toBe(true);
+  });
+
+  it('refuses places with no food or drink type, such as a supermarket Google also calls "food"', () => {
+    expect(isFoodPlace(['supermarket', 'grocery_store', 'food', 'store'])).toBe(false);
+    expect(isFoodPlace(['food'])).toBe(false);
+    expect(isFoodPlace(['grocery_store', 'store'])).toBe(false);
+    expect(isFoodPlace([])).toBe(false);
+    expect(isFoodPlace(undefined)).toBe(false);
+  });
+
+  it('accepts every specific type autocomplete and nearby search ask Google for', () => {
+    // "food" is the broad collection autocomplete filters on; results are then checked one by one.
+    for (const t of [...FOOD_TYPES.filter((t) => t !== 'food'), ...NEARBY_TYPES]) expect(isFoodPlace([t])).toBe(true);
   });
 });
 
