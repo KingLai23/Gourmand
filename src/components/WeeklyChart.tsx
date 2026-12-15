@@ -254,6 +254,7 @@ function ChartCard({ entry, onPress }: { entry: ChartEntry; onPress: () => void 
           name={entry.name}
           letterSize={30}
           style={styles.cardCover}
+          small
         />
         <View style={styles.cardTags}>
           <View style={[styles.rankChip, { backgroundColor: colors.text }]}>

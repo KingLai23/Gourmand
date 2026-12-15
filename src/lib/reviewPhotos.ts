@@ -3,7 +3,7 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 
 import { supabase, supabaseAnonKey, supabaseUrl } from '@/lib/supabase';
-import { newPhotoPath, shrinkTarget } from '@/utils/photos';
+import { PHOTO_SMALL_EDGE, newPhotoPath, shrinkTarget, smallPhotoPath } from '@/utils/photos';
 import { uuidv4 } from '@/utils/uuid';
 import type { DraftPhoto } from '@/utils/validation';
 
@@ -20,6 +20,34 @@ async function shrinkPhoto(asset: { uri: string; width: number; height: number }
   const image = await context.renderAsync();
   const saved = await image.saveAsync({ compress: 0.75, format: SaveFormat.JPEG });
   return saved.uri;
+}
+
+/**
+ * A small copy of a shrunk photo, for cards and strips: loaded at most PHOTO_SMALL_EDGE on each
+ * side (the loader keeps the shape and never enlarges), then saved as JPEG.
+ */
+async function smallCopy(uri: string): Promise<string> {
+  const context = ImageManipulator.manipulate(uri, { maxWidth: PHOTO_SMALL_EDGE, maxHeight: PHOTO_SMALL_EDGE });
+  const image = await context.renderAsync();
+  const saved = await image.saveAsync({ compress: 0.75, format: SaveFormat.JPEG });
+  return saved.uri;
+}
+
+async function uploadJpeg(path: string, uri: string) {
+  const bytes = await new File(uri).arrayBuffer();
+  const { error } = await supabase.storage
+    .from(REVIEW_PHOTOS_BUCKET)
+    .upload(path, bytes, { contentType: 'image/jpeg', upsert: false });
+  if (error) throw error;
+}
+
+/**
+ * Best effort: upload a small copy of each new photo. They go up only after every full photo has,
+ * so they never hold up or fail a review; a photo without one shows full size (ReviewPhoto falls
+ * back).
+ */
+async function uploadSmallCopies(photos: { path: string; uri: string }[]) {
+  await Promise.allSettled(photos.map(async (p) => uploadJpeg(smallPhotoPath(p.path), await smallCopy(p.uri))));
 }
 
 async function toDraftPhotos(result: ImagePicker.ImagePickerResult): Promise<DraftPhoto[]> {
@@ -65,14 +93,10 @@ export async function uploadDraftPhotos(
 ): Promise<{ paths: string[]; uploaded: string[] }> {
   const results = await Promise.allSettled(
     photos.map(async (photo) => {
-      if (photo.kind === 'stored') return { path: photo.path, isNew: false };
+      if (photo.kind === 'stored') return { path: photo.path, isNew: false, uri: null };
       const path = newPhotoPath(userId, uuidv4());
-      const bytes = await new File(photo.uri).arrayBuffer();
-      const { error } = await supabase.storage
-        .from(REVIEW_PHOTOS_BUCKET)
-        .upload(path, bytes, { contentType: 'image/jpeg', upsert: false });
-      if (error) throw error;
-      return { path, isNew: true };
+      await uploadJpeg(path, photo.uri);
+      return { path, isNew: true, uri: photo.uri };
     }),
   );
 
@@ -88,21 +112,29 @@ export async function uploadDraftPhotos(
       }`,
     );
   }
+  await uploadSmallCopies(done.flatMap((d) => (d.isNew && d.uri ? [{ path: d.path, uri: d.uri }] : [])));
   return { paths: done.map((d) => d.path), uploaded };
 }
 
-/** Best-effort delete (e.g. after a review or photo is removed); failures only leave unused files. */
+/**
+ * Best-effort delete (e.g. after a review or photo is removed), with each photo's small copy;
+ * failures only leave unused files. Removing a small copy that was never made is not an error.
+ */
 export async function deleteReviewPhotos(paths: string[]): Promise<void> {
   if (paths.length === 0) return;
-  const { error } = await supabase.storage.from(REVIEW_PHOTOS_BUCKET).remove(paths);
+  const { error } = await supabase.storage
+    .from(REVIEW_PHOTOS_BUCKET)
+    .remove([...paths, ...paths.map(smallPhotoPath)]);
   if (error) console.warn('Could not delete review photos', error.message);
 }
 
 /**
- * Image source for a stored photo. The bucket is private, so the request carries the signed-in
- * user's token; the cache key keeps the downloaded photo across sessions and token refreshes.
+ * Image source for a stored photo, full size or its small copy. The bucket is private, so the
+ * request carries the signed-in user's token; the cache key keeps the downloaded photo across
+ * sessions and token refreshes.
  */
-export function reviewPhotoSource(path: string, accessToken: string | undefined) {
+export function reviewPhotoSource(path: string, accessToken: string | undefined, small = false) {
+  if (small) path = smallPhotoPath(path);
   return {
     uri: `${supabaseUrl}/storage/v1/object/authenticated/${REVIEW_PHOTOS_BUCKET}/${path}`,
     headers: {

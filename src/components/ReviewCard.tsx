@@ -116,6 +116,7 @@ export function ReviewCard({
             name={heading}
             letterSize={36}
             style={styles.bannerPhoto}
+            small
             accessibilityLabel={`Photo from this review of ${heading}`}
           />
           <RatingBadge value={review.overall} size="ml" style={styles.bannerBadge} />

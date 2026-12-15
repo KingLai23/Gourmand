@@ -17,19 +17,22 @@ type Props = {
   style: StyleProp<ImageStyle>;
   /** Read out for the photo. Defaults to "Photo of <name>". */
   accessibilityLabel?: string;
+  /** Load the small copy (see ReviewPhoto): for covers on cards, not across the screen. */
+  small?: boolean;
 };
 
 /**
  * A place's photo, or its monogram on a plain tile when nobody has posted one or it won't load,
  * so cards with and without photos line up. Give it a `key` of the path so a new path retries.
  */
-export function PhotoCover({ path, name, letterSize, style, accessibilityLabel }: Props) {
+export function PhotoCover({ path, name, letterSize, style, accessibilityLabel, small }: Props) {
   const { colors } = useTheme();
   const [failed, setFailed] = useState(false);
   if (path && !failed) {
     return (
       <ReviewPhoto
         path={path}
+        small={small}
         style={style}
         accessibilityLabel={accessibilityLabel ?? `Photo of ${name}`}
         onError={() => setFailed(true)}

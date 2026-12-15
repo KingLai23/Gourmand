@@ -117,10 +117,12 @@ Already correct, no action needed:
 
 ## 5. Performance
 
-- **5.1 Full-size photos are downloaded for small thumbnails.** (M) The roughly 1600 px JPEG is
-  loaded for 48 px thumbnails, 76 px strips and 120 px banners. Upload a small thumbnail next to each
-  photo (or use Supabase image transforms, which need a paid plan), and give `expo-image`
-  `cachePolicy: 'memory-disk'` and a placeholder.
+- **5.1 Small copies for older photos, and the upload limit.** (S) New photos get an 800 px small
+  copy for cards and strips (`smallPhotoPath`); photos uploaded before 2026-12-15 have none, so those
+  spots still download the full ~1600 px file. Fix: a one-off script that makes the missing small
+  copies (it writes to live Storage, so ask first). Also, small copies count toward the bucket's 60
+  uploads a day per user, halving it to about 30 photos; if that ever bites, exclude `_sm.jpg` files
+  from the count in the upload policy (a migration).
 - **5.2 `PhotoViewer` renders every photo at once** inside a ScrollView. The restaurant page can pass
   it up to 400. Render only the visible ones (FlatList or a pager). (S)
 - **5.3 Long lists render every row.** (M) The You tab and user profiles (up to 1000 reviews) and the

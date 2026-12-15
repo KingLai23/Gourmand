@@ -158,8 +158,16 @@ Pick (`expo-image-picker`) → shrink to ≤1600 px JPEG with `expo-image-manipu
 EXIF/GPS) → upload on submit to the private `review-photos` bucket at `<uid>/<uuid>.jpg` (rolled back if
 any upload fails) → the review row stores `photo_paths`. Display goes through `reviewPhotoSource`: the
 authenticated storage URL with the session token in headers and a stable `cacheKey`, rendered by
-`ReviewPhoto` (expo-image). There are no signed URLs and no thumbnails: the same full-size file is used
-everywhere.
+`ReviewPhoto` (expo-image, kept in memory and on disk). There are no signed URLs.
+
+Each new photo also gets a small copy, at most 800 px on each side (`PHOTO_SMALL_EDGE`), stored next to
+it as `<uid>/<uuid>_sm.jpg` (`smallPhotoPath`); the name passes the same upload rule, so no Storage rule
+changed. Small copies upload after every full photo has, best effort: a failed one never fails the
+review. Cards, Top 10 cards, review banners on Home, photo strips and the photo picker pass `small`;
+full-width photos (the restaurant page's hero, the Top 10 spotlight) and the photo viewer load the full
+file. When a small copy is missing (photos from before 2026-12-15), `ReviewPhoto` falls back to the full
+photo. Deleting a photo deletes its small copy too. Small copies count toward the bucket's 60 uploads a
+day per user, so a user can now add about 30 photos a day.
 
 ## Tests
 

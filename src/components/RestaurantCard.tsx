@@ -49,7 +49,7 @@ export function RestaurantCard({ restaurant: r, onPress, metric }: Props) {
           {monogram(name)}
         </AppText>
         {showPhoto && (
-          <ReviewPhoto path={cover ?? undefined} style={styles.fill} onError={() => setPhotoFailed(true)} />
+          <ReviewPhoto path={cover ?? undefined} small style={styles.fill} onError={() => setPhotoFailed(true)} />
         )}
       </View>
       <View style={styles.flex}>

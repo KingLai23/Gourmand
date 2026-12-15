@@ -58,6 +58,7 @@ export function PhotoPicker({ photos, onChange, disabled }: Props) {
             <ReviewPhoto
               path={p.kind === 'stored' ? p.path : undefined}
               localUri={p.kind === 'local' ? p.uri : undefined}
+              small
               style={styles.image}
               accessibilityLabel={`Photo ${i + 1}`}
             />

@@ -1,4 +1,4 @@
-import { newPhotoPath, removedPhotoPaths, shrinkTarget } from './photos';
+import { PHOTO_SMALL_EDGE, newPhotoPath, removedPhotoPaths, shrinkTarget, smallPhotoPath } from './photos';
 
 describe('photo helpers', () => {
   it('puts new photos in the user folder', () => {
@@ -19,5 +19,23 @@ describe('photo helpers', () => {
       'u/c.jpg',
     ]);
     expect(removedPhotoPaths([], ['u/a.jpg'])).toEqual([]);
+  });
+
+  it('puts the small copy next to the photo', () => {
+    expect(smallPhotoPath('user-1/abc-123.jpg')).toBe('user-1/abc-123_sm.jpg');
+  });
+
+  it('names small copies so the bucket upload rule accepts them', () => {
+    // The same pattern as review_photo_paths_ok in the review_photos migration.
+    const owner = '6f1c2a9e-1234-4abc-9def-0123456789ab';
+    const rule = new RegExp(`^${owner}/[A-Za-z0-9_-]{8,64}\\.jpg$`);
+    const path = newPhotoPath(owner, 'c0ffee00-1111-4222-8333-444455556666');
+    expect(rule.test(path)).toBe(true);
+    expect(rule.test(smallPhotoPath(path))).toBe(true);
+  });
+
+  it('shrinks the small copy to its own edge', () => {
+    expect(shrinkTarget(1600, 1200, PHOTO_SMALL_EDGE)).toEqual({ width: 800 });
+    expect(shrinkTarget(900, 1600, PHOTO_SMALL_EDGE)).toEqual({ height: 800 });
   });
 });

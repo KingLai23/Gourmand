@@ -31,6 +31,7 @@ export function PhotoStrip({ paths, caption, size = 76, tilted }: Props) {
           style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}>
           <ReviewPhoto
             path={p}
+            small
             style={[
               styles.thumb,
               { width: size, height: size },

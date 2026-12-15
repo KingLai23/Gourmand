@@ -8,24 +8,27 @@ let pending: Pending[] = [];
 let inFlight = 0;
 let maxInFlight = 0;
 const mockRemove = jest.fn(async (_paths: string[]) => ({ error: null }));
-const mockUpload = jest.fn(
-  (path: string) =>
-    new Promise<{ error: null }>((resolve, reject) => {
-      inFlight += 1;
-      maxInFlight = Math.max(maxInFlight, inFlight);
-      const done = () => (inFlight -= 1);
-      pending.push({
-        path,
-        resolve: () => {
-          done();
-          resolve({ error: null });
-        },
-        reject: (e) => {
-          done();
-          reject(e);
-        },
-      });
-    }),
+// Small copies settle at once, failing for paths listed in smallFailures.
+let smallFailures = new Set<string>();
+const mockUpload = jest.fn((path: string) =>
+  path.endsWith('_sm.jpg')
+    ? Promise.resolve(smallFailures.has(path) ? { error: new Error('storage full') } : { error: null })
+    : new Promise<{ error: null }>((resolve, reject) => {
+        inFlight += 1;
+        maxInFlight = Math.max(maxInFlight, inFlight);
+        const done = () => (inFlight -= 1);
+        pending.push({
+          path,
+          resolve: () => {
+            done();
+            resolve({ error: null });
+          },
+          reject: (e) => {
+            done();
+            reject(e);
+          },
+        });
+      }),
 );
 
 jest.mock('@/lib/supabase', () => ({
@@ -40,18 +43,31 @@ jest.mock('expo-file-system', () => ({
     }
   },
 }));
-jest.mock('expo-image-manipulator', () => ({}));
+jest.mock('expo-image-manipulator', () => ({
+  ImageManipulator: {
+    manipulate: (uri: string) => ({
+      renderAsync: async () => ({
+        saveAsync: async () => ({ uri: uri.replace('.jpg', '-small.jpg') }),
+      }),
+    }),
+  },
+  SaveFormat: { JPEG: 'jpeg' },
+}));
 jest.mock('expo-image-picker', () => ({}));
 
 const USER = '11111111-1111-4111-8111-111111111111';
 const local = (n: number): DraftPhoto => ({ kind: 'local', uri: `file:///photo${n}.jpg`, key: `k${n}` });
 const stored = (path: string): DraftPhoto => ({ kind: 'stored', path, key: path });
 
+const small = (path: string) => path.replace(/\.jpg$/, '_sm.jpg');
+const uploadedPaths = () => mockUpload.mock.calls.map((call) => call[0]);
+
 /** Let the uploads that can start, start (they read the file first). */
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
 beforeEach(() => {
   pending = [];
+  smallFailures = new Set();
   inFlight = 0;
   maxInFlight = 0;
   mockUpload.mockClear();
@@ -94,7 +110,7 @@ describe('uploadDraftPhotos', () => {
     c.resolve();
     await expect(result).rejects.toThrow(/Couldn’t upload your photos.*network down/);
     expect(mockRemove).toHaveBeenCalledTimes(1);
-    expect(mockRemove.mock.calls[0][0].sort()).toEqual([a.path, c.path].sort());
+    expect(mockRemove.mock.calls[0][0].sort()).toEqual([a.path, c.path, small(a.path), small(c.path)].sort());
   });
 
   it('also deletes a photo that finishes uploading after another one has failed', async () => {
@@ -111,6 +127,35 @@ describe('uploadDraftPhotos', () => {
     b.resolve();
     d.resolve();
     await expect(result).rejects.toThrow(/Couldn’t upload your photos/);
-    expect(mockRemove.mock.calls.flatMap((call) => call[0]).sort()).toEqual([a.path, b.path, d.path].sort());
+    expect(mockRemove.mock.calls.flatMap((call) => call[0]).sort()).toEqual(
+      [a.path, b.path, d.path, small(a.path), small(b.path), small(d.path)].sort(),
+    );
+    // No small copies are made for a review that failed.
+    expect(uploadedPaths().filter((p) => p.endsWith('_sm.jpg'))).toEqual([]);
+  });
+
+  it('uploads a small copy of each new photo after the full photos', async () => {
+    const result = uploadDraftPhotos(USER, [local(1), stored(`${USER}/kept.jpg`), local(3)]);
+    await flush();
+    expect(uploadedPaths().filter((p) => p.endsWith('_sm.jpg'))).toEqual([]);
+    pending.forEach((p) => p.resolve());
+    const { uploaded } = await result;
+    expect(
+      uploadedPaths()
+        .filter((p) => p.endsWith('_sm.jpg'))
+        .sort(),
+    ).toEqual(uploaded.map(small).sort());
+  });
+
+  it('still saves the review when a small copy fails to upload', async () => {
+    const result = uploadDraftPhotos(USER, [local(1), local(2)]);
+    await flush();
+    const [a, b] = pending;
+    smallFailures.add(small(a.path));
+    a.resolve();
+    b.resolve();
+    const { paths } = await result;
+    expect(paths).toEqual([a.path, b.path]);
+    expect(mockRemove).not.toHaveBeenCalled();
   });
 });
