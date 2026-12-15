@@ -8,7 +8,7 @@ import { PhotoCover } from '@/components/PhotoCover';
 import { useTheme } from '@/theme/ThemeProvider';
 import { darkColors, fonts, lightColors, palette, radius, spacing } from '@/theme/tokens';
 import type { ChartEntry } from '@/types/models';
-import { chartMovement, chartSubtitle, leaderNote, movementPhrase, type Movement } from '@/utils/chart';
+import { chartMovement, chartWeekRange, leaderNote, movementPhrase, type Movement } from '@/utils/chart';
 import { deepen, ensureContrast } from '@/utils/color';
 import { formatRating } from '@/utils/rating';
 
@@ -18,7 +18,6 @@ type Props = {
   onOpen: (entry: ChartEntry) => void;
   onOpenMap: (entry: ChartEntry) => void;
   onSeeAll: () => void;
-  onShowOnMap: () => void;
   /** Loading, error or empty state. */
   children?: ReactNode;
 };
@@ -27,16 +26,20 @@ const SPOTLIGHT_COVER_HEIGHT = 164;
 const CARD_WIDTH = 150;
 
 /*
- * "Top 10" in the tile, centred on the letters themselves rather than on their text boxes.
+ * "Top 10" in the tile, centred on the letters themselves (from the top of the "T" to the foot of
+ * the "10") rather than on their text boxes, both ways.
  * DM Sans Bold, per em (read from the font file): 0.992 above the baseline, 0.31 below, capitals
- * and digits 0.7 tall. React Native shares a line's spare height evenly above and below, so the
- * baseline sits lineHeight / 2 + 0.341 × fontSize below the line's top. A text box keeps room for
- * descenders that "10" doesn't have, so centring the boxes leaves the letters high; TILE_NUDGE
- * moves them down by the difference.
+ * and digits 0.7 tall. Each line is given exactly the font's own height (1.302 em), so there is no
+ * spare height for iOS and Android to share out differently, and the baseline sits 0.992 em below
+ * the line's top on both. A text box keeps room for descenders that "10" doesn't have, so centring
+ * the boxes would leave the letters high; TILE_NUDGE moves them down by the difference. The tile
+ * centres on its face, above the darker bottom edge.
  */
-const TILE_TOP = { fontSize: 22, lineHeight: 26 }; // room below for the tail of the "p"
-const TILE_TEN = { fontSize: 50, lineHeight: 50 };
-const TILE_OVERLAP = 4; // "10" tucks up under "Top"
+const TILE_SIZE = 64;
+const naturalLine = (fontSize: number) => ({ fontSize, lineHeight: fontSize * (0.992 + 0.31) });
+const TILE_TOP = naturalLine(15);
+const TILE_TEN = naturalLine(26);
+const TILE_OVERLAP = 8; // "10" tucks up under "Top", leaving about 4 between them
 const baselineFromTop = ({ fontSize, lineHeight }: { fontSize: number; lineHeight: number }) =>
   lineHeight / 2 + ((0.992 - 0.31) / 2) * fontSize;
 const tileInkTop = baselineFromTop(TILE_TOP) - 0.7 * TILE_TOP.fontSize; // top of the "T"
@@ -45,21 +48,19 @@ const tileBoxHeight = TILE_TOP.lineHeight + TILE_TEN.lineHeight - TILE_OVERLAP;
 const TILE_NUDGE = (tileBoxHeight - tileInkBottom - tileInkTop) / 2;
 
 /**
- * Home's weekly Top 10, after music charts: a "Top 10" cover beside the title, the number one in a
- * dark spotlight card, and the rest in a row that scrolls sideways. Each place shows how it moved
- * since last week's chart.
+ * Home's weekly Top 10, after music charts: a small "Top 10" tile beside the title and the week's
+ * dates, the number one in a dark spotlight card, and the rest in a row that scrolls sideways.
+ * Each place shows how it moved since last week's chart.
  */
-export function WeeklyChart({ entries, onOpen, onOpenMap, onSeeAll, onShowOnMap, children }: Props) {
+export function WeeklyChart({ entries, onOpen, onOpenMap, onSeeAll, children }: Props) {
   const ready = !!entries && entries.length > 0;
   const [leader, ...rest] = entries ?? [];
-  const mappable = ready && entries.some((e) => e.lat != null && e.lng != null);
 
   return (
     <View style={styles.chart}>
       <ChartHeader
-        subtitle={ready ? chartSubtitle(entries) : 'Updated Mondays'}
+        subtitle={ready ? chartWeekRange(leader.week_start) : 'Updated Mondays'}
         onSeeAll={ready ? onSeeAll : undefined}
-        onShowOnMap={mappable ? onShowOnMap : undefined}
       />
       {ready ? (
         <>
@@ -83,21 +84,15 @@ export function WeeklyChart({ entries, onOpen, onOpenMap, onSeeAll, onShowOnMap,
   );
 }
 
-function ChartHeader({
-  subtitle,
-  onSeeAll,
-  onShowOnMap,
-}: {
-  subtitle: string;
-  onSeeAll?: () => void;
-  onShowOnMap?: () => void;
-}) {
+/** The tile, "Top rated this week" over the week's dates, and See all on the right. */
+function ChartHeader({ subtitle, onSeeAll }: { subtitle: string; onSeeAll?: () => void }) {
   const { colors } = useTheme();
   return (
     <View style={styles.header}>
-      {/* The chart's cover. Decoration: the title beside it says the same. */}
+      {/* The chart's cover, a sticker like the app's filled buttons. Decoration: the title beside
+          it says the same. */}
       <View
-        style={[styles.tile, { backgroundColor: colors.accent }]}
+        style={[styles.tile, { backgroundColor: colors.accent, borderBottomColor: deepen(colors.accent, 0.22) }]}
         accessible={false}
         importantForAccessibility="no-hide-descendants">
         <View style={styles.tileText}>
@@ -110,47 +105,25 @@ function ChartHeader({
         </View>
       </View>
 
-      <View style={styles.headerText}>
-        <View style={styles.titles}>
-          <AppText variant="overline" color="textMuted">
-            Weekly chart
-          </AppText>
-          <AppText variant="heading" accessibilityRole="header">
-            Top rated this week
-          </AppText>
-          <AppText variant="caption" color="textMuted">
-            {subtitle}
-          </AppText>
-        </View>
-
-        {/* Always takes its height, so the header (and the tile, which matches it) doesn't jump
-            when the chart arrives. */}
-        <View style={styles.actions}>
-          {onSeeAll && (
-            <Pressable
-              onPress={onSeeAll}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel="See all restaurants"
-              style={({ pressed }) => [styles.seeAll, { backgroundColor: colors.text, opacity: pressed ? 0.8 : 1 }]}>
-              <AppText style={[styles.seeAllText, { color: colors.background }]}>See all</AppText>
-            </Pressable>
-          )}
-          {onShowOnMap && (
-            <Pressable
-              onPress={onShowOnMap}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel="Show this week’s Top 10 on the map"
-              style={({ pressed }) => [
-                styles.mapButton,
-                { borderColor: colors.border, backgroundColor: pressed ? colors.surfaceRaised : colors.surface },
-              ]}>
-              <Ionicons name="map-outline" size={16} color={colors.text} />
-            </Pressable>
-          )}
-        </View>
+      <View style={styles.titles}>
+        <AppText variant="heading" accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
+          Top rated this week
+        </AppText>
+        <AppText variant="caption" color="textSecondary">
+          {subtitle}
+        </AppText>
       </View>
+
+      {onSeeAll && (
+        <Pressable
+          onPress={onSeeAll}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="See all restaurants"
+          style={({ pressed }) => [styles.seeAll, { backgroundColor: colors.text, opacity: pressed ? 0.8 : 1 }]}>
+          <AppText style={[styles.seeAllText, { color: colors.background }]}>See all</AppText>
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -335,10 +308,12 @@ const styles = StyleSheet.create({
 
   // The tile takes the height of the text beside it (the row stretches it), so their tops and
   // bottoms line up whatever the font size.
-  header: { flexDirection: 'row', alignItems: 'stretch', gap: spacing.md },
+  header: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   tile: {
-    width: 96,
-    borderRadius: radius.md,
+    width: TILE_SIZE,
+    height: TILE_SIZE,
+    borderRadius: 14,
+    borderBottomWidth: 3,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -352,9 +327,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     includeFontPadding: false,
   },
-  headerText: { flex: 1, justifyContent: 'center', gap: spacing.sm },
-  titles: { gap: 1 },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 32 },
+  titles: { flex: 1, gap: 1 },
   seeAll: {
     height: 32,
     paddingHorizontal: 14,
@@ -363,14 +336,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   seeAllText: { fontFamily: fonts.semibold, fontSize: 13, lineHeight: 17, includeFontPadding: false },
-  mapButton: {
-    width: 32,
-    height: 32,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
 
   spotlight: { borderRadius: radius.lg, overflow: 'hidden' },
   spotlightCover: { width: '100%', height: SPOTLIGHT_COVER_HEIGHT },

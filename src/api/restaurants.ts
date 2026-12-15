@@ -86,26 +86,6 @@ export function useWeeklyChart() {
   });
 }
 
-/** A chart place in the shape the maps take, with the chart week's scores. */
-export function chartEntryAsStats(e: ChartEntry): RestaurantStats {
-  return {
-    id: e.restaurant_id,
-    google_place_id: null,
-    name: e.name,
-    address: null,
-    city: e.city,
-    lat: e.lat,
-    lng: e.lng,
-    avg_overall: e.avg_overall,
-    avg_food: e.avg_food,
-    avg_service: e.avg_service,
-    avg_atmosphere: e.avg_atmosphere,
-    review_count: e.review_count,
-    last_reviewed_at: null,
-    cover_photo_path: e.cover_photo_path,
-  };
-}
-
 /** Reviewed restaurants whose name contains the query, best rated first. */
 export function useRestaurantSearch(query: string) {
   const pattern = containsPattern(query);

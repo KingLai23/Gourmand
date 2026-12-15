@@ -23,7 +23,7 @@ live in `ThemeProvider` backed by AsyncStorage.
 
 | Route | Shows | Data (hooks) | Main components |
 |---|---|---|---|
-| `(tabs)/index` Home | Wordmark, search, +; weekly Top 10 (list, all-places map or Top 10 map), Recently reviewed, From your friends | `useWeeklyChart`, `useRecentReviews`, `useFriendReviews`, `useFriends`, `useRestaurantSearch` | `WeeklyChart`, `ReviewCard compact`, `RestaurantCard`, `Section`, `SearchBar` |
+| `(tabs)/index` Home | Wordmark, search, +; weekly Top 10 (or a map of every reviewed place), Recently reviewed, From your friends | `useWeeklyChart`, `useRecentReviews`, `useFriendReviews`, `useFriends`, `useRestaurantSearch` | `WeeklyChart`, `ReviewCard compact`, `RestaurantCard`, `Section`, `SearchBar` |
 | `(tabs)/restaurants` | Paged, filtered list of reviewed places | `useRestaurantList` (infinite, 25/page) | `RestaurantCard`, `SearchBar`, `FilterChip` |
 | `(tabs)/profile` (You) | Avatar (tap to change), username, stats, my reviews | `useMyProfile`, `useMyReviews`, `useUpdateAvatarChoice` | `AvatarPicker`, `UsernameEditor`, `ProfileStats`, `ReviewFilterControls`, `ReviewCard` |
 | `(tabs)/friends` | Friends A–Z | `useFriends` | `PersonRow` |

@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { router, useScrollToTop } from 'expo-router';
-import { useMemo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -13,13 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
-import {
-  chartEntryAsStats,
-  restaurantKeys,
-  useMapRestaurants,
-  useRestaurantSearch,
-  useWeeklyChart,
-} from '@/api/restaurants';
+import { restaurantKeys, useMapRestaurants, useRestaurantSearch, useWeeklyChart } from '@/api/restaurants';
 import { friendKeys, useFriends } from '@/api/friends';
 import { reviewKeys, useFriendReviews, useRecentReviews, type FeedReview } from '@/api/reviews';
 import { AppText } from '@/components/AppText';
@@ -57,17 +51,11 @@ export default function HomeScreen() {
   const debounced = useDebouncedValue(query, 300);
   const searching = debounced.trim().length > 0;
   const [refreshing, setRefreshing] = useState(false);
-  // Which map replaces the list: every reviewed place, or only this week's Top 10.
-  const [map, setMap] = useState<'all' | 'top10' | null>(null);
+  // Every reviewed place on a map, in place of the list.
+  const [showMap, setShowMap] = useState(false);
   // Tapping Home while on Home scrolls back to the top (nothing to do while the map shows).
   const scrollRef = useRef<ScrollViewInstance>(null);
   useScrollToTop(scrollRef);
-
-  // Searching from the Top 10 map searches every place.
-  const search = (text: string) => {
-    setQuery(text);
-    if (map === 'top10' && text.trim()) setMap('all');
-  };
 
   const refresh = async () => {
     setRefreshing(true);
@@ -81,8 +69,8 @@ export default function HomeScreen() {
 
   const searchRow = (
     <View style={styles.searchRow}>
-      <SearchBar value={query} onChangeText={search} />
-      <MapToggleButton showingMap={map !== null} onToggle={() => setMap((m) => (m ? null : 'all'))} />
+      <SearchBar value={query} onChangeText={setQuery} />
+      <MapToggleButton showingMap={showMap} onToggle={() => setShowMap((v) => !v)} />
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Write a review"
@@ -101,7 +89,7 @@ export default function HomeScreen() {
     </View>
   );
 
-  if (map) {
+  if (showMap) {
     return (
       <SafeAreaView edges={['top']} style={[styles.flex, { backgroundColor: colors.background }]}>
         <View style={[styles.top, styles.mapHeader]}>
@@ -109,11 +97,7 @@ export default function HomeScreen() {
           {searchRow}
           <AreaChips />
         </View>
-        {map === 'top10' ? (
-          <ChartMap bottomInset={tabInset} />
-        ) : (
-          <HomeMap query={debounced} bottomInset={tabInset} />
-        )}
+        <HomeMap query={debounced} bottomInset={tabInset} />
       </SafeAreaView>
     );
   }
@@ -134,7 +118,7 @@ export default function HomeScreen() {
           {searchRow}
         </View>
 
-        {searching ? <SearchResults query={debounced} /> : <Discover onShowChartOnMap={() => setMap('top10')} />}
+        {searching ? <SearchResults query={debounced} /> : <Discover />}
       </ScrollView>
     </SafeAreaView>
   );
@@ -157,26 +141,8 @@ function HomeMap({ query, bottomInset }: { query: string; bottomInset: number })
   );
 }
 
-/** This week's Top 10 on a map, framed on the places. */
-function ChartMap({ bottomInset }: { bottomInset: number }) {
-  const chart = useWeeklyChart();
-  const places = useMemo(() => chart.data?.map(chartEntryAsStats), [chart.data]);
-  return (
-    <RestaurantsMap
-      restaurants={places}
-      loading={chart.isLoading}
-      failed={chart.isError}
-      onRetry={() => chart.refetch()}
-      variant="card"
-      bottomInset={bottomInset}
-      countSuffix="in this week’s Top 10"
-      fitToRestaurants
-    />
-  );
-}
-
 /** What Home shows when the search box is empty. */
-function Discover({ onShowChartOnMap }: { onShowChartOnMap: () => void }) {
+function Discover() {
   const { colors } = useTheme();
   const chart = useWeeklyChart();
   const recent = useRecentReviews(10);
@@ -192,8 +158,7 @@ function Discover({ onShowChartOnMap }: { onShowChartOnMap: () => void }) {
         entries={chart.data}
         onOpen={(e) => openRestaurant({ id: e.restaurant_id })}
         onOpenMap={(e) => router.push({ pathname: '/restaurant-map/[id]', params: { id: e.restaurant_id } })}
-        onSeeAll={() => router.navigate('/restaurants')}
-        onShowOnMap={onShowChartOnMap}>
+        onSeeAll={() => router.navigate('/restaurants')}>
         {chart.isLoading ? (
           <ActivityIndicator color={colors.accentText} />
         ) : chart.error ? (

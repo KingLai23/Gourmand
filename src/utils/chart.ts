@@ -50,11 +50,23 @@ export function ordinal(n: number): string {
   }
 }
 
-/** The line under the chart's title: "Updated Mondays · 2 new entries". */
-export function chartSubtitle(entries: Placing[]): string {
-  const fresh = entries.filter((e) => chartMovement(e)?.kind === 'new').length;
-  if (fresh === 0) return 'Updated Mondays';
-  return `Updated Mondays · ${fresh} new ${fresh === 1 ? 'entry' : 'entries'}`;
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/**
+ * The chart's week, Monday to Sunday, for the line under its title: "Dec 14 – 20", or
+ * "Dec 28 – Jan 3" across a month. `weekStart` is the Monday as YYYY-MM-DD (`week_start`).
+ */
+export function chartWeekRange(weekStart: string): string {
+  const [y, m, d] = weekStart.split('-').map(Number);
+  // UTC throughout, so the device's time zone can't shift the days.
+  const start = new Date(Date.UTC(y, m - 1, d));
+  const end = new Date(Date.UTC(y, m - 1, d + 6));
+  const from = `${MONTHS[start.getUTCMonth()]} ${start.getUTCDate()}`;
+  const to =
+    end.getUTCMonth() === start.getUTCMonth()
+      ? `${end.getUTCDate()}`
+      : `${MONTHS[end.getUTCMonth()]} ${end.getUTCDate()}`;
+  return `${from} – ${to}`;
 }
 
 /**

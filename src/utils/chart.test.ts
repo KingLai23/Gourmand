@@ -1,4 +1,4 @@
-import { chartMovement, chartSubtitle, leaderNote, movementPhrase, ordinal } from './chart';
+import { chartMovement, chartWeekRange, leaderNote, movementPhrase, ordinal } from './chart';
 
 const entry = (rank: number, previous_rank: number | null, has_previous_chart = true, weeks_on_top: number | null = null) => ({
   rank,
@@ -42,15 +42,18 @@ describe('ordinal', () => {
   });
 });
 
-describe('chartSubtitle', () => {
-  it('counts new entries', () => {
-    expect(chartSubtitle([entry(1, 1), entry(2, null)])).toBe('Updated Mondays · 1 new entry');
-    expect(chartSubtitle([entry(1, null), entry(2, null)])).toBe('Updated Mondays · 2 new entries');
+describe('chartWeekRange', () => {
+  it('gives Monday to Sunday, naming the month once', () => {
+    expect(chartWeekRange('2026-12-14')).toBe('Dec 14 – 20');
   });
 
-  it('leaves the count out when there are none, or no chart last week', () => {
-    expect(chartSubtitle([entry(1, 1)])).toBe('Updated Mondays');
-    expect(chartSubtitle([entry(1, null, false)])).toBe('Updated Mondays');
+  it('names both months when the week crosses into the next, even into a new year', () => {
+    expect(chartWeekRange('2026-11-30')).toBe('Nov 30 – Dec 6');
+    expect(chartWeekRange('2026-12-28')).toBe('Dec 28 – Jan 3');
+  });
+
+  it('handles a leap day', () => {
+    expect(chartWeekRange('2028-02-28')).toBe('Feb 28 – Mar 5');
   });
 });
 
