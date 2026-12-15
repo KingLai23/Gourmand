@@ -117,12 +117,13 @@ Already correct, no action needed:
 
 ## 5. Performance
 
-- **5.1 Small copies for older photos, and the upload limit.** (S) New photos get an 800 px small
-  copy for cards and strips (`smallPhotoPath`); photos uploaded before 2026-12-15 have none, so those
-  spots still download the full ~1600 px file. Fix: a one-off script that makes the missing small
-  copies (it writes to live Storage, so ask first). Also, small copies count toward the bucket's 60
-  uploads a day per user, halving it to about 30 photos; if that ever bites, exclude `_sm.jpg` files
-  from the count in the upload policy (a migration).
+- **5.1 Small copies and the upload limit.** (S) New photos get an 800 px small copy for cards and
+  strips (`smallPhotoPath`), and these count toward the bucket's 60 uploads a day per user, halving it
+  to about 30 photos. If that ever bites, exclude `_sm.jpg` files from the count in the upload policy
+  (a migration). Older photos were given small copies by hand on 2026-12-15 (see CHANGELOG), except
+  one left full size on purpose for comparison: the Lazeez Shawarma photo (`…/4a2a5488-….jpg`). To
+  add its copy, download it with `supabase storage cp --remote --experimental`, shrink it to fit
+  800 px at JPEG quality 75, and upload it as `<id>_sm.jpg` (writes to live Storage, so ask first).
 - **5.2 `PhotoViewer` renders every photo at once** inside a ScrollView. The restaurant page can pass
   it up to 400. Render only the visible ones (FlatList or a pager). (S)
 - **5.3 Long lists render every row.** (M) The You tab and user profiles (up to 1000 reviews) and the

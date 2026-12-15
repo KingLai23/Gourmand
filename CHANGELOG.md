@@ -13,6 +13,11 @@ Where a change can go live:
 
 ## 2026-12-15
 
+- **Storage:** added small copies (`<id>_sm.jpg`, 800 px, JPEG quality 75, made with Pillow) for three
+  photos uploaded before small copies existed: both Pizzeria Libretto photos and the AiTaiker one
+  (56–85 KB each, beside originals of 378–495 KB). Uploaded with `supabase storage cp --remote`;
+  nothing existing was changed. The Lazeez Shawarma photo was left without one on purpose, to compare
+  in the app. To undo, delete those three `_sm.jpg` files; the cards fall back to the full photos.
 - **App update (Android):** update group `c8817c8b` on the `preview` channel, for runtime `64a8671e`,
   from `main` at `5900f6a`. Each new review photo is also stored as an 800 px small copy
   (`<id>_sm.jpg`), which review cards, Top 10 cards, restaurant cards, photo strips and the picker
