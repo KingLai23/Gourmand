@@ -16,6 +16,7 @@ import { RestaurantCard } from '@/components/RestaurantCard';
 import { SearchBar } from '@/components/SearchBar';
 import { TopBar } from '@/components/TopBar';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import { useMapView } from '@/hooks/useMapView';
 import { setRestaurantFilters, useRestaurantFilters } from '@/hooks/useRestaurantFilters';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts, radius, spacing } from '@/theme/tokens';
@@ -34,7 +35,7 @@ export default function RestaurantsScreen() {
   const [search, setSearch] = useState(filters.name);
   const debounced = useDebouncedValue(search, 300);
   const [refreshing, setRefreshing] = useState(false);
-  const [showMap, setShowMap] = useState(false);
+  const [showMap, setShowMap] = useMapView('restaurants');
 
   // The search box feeds the shared filters after a short pause in typing.
   useEffect(() => {
@@ -82,7 +83,7 @@ export default function RestaurantsScreen() {
             </View>
           )}
         </Pressable>
-        <MapToggleButton showingMap={showMap} onToggle={() => setShowMap((v) => !v)} />
+        <MapToggleButton showingMap={showMap} onToggle={() => setShowMap(!showMap)} />
       </View>
 
       {chips.length > 0 && (

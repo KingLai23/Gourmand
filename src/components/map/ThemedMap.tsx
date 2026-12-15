@@ -4,7 +4,7 @@ import MapView, { type EdgePadding, type MapStyleElement } from 'react-native-ma
 import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { useTheme } from '@/theme/ThemeProvider';
-import { radius } from '@/theme/tokens';
+import { lightColors, radius } from '@/theme/tokens';
 import type { Region } from '@/utils/geo';
 
 /**
@@ -73,6 +73,89 @@ const DARK_STYLE: MapStyleElement[] = [
   ...HIDE_BUSINESSES,
 ];
 
+/**
+ * A warm paper map to sit under the light theme (Android only; Apple Maps can't be restyled). Land
+ * sits between the page and its raised surfaces, so cards and score pins lift off it; parks and
+ * water are muted so they never compete with the green and amber pins; highways keep a warm tan,
+ * because they decide how far a place really is on foot. Map-only shades are written out; the
+ * rest come from the light theme.
+ */
+const LIGHT_STYLE: MapStyleElement[] = [
+  { elementType: 'geometry', stylers: [{ color: '#F3E8D8' }] },
+  { elementType: 'labels.text.fill', stylers: [{ color: lightColors.textMuted }] },
+  { elementType: 'labels.text.stroke', stylers: [{ color: lightColors.background }] },
+  {
+    featureType: 'administrative',
+    elementType: 'geometry.stroke',
+    stylers: [{ color: '#D8C6AE' }],
+  },
+  {
+    featureType: 'administrative.land_parcel',
+    stylers: [{ visibility: 'off' }],
+  },
+  {
+    featureType: 'landscape.man_made',
+    elementType: 'geometry',
+    stylers: [{ color: '#EEE1CE' }],
+  },
+  {
+    featureType: 'poi',
+    elementType: 'geometry',
+    stylers: [{ color: '#EEE2D0' }],
+  },
+  {
+    featureType: 'poi.park',
+    elementType: 'geometry',
+    stylers: [{ color: '#DDE2C9' }],
+  },
+  {
+    featureType: 'road',
+    elementType: 'geometry.fill',
+    stylers: [{ color: lightColors.surface }],
+  },
+  {
+    featureType: 'road',
+    elementType: 'geometry.stroke',
+    stylers: [{ color: lightColors.border }],
+  },
+  {
+    featureType: 'road',
+    elementType: 'labels.text.fill',
+    stylers: [{ color: '#7A6E63' }],
+  },
+  {
+    featureType: 'road.highway',
+    elementType: 'geometry.fill',
+    stylers: [{ color: '#F2D6B0' }],
+  },
+  {
+    featureType: 'road.highway',
+    elementType: 'geometry.stroke',
+    stylers: [{ color: '#DDBE94' }],
+  },
+  {
+    featureType: 'road.highway',
+    elementType: 'labels.icon',
+    stylers: [{ saturation: -60 }, { lightness: 15 }],
+  },
+  {
+    featureType: 'transit.line',
+    elementType: 'geometry',
+    stylers: [{ color: '#E0CFB8' }],
+  },
+  {
+    featureType: 'water',
+    elementType: 'geometry',
+    stylers: [{ color: '#C8D6D8' }],
+  },
+  {
+    featureType: 'water',
+    elementType: 'labels.text.fill',
+    stylers: [{ color: '#4C666E' }],
+  },
+  ...HIDE_BUSINESSES,
+];
+
 type Props = {
   ref?: Ref<MapView>;
   initialRegion: Region;
@@ -125,7 +208,7 @@ export function ThemedMap({
         pitchEnabled={false}
         moveOnMarkerPress={false}
         userInterfaceStyle={scheme}
-        customMapStyle={scheme === 'dark' ? DARK_STYLE : HIDE_BUSINESSES}
+        customMapStyle={scheme === 'dark' ? DARK_STYLE : LIGHT_STYLE}
         accessibilityLabel={accessibilityLabel}>
         {children}
       </MapView>

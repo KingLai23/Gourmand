@@ -30,6 +30,7 @@ import { Section } from '@/components/Section';
 import { TopBar } from '@/components/TopBar';
 import { WeeklyChart } from '@/components/WeeklyChart';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import { useMapView } from '@/hooks/useMapView';
 import { useOpenProfile } from '@/hooks/useOpenProfile';
 import { useAuth } from '@/lib/auth';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -52,7 +53,7 @@ export default function HomeScreen() {
   const searching = debounced.trim().length > 0;
   const [refreshing, setRefreshing] = useState(false);
   // Every reviewed place on a map, in place of the list.
-  const [showMap, setShowMap] = useState(false);
+  const [showMap, setShowMap] = useMapView('home');
   // Tapping Home while on Home scrolls back to the top (nothing to do while the map shows).
   const scrollRef = useRef<ScrollViewInstance>(null);
   useScrollToTop(scrollRef);
@@ -70,7 +71,7 @@ export default function HomeScreen() {
   const searchRow = (
     <View style={styles.searchRow}>
       <SearchBar value={query} onChangeText={setQuery} />
-      <MapToggleButton showingMap={showMap} onToggle={() => setShowMap((v) => !v)} />
+      <MapToggleButton showingMap={showMap} onToggle={() => setShowMap(!showMap)} />
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Write a review"

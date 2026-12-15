@@ -164,3 +164,9 @@ Already correct, no action needed:
   at the end of the list that runs a Text Search (New) for the typed name, ranked by distance, up to
   20 places in a scrollable list. It is a pricier call than autocomplete (Pro), so only on tap, with
   its own daily limit in `DAILY_LIMITS` / `GLOBAL_DAILY_LIMITS`.
+- **7.4 Distances are straight lines.** (S to M) Every "350 m away" in the app, including Google's own
+  search distances, is as the crow flies, so a place across a highway looks close but is a long walk
+  or drive. Cheapest: label it ("350 m straight line"). Real distance: Routes API Compute Routes
+  (basic tier, 10,000 free a month, then $5 per 1,000), asked only for the card someone taps, through
+  the `places` function with its own daily limit; needs the Routes API enabled on the Google Cloud
+  project. Part of the map redesign in the maps and navigation UX brief for KingLai23.
