@@ -13,6 +13,28 @@ Where a change can go live:
 
 ## 2026-12-14
 
+- **Edge Function:** `places` can now find restaurants near a point and look up an address
+  or area, for the new maps. New actions `nearby` (Google nearby search, about 1.5 km around a
+  point) and `locate` (an address's name and position); `autocomplete` can prefer results near a
+  point and can search addresses as well as restaurants. The old actions work as before, so apps
+  already installed were not affected.
+- **Not on phones yet: maps** (branch `feature/map-picker`, merged to `main`). It adds
+  react-native-maps, expo-location and expo-clipboard, which are native code. That means a new
+  Android build, which in turn needs a Google Maps Android API key in `app.json`. It already
+  works in Expo Go. What it adds:
+  - **Home and Restaurants:** a list/map button next to the search bar. Reviewed places show as score
+    pins in the score colours. Unreviewed places nearby show as plain pins with a "Review it" card
+    that starts a review with the place filled in. They're hidden while searching by name or
+    filtering, and "Search this area" loads more after the map moves. Restaurants keeps its filters
+    on the map and shows the places in view as a row of cards.
+  - **Where the map looks:** "Near me" (asks for location once, while the app is open) or "Area or
+    address", a sheet where you type part of an address, street or neighbourhood. Recent areas are
+    saved, and every map shares the chosen area.
+  - **Writing a review:** the restaurant picker has a map and a "Nearby" list under the search bar.
+    Tap a row to pick it, or tap a pin and then "Choose". Search results favour places near you.
+  - **Restaurant page:** tapping the address opens Gourmand's own map, centred on the restaurant,
+    with Copy address and Directions (the phone's maps app). A copy button sits next to the
+    address, and a long press on the address also copies it.
 - **Database:** photo uploads are now limited. A file must be named the way the app names
   photos, be at most 2 MB (was 5 MB), and each user can upload at most 60 in 24 hours. Before, any
   signed-in user could upload unlimited files of any kind into their own folder. Existing photos
