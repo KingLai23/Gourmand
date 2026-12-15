@@ -13,6 +13,11 @@ Where a change can go live:
 
 ## 2026-12-15
 
+- **App update (Android):** update group `1a534578` on the `preview` channel, for runtime `64a8671e`,
+  from `main` at `f4b3fa1`. The map stays open after the Filters sheet and between tabs; the map
+  icon beside the search bars (Home, Restaurants, the review picker) is now a pill labelled Map or
+  List; and in light mode the Android map has a warm style to match the app. Checked in Expo Go on
+  Android.
 - **App update (Android):** update group `73de43fa` on the `preview` channel, for runtime `64a8671e`,
   from `main` at `e30723e`. It brings the smaller Top 10 header below; a Filters sheet that counts
   matching restaurants once the filters have been still for 150 ms, instead of on every 0.5 slider
