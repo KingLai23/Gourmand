@@ -28,6 +28,24 @@ type Props = {
 const SPOTLIGHT_COVER_HEIGHT = 164;
 const CARD_WIDTH = 150;
 
+/*
+ * "Top 10" in the tile, centred on the letters themselves rather than on their text boxes.
+ * DM Sans Bold, per em (read from the font file): 0.992 above the baseline, 0.31 below, capitals
+ * and digits 0.7 tall. React Native shares a line's spare height evenly above and below, so the
+ * baseline sits lineHeight / 2 + 0.341 × fontSize below the line's top. A text box keeps room for
+ * descenders that "10" doesn't have, so centring the boxes leaves the letters high; TILE_NUDGE
+ * moves them down by the difference.
+ */
+const TILE_TOP = { fontSize: 22, lineHeight: 26 }; // room below for the tail of the "p"
+const TILE_TEN = { fontSize: 50, lineHeight: 50 };
+const TILE_OVERLAP = 4; // "10" tucks up under "Top"
+const baselineFromTop = ({ fontSize, lineHeight }: { fontSize: number; lineHeight: number }) =>
+  lineHeight / 2 + ((0.992 - 0.31) / 2) * fontSize;
+const tileInkTop = baselineFromTop(TILE_TOP) - 0.7 * TILE_TOP.fontSize; // top of the "T"
+const tileInkBottom = TILE_TOP.lineHeight - TILE_OVERLAP + baselineFromTop(TILE_TEN); // foot of "10"
+const tileBoxHeight = TILE_TOP.lineHeight + TILE_TEN.lineHeight - TILE_OVERLAP;
+const TILE_NUDGE = (tileBoxHeight - tileInkBottom - tileInkTop) / 2;
+
 /**
  * Home's weekly Top 10, after music charts: a "Top 10" cover beside the title, the number one in a
  * dark spotlight card, and the rest in a row that scrolls sideways. Each place shows how it moved
@@ -84,12 +102,14 @@ function ChartHeader({
         style={[styles.tile, { backgroundColor: colors.accent }]}
         accessible={false}
         importantForAccessibility="no-hide-descendants">
-        <AppText accessible={false} style={[styles.tileTop, { color: colors.onAccent }]}>
-          Top
-        </AppText>
-        <AppText accessible={false} style={[styles.tileTen, { color: colors.onAccent }]}>
-          10
-        </AppText>
+        <View style={styles.tileText}>
+          <AppText accessible={false} style={[styles.tileTop, { color: colors.onAccent }]}>
+            Top
+          </AppText>
+          <AppText accessible={false} style={[styles.tileTen, { color: colors.onAccent }]}>
+            10
+          </AppText>
+        </View>
       </View>
 
       <View style={styles.headerText}>
@@ -105,33 +125,33 @@ function ChartHeader({
           </AppText>
         </View>
 
-        {(onSeeAll || onShowOnMap) && (
-          <View style={styles.actions}>
-            {onSeeAll && (
-              <Pressable
-                onPress={onSeeAll}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel="See all restaurants"
-                style={({ pressed }) => [styles.seeAll, { backgroundColor: colors.text, opacity: pressed ? 0.8 : 1 }]}>
-                <AppText style={[styles.seeAllText, { color: colors.background }]}>See all</AppText>
-              </Pressable>
-            )}
-            {onShowOnMap && (
-              <Pressable
-                onPress={onShowOnMap}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel="Show this week’s Top 10 on the map"
-                style={({ pressed }) => [
-                  styles.mapButton,
-                  { borderColor: colors.border, backgroundColor: pressed ? colors.surfaceRaised : colors.surface },
-                ]}>
-                <Ionicons name="map-outline" size={16} color={colors.text} />
-              </Pressable>
-            )}
-          </View>
-        )}
+        {/* Always takes its height, so the header (and the tile, which matches it) doesn't jump
+            when the chart arrives. */}
+        <View style={styles.actions}>
+          {onSeeAll && (
+            <Pressable
+              onPress={onSeeAll}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="See all restaurants"
+              style={({ pressed }) => [styles.seeAll, { backgroundColor: colors.text, opacity: pressed ? 0.8 : 1 }]}>
+              <AppText style={[styles.seeAllText, { color: colors.background }]}>See all</AppText>
+            </Pressable>
+          )}
+          {onShowOnMap && (
+            <Pressable
+              onPress={onShowOnMap}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Show this week’s Top 10 on the map"
+              style={({ pressed }) => [
+                styles.mapButton,
+                { borderColor: colors.border, backgroundColor: pressed ? colors.surfaceRaised : colors.surface },
+              ]}>
+              <Ionicons name="map-outline" size={16} color={colors.text} />
+            </Pressable>
+          )}
+        </View>
       </View>
     </View>
   );
@@ -354,22 +374,36 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.85 },
   shrink: { flexShrink: 1 },
 
-  header: { flexDirection: 'row', gap: spacing.md },
+  // The tile takes the height of the text beside it (the row stretches it), so their tops and
+  // bottoms line up whatever the font size.
+  header: { flexDirection: 'row', alignItems: 'stretch', gap: spacing.md },
   tile: {
     width: 96,
-    height: 96,
     borderRadius: radius.md,
-    paddingHorizontal: 11,
-    paddingVertical: 9,
-    justifyContent: 'flex-end',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  tileTop: { fontFamily: fonts.bold, fontSize: 22, lineHeight: 24, letterSpacing: -0.5 },
-  tileTen: { fontFamily: fonts.bold, fontSize: 48, lineHeight: 48, letterSpacing: -2 },
-  headerText: { flex: 1, justifyContent: 'space-between', gap: spacing.sm },
+  // No letter spacing and no Android font padding, so the measurements above hold.
+  tileText: { alignItems: 'center', transform: [{ translateY: TILE_NUDGE }] },
+  tileTop: { fontFamily: fonts.bold, ...TILE_TOP, textAlign: 'center', includeFontPadding: false },
+  tileTen: {
+    fontFamily: fonts.bold,
+    ...TILE_TEN,
+    marginTop: -TILE_OVERLAP,
+    textAlign: 'center',
+    includeFontPadding: false,
+  },
+  headerText: { flex: 1, justifyContent: 'center', gap: spacing.sm },
   titles: { gap: 1 },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  seeAll: { minHeight: 32, paddingHorizontal: 14, borderRadius: radius.pill, justifyContent: 'center' },
-  seeAllText: { fontFamily: fonts.semibold, fontSize: 13, lineHeight: 17 },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 32 },
+  seeAll: {
+    height: 32,
+    paddingHorizontal: 14,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  seeAllText: { fontFamily: fonts.semibold, fontSize: 13, lineHeight: 17, includeFontPadding: false },
   mapButton: {
     width: 32,
     height: 32,
