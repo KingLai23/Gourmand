@@ -13,6 +13,17 @@ Where a change can go live:
 
 ## 2026-12-14
 
+- **Not on phones yet: a slimmer tab bar and tidier Home** (branch `tab-bar-and-home-cards`, merged
+  to `main`). JavaScript only, so an app update (`npm run update:preview`) brings it; not yet checked
+  on a phone. What it changes:
+  - **Tab bar:** icons only, a little thinner, and only as wide as its tabs instead of edge to edge.
+    The current tab sits in a small accent capsule. Holding a tab shows its name above it, and
+    tapping the tab you're on scrolls back to the top.
+  - **Review previews on Home** (Recently reviewed, From your friends): the text stops after two
+    lines, smaller and in a softer gray, and a review with no photo shows the restaurant's initials
+    in its place, like the Top 10, so the cards line up.
+  - **Home spacing:** more room between the Top 10 and the two review rows, and no line between the
+    review rows.
 - **Edge Function:** `places` now enforces the daily limits on Google calls (100 autocomplete,
   20 details, 20 locate and 30 nearby per user; 300 autocomplete, 150 Place Details and 150 nearby
   for everyone together), from branch `places-limits` at `0593506`. A refused call answers "You've
