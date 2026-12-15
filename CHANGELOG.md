@@ -13,6 +13,12 @@ Where a change can go live:
 
 ## 2026-12-15
 
+- **App update (Android):** update group `c8817c8b` on the `preview` channel, for runtime `64a8671e`,
+  from `main` at `5900f6a`. Each new review photo is also stored as an 800 px small copy
+  (`<id>_sm.jpg`), which review cards, Top 10 cards, restaurant cards, photo strips and the picker
+  load instead of the full photo; older photos, which have none, still load in full. Checked in Expo
+  Go on Android: one review with two photos made small copies of 76 KB and 50 KB, beside full photos
+  of 226 KB and 132 KB.
 - **App update (Android):** update group `1a534578` on the `preview` channel, for runtime `64a8671e`,
   from `main` at `f4b3fa1`. The map stays open after the Filters sheet and between tabs; the map
   icon beside the search bars (Home, Restaurants, the review picker) is now a pill labelled Map or
