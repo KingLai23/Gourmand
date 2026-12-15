@@ -13,12 +13,18 @@ Where a change can go live:
 
 ## 2026-12-15
 
-- **Not on phones yet: a smaller Top 10 header** (branch `top10-header`, merged to `main`). On
+- **App update (Android):** update group `73de43fa` on the `preview` channel, for runtime `64a8671e`,
+  from `main` at `e30723e`. It brings the smaller Top 10 header below; a Filters sheet that counts
+  matching restaurants once the filters have been still for 150 ms, instead of on every 0.5 slider
+  step; and a restaurant's ratings spread built from every review, not only the newest 100 listed.
+  The last two were checked in Expo Go on Android.
+- **A smaller Top 10 header** (branch `top10-header`, merged to `main`; on Android phones since app
+  update `73de43fa`). On
   Home, the "Top 10" tile is now a 64 pt square with its text centred both ways, beside "Top rated
   this week" with the chart's dates under it (such as "Dec 14 – 20") and See all on the right. The
   "Weekly chart" label, the new-entries count and the Top 10 map button are gone, and so is the
   map showing only the Top 10; Home's other map button still shows every reviewed place.
-  JavaScript only, so an app update brings it; not yet checked on a phone.
+  Not yet checked on a phone.
 - **App update (Android):** update group `e95b2c81` on the `preview` channel, for runtime `64a8671e`,
   from `main` at `6aa5688`. It brings the restaurant search changes below to the form (nearby
   matches first, nearest first, distances, "Use my location"), the profile pictures, the slimmer tab
