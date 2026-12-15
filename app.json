@@ -33,6 +33,12 @@
       ],
       "@react-native-community/datetimepicker",
       [
+        "react-native-maps",
+        {
+          "androidGoogleMapsApiKey": "AIzaSyC-SPstfNQHZlg_zjxVbH-XuaGx_q5fzTE"
+        }
+      ],
+      [
         "expo-location",
         {
           "locationWhenInUsePermission": "Gourmand uses your location to show restaurants near you on the map."
