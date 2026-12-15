@@ -13,6 +13,24 @@ Where a change can go live:
 
 ## 2026-12-14
 
+- **Database:** the weekly Top 10 for Home. New tables `top_rated_weeks` and `top_rated_entries`
+  hold one saved chart per week, ranked on the reviews written before that Monday 00:00 Toronto
+  time. The app reads it through the new `weekly_top_rated()` function, which also saves each new
+  week on the first read after Monday, so no scheduled job is needed. The app can't read or write
+  the tables directly. Migration `20261214220000_weekly_top_rated`. Apps already installed don't
+  use it yet, so nothing changed for them.
+- **Database, one-off:** every review so far was written on Monday 2026-12-14, after the week's
+  cutoff, so this week's chart came out empty. It was retaken by hand from all reviews written up
+  to 19:45 Toronto time (4 places) and stays fixed until 2026-12-21. Charts from that Monday on
+  follow the normal rule.
+- **Not on phones yet: the weekly Top 10 on Home** (branch `feature/weekly-top-10`, merged to
+  `main`). It replaces the Top rated list: a "Top 10" cover beside "Top rated this week", the
+  number one in a spotlight card with its run on top, numbers 2 to 10 in a sideways row with how
+  each moved since last week, and a map button that shows just the Top 10. It's JavaScript only,
+  so it ships with `npm run update:preview`; no new build is needed. Ship it after the database
+  change above, which is already live: installed apps on the new code show "Couldn't load this"
+  without it.
+
 - **Edge Function:** `places` can now find restaurants near a point and look up an address
   or area, for the new maps. New actions `nearby` (Google nearby search, about 1.5 km around a
   point) and `locate` (an address's name and position); `autocomplete` can prefer results near a

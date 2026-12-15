@@ -1,11 +1,17 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
-import { restaurantKeys, useMapRestaurants, useRestaurantSearch, useTopRated } from '@/api/restaurants';
+import {
+  chartEntryAsStats,
+  restaurantKeys,
+  useMapRestaurants,
+  useRestaurantSearch,
+  useWeeklyChart,
+} from '@/api/restaurants';
 import { friendKeys, useFriends } from '@/api/friends';
 import { reviewKeys, useFriendReviews, useRecentReviews, type FeedReview } from '@/api/reviews';
 import { AppText } from '@/components/AppText';
@@ -20,7 +26,7 @@ import { ReviewCard } from '@/components/ReviewCard';
 import { SearchBar } from '@/components/SearchBar';
 import { Section } from '@/components/Section';
 import { TopBar } from '@/components/TopBar';
-import { TopRatedMenu } from '@/components/TopRatedMenu';
+import { WeeklyChart } from '@/components/WeeklyChart';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useOpenProfile } from '@/hooks/useOpenProfile';
 import { useAuth } from '@/lib/auth';
@@ -40,7 +46,14 @@ export default function HomeScreen() {
   const debounced = useDebouncedValue(query, 300);
   const searching = debounced.trim().length > 0;
   const [refreshing, setRefreshing] = useState(false);
-  const [showMap, setShowMap] = useState(false);
+  // Which map replaces the list: every reviewed place, or only this week's Top 10.
+  const [map, setMap] = useState<'all' | 'top10' | null>(null);
+
+  // Searching from the Top 10 map searches every place.
+  const search = (text: string) => {
+    setQuery(text);
+    if (map === 'top10' && text.trim()) setMap('all');
+  };
 
   const refresh = async () => {
     setRefreshing(true);
@@ -54,8 +67,8 @@ export default function HomeScreen() {
 
   const searchRow = (
     <View style={styles.searchRow}>
-      <SearchBar value={query} onChangeText={setQuery} />
-      <MapToggleButton showingMap={showMap} onToggle={() => setShowMap((v) => !v)} />
+      <SearchBar value={query} onChangeText={search} />
+      <MapToggleButton showingMap={map !== null} onToggle={() => setMap((m) => (m ? null : 'all'))} />
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Write a review"
@@ -74,7 +87,7 @@ export default function HomeScreen() {
     </View>
   );
 
-  if (showMap) {
+  if (map) {
     return (
       <SafeAreaView edges={['top']} style={[styles.flex, { backgroundColor: colors.background }]}>
         <View style={[styles.top, styles.mapHeader]}>
@@ -82,7 +95,11 @@ export default function HomeScreen() {
           {searchRow}
           <AreaChips />
         </View>
-        <HomeMap query={debounced} bottomInset={tabInset} />
+        {map === 'top10' ? (
+          <ChartMap bottomInset={tabInset} />
+        ) : (
+          <HomeMap query={debounced} bottomInset={tabInset} />
+        )}
       </SafeAreaView>
     );
   }
@@ -102,7 +119,7 @@ export default function HomeScreen() {
           {searchRow}
         </View>
 
-        {searching ? <SearchResults query={debounced} /> : <Discover />}
+        {searching ? <SearchResults query={debounced} /> : <Discover onShowChartOnMap={() => setMap('top10')} />}
       </ScrollView>
     </SafeAreaView>
   );
@@ -125,10 +142,28 @@ function HomeMap({ query, bottomInset }: { query: string; bottomInset: number })
   );
 }
 
+/** This week's Top 10 on a map, framed on the places. */
+function ChartMap({ bottomInset }: { bottomInset: number }) {
+  const chart = useWeeklyChart();
+  const places = useMemo(() => chart.data?.map(chartEntryAsStats), [chart.data]);
+  return (
+    <RestaurantsMap
+      restaurants={places}
+      loading={chart.isLoading}
+      failed={chart.isError}
+      onRetry={() => chart.refetch()}
+      variant="card"
+      bottomInset={bottomInset}
+      countSuffix="in this week’s Top 10"
+      fitToRestaurants
+    />
+  );
+}
+
 /** What Home shows when the search box is empty. */
-function Discover() {
+function Discover({ onShowChartOnMap }: { onShowChartOnMap: () => void }) {
   const { colors } = useTheme();
-  const top = useTopRated(6);
+  const chart = useWeeklyChart();
   const recent = useRecentReviews(10);
   const friendReviews = useFriendReviews(10);
   const friends = useFriends();
@@ -136,31 +171,24 @@ function Discover() {
 
   return (
     <>
-      <Section
-        title="Top rated"
-        action={
-          top.data?.length
-            ? {
-                label: 'See all',
-                accessibilityLabel: 'See all restaurants',
-                onPress: () => router.navigate('/restaurants'),
-              }
-            : undefined
-        }>
-        {top.isLoading ? (
+      <WeeklyChart
+        entries={chart.data}
+        onOpen={(e) => openRestaurant({ id: e.restaurant_id })}
+        onOpenMap={(e) => router.push({ pathname: '/restaurant-map/[id]', params: { id: e.restaurant_id } })}
+        onSeeAll={() => router.navigate('/restaurants')}
+        onShowOnMap={onShowChartOnMap}>
+        {chart.isLoading ? (
           <ActivityIndicator color={colors.accentText} />
-        ) : top.error ? (
-          <LoadError onRetry={() => top.refetch()} />
-        ) : !top.data?.length ? (
-          <EmptyState
-            icon="restaurant-outline"
-            title="No reviews yet"
-            message="Tap + to review the first place you've eaten at."
-          />
+        ) : chart.error ? (
+          <LoadError onRetry={() => chart.refetch()} />
         ) : (
-          <TopRatedMenu restaurants={top.data} onPress={openRestaurant} />
+          <EmptyState
+            icon="trophy-outline"
+            title="No chart yet"
+            message="The Top 10 comes out every Monday. Tap + to review a place, and it can make next week’s chart."
+          />
         )}
-      </Section>
+      </WeeklyChart>
 
       <Section title="Recently reviewed">
         {recent.isLoading ? (
@@ -174,7 +202,7 @@ function Discover() {
         )}
       </Section>
 
-      {/* The same hairline the Top rated menu uses, to set friends apart from everyone. */}
+      {/* A hairline to set friends apart from everyone. */}
       <View style={[styles.divider, { backgroundColor: colors.border }]} accessible={false} />
 
       <Section

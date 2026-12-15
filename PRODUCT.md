@@ -25,7 +25,7 @@ Phones, one-handed, often in dim restaurants or on the street. Expo Go during de
 ## Capabilities and Constraints
 
 - Tabs: Home, Restaurants, You, Friends, Settings.
-- Home: Top rated, Recently reviewed, From your friends; search; "+" writes a review; a map of reviewed places.
+- Home: this week's Top 10 (a weekly chart with movement since last week, the number one in a spotlight), Recently reviewed, From your friends; search; "+" writes a review; a map of reviewed places.
 - Maps (Home, Restaurants, and picking the restaurant for a review) can centre on your location or an address you type.
 - Restaurants: every place with at least one review, sorted by rating, with filters.
 - Friends are one-way (like following); friends lists are private.

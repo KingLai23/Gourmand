@@ -87,6 +87,7 @@ npx supabase functions deploy places --use-api --no-verify-jwt
 | `restaurant_stats` (view) | Average scores, review counts and a cover photo (first photo of the newest review that has one). Only restaurants with at least one review appear. |
 | Storage bucket `review-photos` | Review photos, private to signed-in users. Each user uploads to their own folder (`<user id>/…jpg`). Photos are shrunk to 1600 px JPEG on the phone first, which also removes location data. |
 | `reviewed_cities` (view) | Cities with reviewed restaurants, for the location filter. |
+| `top_rated_weeks`, `top_rated_entries` | The weekly Top 10 on Home: one saved chart per week (top 100), ranked on the reviews written before that Monday 00:00 Toronto time, so it stays the same all week. Read only through `weekly_top_rated()`, which also saves any missing weeks; no scheduled job is needed. |
 
 **Who can do what**
 
@@ -95,6 +96,8 @@ npx supabase functions deploy places --use-api --no-verify-jwt
 - Users can only change their own username and their own reviews, and can't move a review to another restaurant.
 - Users can only upload photos to, and delete photos from, their own folder, and a review can only list its author's photos.
 - Nobody can add restaurants directly from the app.
+- Nobody can read or change the saved weekly charts directly; the app reads this week's chart through `weekly_top_rated()`.
+- Nobody can read or change the saved weekly charts directly; the app reads this week's chart through `weekly_top_rated()`.
 
 ## Android app and updates
 
