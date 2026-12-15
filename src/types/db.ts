@@ -48,6 +48,28 @@ export type Database = {
           },
         ]
       }
+      places_usage: {
+        Row: {
+          action: string
+          calls: number
+          day: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          calls: number
+          day: string
+          user_id: string
+        }
+        Update: {
+          action?: string
+          calls?: number
+          day?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -310,6 +332,16 @@ export type Database = {
         Returns: undefined
       }
       save_top_rated_week: { Args: { week: string }; Returns: undefined }
+      take_places_call: {
+        Args: {
+          p_action: string
+          p_global_actions: string[]
+          p_global_limit: number
+          p_user: string
+          p_user_limit: number
+        }
+        Returns: string
+      }
       weekly_top_rated: {
         Args: { max_rank?: number }
         Returns: {

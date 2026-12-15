@@ -64,14 +64,51 @@ the service role. So names and addresses always come from Google.
 
 ## Database (`supabase/migrations/`)
 
-Tables `profiles`, `restaurants`, `reviews`, `friendships`, and the saved weekly charts
-`top_rated_weeks` and `top_rated_entries` (no direct access); views `restaurant_stats` and
+Tables `profiles`, `restaurants`, `reviews`, `friendships`, the saved weekly charts
+`top_rated_weeks` and `top_rated_entries` (no direct access), and `places_usage` (the places
+function's daily counts, no access from the app; see "Limits on Google Places calls"); views `restaurant_stats` and
 `reviewed_cities` (both `security_invoker`); RPCs `friend_reviews()` and `weekly_top_rated()` (security
 definer: it saves any missing chart weeks, then returns this week's chart with last week's places);
 trigger `handle_new_user` makes a profile on first sign-in. Access is enforced by RLS plus column-level grants; README.md "Who can do
 what" is the intended policy and `supabase/tests/smoke_test.sql` (`npm run db:test`) proves most of it.
 After a schema change: `npm run db:types` regenerates `src/types/db.ts`; `src/types/models.ts` holds
 short names.
+
+## Limits on Google Places calls
+
+This is the canonical description of the limits. The numbers live in `DAILY_LIMITS` and
+`GLOBAL_DAILY_LIMITS` in `supabase/functions/places/lib.ts`; change them there and here together, then
+redeploy the function. Migration `20261215000000_places_usage` holds the counting.
+
+Every call the `places` Edge Function makes to Google costs money, and anyone with a Google account
+can sign in, so the function limits calls per day (a calendar day in Toronto time) before it asks
+Google. A refused call never reaches Google and costs nothing.
+
+| Action | Used for | Per user per day | All users per day |
+|---|---|---|---|
+| `autocomplete` | Typing in "Where did you eat?" or the map's area search | 100 | 300 |
+| `details` | Choosing a restaurant (also saves it) | 20 | 150, shared with `locate` |
+| `locate` | Choosing an area or address on the map | 20 | (shared with `details`) |
+| `nearby` | Restaurants near a point on the map | 30 | 150 |
+
+- **Per user** stops one person or script from hammering the function. Normal use is far below:
+  one place search is a handful of autocompletes, one review one `details`.
+- **All users together** stops many accounts adding up. It is set per kind of Google charge
+  (`details` and `locate` are both Place Details), so that 30 days at the limits stay inside Google's
+  free monthly allowance for each (in 2026: 10,000 autocomplete requests, 5,000 to 10,000 Place
+  Details depending on the fields asked for, 5,000 Nearby Search; check Google's price list before
+  raising a limit). A test in `lib.test.ts` checks this.
+- **How it's counted:** before calling Google the function calls `take_places_call()` with the
+  service role. It counts the call only if both limits allow it, one caller at a time so calls at the
+  same moment can't both slip under a limit, and answers `ok`, `user_limit` or `global_limit`. Refused
+  calls aren't counted. If the check itself fails, the function refuses too (503) rather than call
+  Google unchecked.
+- **What users see:** a refused call answers 429 with "You've reached today's limit for restaurant
+  searches. Try again tomorrow." (or, at the global limit, that search is resting for today), which
+  the app shows where the results would be.
+- `places_usage` keeps one row per user, day and action; rows older than a week are deleted as new
+  calls come in. The app can neither read the table nor call `take_places_call()`.
+- A separate hard stop on Google's side, daily quotas on the key in Google Cloud, is backlog 1.5.
 
 ## Auth (`src/lib/auth.tsx`, `src/utils/authUrl.ts`)
 

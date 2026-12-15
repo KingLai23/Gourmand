@@ -61,7 +61,7 @@ After changing the schema, refresh the app's TypeScript types with `npm run db:t
 
 The review form searches Google Places through the `places` Edge Function (`supabase/functions/places/`). The Google key lives only in Supabase, never in the app. The function also saves the chosen restaurant, so names and addresses always come from Google.
 
-1. In Google Cloud (same project as sign-in), make sure a **billing account** is linked. Google's free monthly credit covers personal use.
+1. In Google Cloud (same project as sign-in), make sure a **billing account** is linked. Google's free monthly allowance for each kind of call covers personal use.
 2. **APIs & Services → Library**: enable **Places API (New)**.
 3. **APIs & Services → Credentials → Create credentials → API key**. Edit the key: under **API restrictions**, choose **Restrict key** and tick only **Places API (New)**. Leave application restrictions at **None**, because Supabase's servers call it.
 4. Store it in Supabase (in your own terminal; don't paste the key anywhere else):
@@ -77,6 +77,8 @@ npx supabase functions deploy places --use-api --no-verify-jwt
 
 `--no-verify-jwt` is intentional: the function checks the signed-in user itself, which works with Supabase's new signing keys.
 
+The function limits how many Google calls each user, and all users together, can make per day, so the bill stays inside Google's free allowance. The limits and how they're counted are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#limits-on-google-places-calls).
+
 ## What's in the database
 
 | Object | What it holds |
@@ -87,6 +89,7 @@ npx supabase functions deploy places --use-api --no-verify-jwt
 | `restaurant_stats` (view) | Average scores, review counts and a cover photo (first photo of the newest review that has one). Only restaurants with at least one review appear. |
 | Storage bucket `review-photos` | Review photos, private to signed-in users. Each user uploads to their own folder (`<user id>/…jpg`). Photos are shrunk to 1600 px JPEG on the phone first, which also removes location data. |
 | `reviewed_cities` (view) | Cities with reviewed restaurants, for the location filter. |
+| `places_usage` | How many Google Places calls each user made per day, for the `places` function's daily limits. Only the function reads and writes it. |
 | `top_rated_weeks`, `top_rated_entries` | The weekly Top 10 on Home: one saved chart per week (top 100), ranked on the reviews written before that Monday 00:00 Toronto time, so it stays the same all week. Read only through `weekly_top_rated()`, which also saves any missing weeks; no scheduled job is needed. |
 
 **Who can do what**
@@ -97,7 +100,7 @@ npx supabase functions deploy places --use-api --no-verify-jwt
 - Users can only upload photos to, and delete photos from, their own folder, and a review can only list its author's photos.
 - Nobody can add restaurants directly from the app.
 - Nobody can read or change the saved weekly charts directly; the app reads this week's chart through `weekly_top_rated()`.
-- Nobody can read or change the saved weekly charts directly; the app reads this week's chart through `weekly_top_rated()`.
+- Nobody can read or change the Google Places call counts; only the `places` function uses them.
 
 ## Android app and updates
 

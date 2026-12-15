@@ -176,3 +176,59 @@ export function parseRequest(body: unknown): PlacesRequest | string {
   }
   return 'Unknown action. Use "autocomplete", "details", "locate" or "nearby".';
 }
+
+type Action = PlacesRequest['action'];
+
+// The limits below are described in docs/ARCHITECTURE.md, "Limits on Google Places calls": keep both
+// in step.
+
+/**
+ * Most calls to Google per user per day (Toronto time), by action. Every call costs money, and anyone
+ * with a Google account can sign in, so being signed in alone doesn't protect the bill. Normal use
+ * stays well below these: one place search is a handful of autocompletes, one review one `details`.
+ */
+export const DAILY_LIMITS: Record<Action, number> = {
+  autocomplete: 100,
+  details: 20,
+  locate: 20,
+  nearby: 30,
+};
+
+/**
+ * Most calls per day from all users together, for each kind of Google charge, so many accounts can't
+ * add up past it. `details` and `locate` are the same Place Details charge, so they share a limit.
+ * Google gives each charge a free monthly allowance (in 2026: 10,000 autocomplete requests, 5,000 to
+ * 10,000 Place Details depending on fields, 5,000 Nearby Search); 30 days at these limits stays
+ * inside it. Check Google's price list before raising them.
+ */
+export const GLOBAL_DAILY_LIMITS: { actions: Action[]; limit: number }[] = [
+  { actions: ['autocomplete'], limit: 300 },
+  { actions: ['details', 'locate'], limit: 150 },
+  { actions: ['nearby'], limit: 150 },
+];
+
+/** The global limit an action counts toward, with every action that shares it. */
+export function globalLimitFor(action: Action): { actions: Action[]; limit: number } {
+  const group = GLOBAL_DAILY_LIMITS.find((g) => g.actions.includes(action));
+  if (!group) throw new Error(`No global limit for ${action}`);
+  return group;
+}
+
+/** What the database's take_places_call answers. */
+export type LimitVerdict = 'ok' | 'user_limit' | 'global_limit';
+
+/** The message for a call refused by a daily limit, or null when the call may go ahead. */
+export function limitMessage(verdict: LimitVerdict): string | null {
+  switch (verdict) {
+    case 'ok':
+      return null;
+    case 'user_limit':
+      return 'You’ve reached today’s limit for restaurant searches. Try again tomorrow.';
+    case 'global_limit':
+      return 'Restaurant search is resting for today because of heavy use. Try again tomorrow.';
+  }
+}
+
+export function isLimitVerdict(value: unknown): value is LimitVerdict {
+  return value === 'ok' || value === 'user_limit' || value === 'global_limit';
+}

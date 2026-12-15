@@ -13,6 +13,16 @@ Where a change can go live:
 
 ## 2026-12-14
 
+- **Edge Function:** `places` now enforces the daily limits on Google calls (100 autocomplete,
+  20 details, 20 locate and 30 nearby per user; 300 autocomplete, 150 Place Details and 150 nearby
+  for everyone together), from branch `places-limits` at `0593506`. A refused call answers "You've
+  reached today's limit…" and never reaches Google. Checked that it starts and refuses signed-out
+  calls; the limit itself is still to be tried on a phone with a temporarily low limit. See
+  docs/ARCHITECTURE.md, "Limits on Google Places calls".
+- **Database:** daily limits for the `places` function's calls to Google. New table `places_usage`
+  (calls per user, day and action; no access from the app) and function `take_places_call()`, which
+  counts a call only if the user's and all users' daily limits allow it. Migration
+  `20261215000000_places_usage`. The `places` function uses it from the deploy above.
 - **App update (Android):** update group `caf5d029` on the `preview` channel, for runtime `64a8671e`
   (the build below), from `main` at `96728be`. It brings the weekly Top 10 to phones, opens the
   restaurant page at once from the list it was tapped in, opens a profile at once with the name and

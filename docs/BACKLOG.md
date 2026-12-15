@@ -28,10 +28,10 @@ Sizes: **S** under an hour, **M** an afternoon, **L** more.
   identities, that may give them a way into the real person's account once they sign in with Google
   (account pre-hijacking). Fix: turn off Email in Authentication →
   Providers, and check that Phone and Anonymous are off too.
-- **1.5 The `places` function has no rate limit.** (Medium, M) Any signed-in user can call
-  autocomplete and details in a loop, and Google bills every call. Fix: a per-user limit in the
-  function (answer 429 when exceeded); daily quotas and a budget alert in Google Cloud (Dashboard);
-  and stop retrying without the type filter when Google answers 400.
+- **1.5 Google-side limits on the Places key.** (Dashboard, S) The `places` function now has daily
+  limits (docs/ARCHITECTURE.md). Still to do: daily quotas on Places API (New) and a budget alert in
+  Google Cloud, a hard stop even if the function had a bug; and stop retrying autocomplete without the
+  type filter when Google answers 400 (each retry is a second billed call).
 - **1.6 `details` saves any Google place, not only places that serve food.** (Low-Medium, S)
   Someone could "review" a home address or a school. Fix: add `types` to `DETAILS_FIELD_MASK` and
   reject places that aren't food places before saving. Check first whether the extra field moves the

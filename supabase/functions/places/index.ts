@@ -9,12 +9,18 @@
 // The Google key stays here (secret GOOGLE_PLACES_KEY). "details" also saves the restaurant with the
 // service role, so restaurant names and addresses always come from Google, never from the app.
 // Deployed with --no-verify-jwt; the signed-in user is checked below instead, which works with both
-// legacy and new (asymmetric) Supabase JWT signing keys.
+// legacy and new (asymmetric) Supabase JWT signing keys. Each user, and all users together for each
+// kind of Google charge, have a daily limit of calls (DAILY_LIMITS, GLOBAL_DAILY_LIMITS), counted by
+// the database function take_places_call before Google is asked.
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 import {
   BIAS_RADIUS_M,
+  DAILY_LIMITS,
+  globalLimitFor,
+  isLimitVerdict,
+  limitMessage,
   DETAILS_FIELD_MASK,
   FOOD_TYPES,
   LOCATE_FIELD_MASK,
@@ -150,6 +156,23 @@ Deno.serve(async (req) => {
   }
   const request = parseRequest(body);
   if (typeof request === 'string') return json({ error: request }, 400);
+
+  // Count the call before asking Google, so a refused call costs nothing. If the count can't be
+  // checked, refuse too: an unchecked call could be the one that runs up the bill.
+  const global = globalLimitFor(request.action);
+  const { data: verdict, error: limitError } = await admin.rpc('take_places_call', {
+    p_user: userData.user.id,
+    p_action: request.action,
+    p_user_limit: DAILY_LIMITS[request.action],
+    p_global_actions: global.actions,
+    p_global_limit: global.limit,
+  });
+  if (limitError || !isLimitVerdict(verdict)) {
+    console.error('take_places_call failed', limitError ?? verdict);
+    return json({ error: 'Restaurant search isn’t available right now. Please try again later.' }, 503);
+  }
+  const refused = limitMessage(verdict);
+  if (refused) return json({ error: refused }, 429);
 
   try {
     if (request.action === 'autocomplete') {

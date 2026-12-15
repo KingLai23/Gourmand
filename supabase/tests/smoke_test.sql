@@ -62,6 +62,59 @@ begin
   raise notice 'PASS: review-photos size limit is 2 MB';
 end $$;
 
+-- Daily limits on the places function's calls to Google (take_places_call).
+do $$
+declare
+  me constant uuid := 'e0000000-0000-4000-8000-000000000001';
+  other constant uuid := 'e0000000-0000-4000-8000-000000000002';
+  today date := (now() at time zone 'America/Toronto')::date;
+  v text;
+  n int;
+begin
+  -- An old row, which the next allowed call must clean up.
+  insert into public.places_usage (user_id, day, action, calls) values (me, today - 8, 'details', 9);
+
+  for i in 1..3 loop
+    v := public.take_places_call(me, 'autocomplete', 3, array['autocomplete'], 1000);
+    if v <> 'ok' then raise exception 'FAIL: call % under the user limit answered %', i, v; end if;
+  end loop;
+  v := public.take_places_call(me, 'autocomplete', 3, array['autocomplete'], 1000);
+  if v <> 'user_limit' then raise exception 'FAIL: call over the user limit answered %', v; end if;
+  select calls into n from public.places_usage where user_id = me and day = today and action = 'autocomplete';
+  if n <> 3 then raise exception 'FAIL: a refused call was counted (% calls)', n; end if;
+  raise notice 'PASS: user limit refuses the call after the limit, without counting it';
+
+  if public.take_places_call(me, 'details', 3, array['details', 'locate'], 1000) <> 'ok' then
+    raise exception 'FAIL: another action shares the autocomplete limit';
+  end if;
+  if public.take_places_call(other, 'autocomplete', 3, array['autocomplete'], 1000) <> 'ok' then
+    raise exception 'FAIL: another user shares the limit';
+  end if;
+  raise notice 'PASS: limits are per user and per action';
+
+  if exists (select 1 from public.places_usage where day < today - 7) then
+    raise exception 'FAIL: rows older than a week were kept';
+  end if;
+  raise notice 'PASS: old usage rows are deleted';
+
+  -- Autocomplete so far today: 3 by me and 1 by other. A global limit of 4 refuses everyone,
+  -- whichever user calls; other kinds of call aren't counted toward it.
+  v := public.take_places_call(other, 'autocomplete', 100, array['autocomplete'], 4);
+  if v <> 'global_limit' then raise exception 'FAIL: call over the global limit answered %', v; end if;
+  if public.take_places_call(other, 'autocomplete', 100, array['autocomplete'], 5) <> 'ok' then
+    raise exception 'FAIL: call under the global limit refused';
+  end if;
+  raise notice 'PASS: global limit counts every user''s calls';
+
+  -- details (1 so far, by me) and locate share one global limit.
+  v := public.take_places_call(other, 'locate', 100, array['details', 'locate'], 1);
+  if v <> 'global_limit' then raise exception 'FAIL: locate ignored the shared Place Details limit (%)', v; end if;
+  if public.take_places_call(other, 'nearby', 100, array['nearby'], 1) <> 'ok' then
+    raise exception 'FAIL: nearby counted other kinds of call toward its global limit';
+  end if;
+  raise notice 'PASS: global limits are per kind of Google charge';
+end $$;
+
 -- Someone else's friends list, which maya must not be able to see.
 insert into public.friendships (user_id, friend_id)
 values ('d0000000-0000-4000-8000-000000000002', 'd0000000-0000-4000-8000-000000000003');
@@ -369,6 +422,16 @@ begin
     perform public.save_top_rated_week(public.chart_week_start(now()) - 7000);
     raise exception 'FAIL: signed-in user can save a chart week';
   exception when insufficient_privilege then raise notice 'PASS: chart weeks only saved by the server';
+  end;
+  begin
+    perform 1 from public.places_usage limit 1;
+    raise exception 'FAIL: signed-in user can read places_usage';
+  exception when insufficient_privilege then raise notice 'PASS: places usage not readable';
+  end;
+  begin
+    perform public.take_places_call(auth.uid(), 'autocomplete', 1000000, array['autocomplete'], 1000000);
+    raise exception 'FAIL: signed-in user can count their own places calls';
+  exception when insufficient_privilege then raise notice 'PASS: only the server counts places calls';
   end;
 end $$;
 

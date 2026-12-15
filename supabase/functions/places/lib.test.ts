@@ -1,4 +1,16 @@
-import { parseAutocomplete, parseNearby, parseRequest, pickCity, placeToArea, placeToRestaurant } from './lib';
+import {
+  DAILY_LIMITS,
+  GLOBAL_DAILY_LIMITS,
+  globalLimitFor,
+  isLimitVerdict,
+  limitMessage,
+  parseAutocomplete,
+  parseNearby,
+  parseRequest,
+  pickCity,
+  placeToArea,
+  placeToRestaurant,
+} from './lib';
 
 describe('parseAutocomplete', () => {
   it('reads place predictions and skips query predictions and duplicates', () => {
@@ -140,5 +152,41 @@ describe('placeToArea', () => {
       placeToArea({ id: 'x', displayName: { text: 'Queen St W' }, location: { latitude: 43.64, longitude: -79.4 } }),
     ).toEqual({ label: 'Queen St W', lat: 43.64, lng: -79.4 });
     expect(() => placeToArea({ id: 'x', displayName: { text: 'No location' } })).toThrow();
+  });
+});
+
+describe('daily limits', () => {
+  it('gives every action a user limit well under its global limit', () => {
+    for (const action of ['autocomplete', 'details', 'locate', 'nearby'] as const) {
+      expect(DAILY_LIMITS[action]).toBeGreaterThan(0);
+      // One user alone must not be able to use up the day for everyone.
+      expect(DAILY_LIMITS[action] * 3).toBeLessThanOrEqual(globalLimitFor(action).limit);
+    }
+  });
+
+  it('puts details and locate under one global limit, since both are Place Details', () => {
+    expect(globalLimitFor('details')).toBe(globalLimitFor('locate'));
+    expect(globalLimitFor('nearby').actions).toEqual(['nearby']);
+  });
+
+  it('keeps 30 days at the global limits inside Google’s free monthly allowance', () => {
+    const freePerMonth: Record<string, number> = { autocomplete: 10_000, details: 5_000, nearby: 5_000 };
+    for (const group of GLOBAL_DAILY_LIMITS) {
+      expect(group.limit * 30).toBeLessThanOrEqual(freePerMonth[group.actions[0]]);
+    }
+  });
+
+  it('lets an ok call through and explains a refused one', () => {
+    expect(limitMessage('ok')).toBeNull();
+    expect(limitMessage('user_limit')).toMatch(/today’s limit/);
+    expect(limitMessage('global_limit')).toMatch(/Try again tomorrow/);
+  });
+
+  it('only trusts the answers take_places_call gives', () => {
+    expect(isLimitVerdict('ok')).toBe(true);
+    expect(isLimitVerdict('user_limit')).toBe(true);
+    expect(isLimitVerdict('global_limit')).toBe(true);
+    expect(isLimitVerdict(null)).toBe(false);
+    expect(isLimitVerdict('OK')).toBe(false);
   });
 });
