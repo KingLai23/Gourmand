@@ -5,6 +5,7 @@ import { useAuth } from '@/lib/auth';
 import { deleteReviewPhotos, uploadDraftPhotos } from '@/lib/reviewPhotos';
 import { supabase } from '@/lib/supabase';
 import type { Profile, Restaurant, Review } from '@/types/models';
+import { fetchAllPages } from '@/utils/paging';
 import { removedPhotoPaths } from '@/utils/photos';
 import type { ReviewValues } from '@/utils/validation';
 
@@ -21,6 +22,7 @@ export const reviewKeys = {
   mineFor: (userId: string | undefined, restaurantId: string | undefined) =>
     ['reviews', 'mine', userId, restaurantId] as const,
   forRestaurant: (restaurantId: string | undefined) => ['reviews', 'restaurant', restaurantId] as const,
+  overallFor: (restaurantId: string | undefined) => ['reviews', 'overall', restaurantId] as const,
 };
 
 /** Reviews and restaurant stats both change when a review is written, edited or deleted. */
@@ -158,6 +160,30 @@ export function useUserReviews(userId: string | undefined) {
 }
 
 /** Everyone's reviews of a restaurant, newest first, with the author's name and photo. */
+/**
+ * The overall score of every review of a restaurant, for its ratings spread. The page lists only the
+ * newest RESTAURANT_REVIEWS_LIMIT reviews, but the spread and the review count beside it cover all.
+ */
+export function useRestaurantOverallScores(restaurantId: string | undefined) {
+  return useQuery({
+    queryKey: reviewKeys.overallFor(restaurantId),
+    enabled: !!restaurantId,
+    queryFn: async (): Promise<number[]> => {
+      const rows = await fetchAllPages(async (from, to) => {
+        const { data, error } = await supabase
+          .from('reviews')
+          .select('overall')
+          .eq('restaurant_id', restaurantId!)
+          .order('id')
+          .range(from, to);
+        if (error) throw error;
+        return data;
+      });
+      return rows.map((r) => r.overall);
+    },
+  });
+}
+
 export function useRestaurantReviews(restaurantId: string | undefined) {
   return useQuery({
     queryKey: reviewKeys.forRestaurant(restaurantId),

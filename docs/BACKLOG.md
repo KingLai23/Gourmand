@@ -96,8 +96,6 @@ Already correct, no action needed:
 - **3.5** The "Reviewed by me" filter puts every reviewed restaurant id into one `.in('id', …)` query
   and repeats it for every page and count. Past a few hundred reviews the URL gets too long and the
   request fails. Use a join or an RPC instead. (M)
-- **3.6** Restaurant page: the review count comes from the stats view, but the score histogram uses
-  only the first 100 reviews loaded, so the two disagree past 100 reviews. (S)
 
 ## 4. Development workflow
 
@@ -127,7 +125,6 @@ Already correct, no action needed:
   it up to 400. Render only the visible ones (FlatList or a pager). (S)
 - **5.3 Long lists render every row.** (M) The You tab and user profiles (up to 1000 reviews) and the
   restaurant page (100) build every `ReviewCard` inside a ScrollView. Use FlatList and pagination.
-- **5.5 The filter sliders** send a count query at every 0.5 step while dragging. Debounce them. (S)
 - **5.8 Later, at scale:** `restaurant_stats` groups the whole `reviews` table on every query. A
   materialized view or stored counters would fix that. Not needed yet. (L)
 

@@ -14,7 +14,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { useFriends } from '@/api/friends';
 import { useRestaurant, useRestaurantStats } from '@/api/restaurants';
-import { RESTAURANT_REVIEWS_LIMIT, useRestaurantReviews } from '@/api/reviews';
+import { RESTAURANT_REVIEWS_LIMIT, useRestaurantOverallScores, useRestaurantReviews } from '@/api/reviews';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
@@ -45,6 +45,7 @@ export default function RestaurantDetailScreen() {
   const restaurant = useRestaurant(id);
   const stats = useRestaurantStats(id);
   const reviews = useRestaurantReviews(id);
+  const overallScores = useRestaurantOverallScores(id);
   const friends = useFriends();
   const friendIds = useMemo(() => new Set((friends.data ?? []).map((f) => f.id)), [friends.data]);
   const [filters, setFilters] = useState<RestaurantReviewFilters>(DEFAULT_REVIEW_FILTERS);
@@ -54,7 +55,7 @@ export default function RestaurantDetailScreen() {
 
   const refresh = async () => {
     setRefreshing(true);
-    await Promise.all([restaurant.refetch(), stats.refetch(), reviews.refetch()]);
+    await Promise.all([restaurant.refetch(), stats.refetch(), reviews.refetch(), overallScores.refetch()]);
     setRefreshing(false);
   };
 
@@ -157,7 +158,8 @@ export default function RestaurantDetailScreen() {
             service={s.avg_service}
             atmosphere={s.avg_atmosphere}
             reviewCount={reviewCount}
-            overallScores={all.map((r) => r.overall)}
+            // Every review's score; the listed (newest) reviews stand in until those arrive.
+            overallScores={overallScores.data ?? all.map((r) => r.overall)}
           />
         )}
 

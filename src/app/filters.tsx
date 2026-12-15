@@ -9,6 +9,7 @@ import { useRestaurantCount, useReviewedCities } from '@/api/restaurants';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { SegmentedControl } from '@/components/SegmentedControl';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { setRestaurantFilters, useRestaurantFilters } from '@/hooks/useRestaurantFilters';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/tokens';
@@ -29,7 +30,10 @@ export default function FiltersScreen() {
   const { colors } = useTheme();
   const applied = useRestaurantFilters();
   const [draft, setDraft] = useState<RestaurantFilters>(applied);
-  const count = useRestaurantCount(draft);
+  // Count once the filters stop changing: a slider moves in 0.5 steps, and each step would
+  // otherwise send its own count request. "Show" still applies the draft as it is.
+  const settledDraft = useDebouncedValue(draft, 150);
+  const count = useRestaurantCount(settledDraft);
   const cities = useReviewedCities();
   const set = <K extends keyof RestaurantFilters>(key: K, value: RestaurantFilters[K]) =>
     setDraft((d) => ({ ...d, [key]: value }));
