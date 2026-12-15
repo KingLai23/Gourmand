@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
+import { ActionSheet } from '@/components/ActionSheet';
 import { AppText } from '@/components/AppText';
 import { ReviewPhoto } from '@/components/ReviewPhoto';
+import { useDialog } from '@/hooks/useDialog';
 import { PhotoPermissionError, choosePhotos, takePhoto } from '@/lib/reviewPhotos';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/tokens';
@@ -21,6 +23,8 @@ type Props = {
 export function PhotoPicker({ photos, onChange, disabled }: Props) {
   const { colors } = useTheme();
   const [busy, setBusy] = useState(false);
+  const [choosing, setChoosing] = useState(false);
+  const [dialog, showDialog] = useDialog();
   const remaining = REVIEW_PHOTOS_MAX - photos.length;
 
   const add = async (source: 'camera' | 'library') => {
@@ -30,24 +34,21 @@ export function PhotoPicker({ photos, onChange, disabled }: Props) {
       if (picked.length) onChange([...photos, ...picked].slice(0, REVIEW_PHOTOS_MAX));
     } catch (e) {
       if (e instanceof PhotoPermissionError) {
-        Alert.alert('Camera access is off', e.message, [
-          { text: 'Not now', style: 'cancel' },
-          { text: 'Open Settings', onPress: () => Linking.openSettings() },
-        ]);
+        showDialog({
+          title: 'Camera access is off',
+          message: e.message,
+          cancelLabel: 'Not now',
+          confirmLabel: 'Open Settings',
+          onConfirm: () => Linking.openSettings(),
+        });
       } else {
-        Alert.alert('Couldn’t add the photo', e instanceof Error ? e.message : 'Please try again.');
+        showDialog({ title: 'Couldn’t add the photo', message: e instanceof Error ? e.message : 'Please try again.' });
       }
     } finally {
       setBusy(false);
     }
   };
 
-  const askSource = () =>
-    Alert.alert('Add a photo', undefined, [
-      { text: 'Take photo', onPress: () => add('camera') },
-      { text: 'Choose from library', onPress: () => add('library') },
-      { text: 'Cancel', style: 'cancel' },
-    ]);
 
   return (
     <View style={styles.container}>
@@ -74,7 +75,7 @@ export function PhotoPicker({ photos, onChange, disabled }: Props) {
 
         {remaining > 0 && (
           <Pressable
-            onPress={askSource}
+            onPress={() => setChoosing(true)}
             disabled={busy || disabled}
             accessibilityRole="button"
             accessibilityLabel={`Add a photo, ${remaining} left`}
@@ -99,6 +100,17 @@ export function PhotoPicker({ photos, onChange, disabled }: Props) {
       <AppText variant="caption" color="textMuted">
         Optional · up to {REVIEW_PHOTOS_MAX} photos
       </AppText>
+
+      <ActionSheet
+        visible={choosing}
+        title="Add a photo"
+        options={[
+          { label: 'Take photo', icon: 'camera-outline', onPress: () => add('camera') },
+          { label: 'Choose from library', icon: 'images-outline', onPress: () => add('library') },
+        ]}
+        onClose={() => setChoosing(false)}
+      />
+      {dialog}
     </View>
   );
 }

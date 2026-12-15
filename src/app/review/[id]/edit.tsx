@@ -1,13 +1,14 @@
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { useDeleteReview, useReview, useUpdateReview } from '@/api/reviews';
 import { Button } from '@/components/Button';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { EmptyState } from '@/components/EmptyState';
 import { ReviewForm } from '@/components/ReviewForm';
+import { useDialog } from '@/hooks/useDialog';
 import { useAuth } from '@/lib/auth';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -19,6 +20,7 @@ export default function EditReviewScreen() {
   const update = useUpdateReview(id, review.data?.photo_paths ?? []);
   const remove = useDeleteReview(id);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [dialog, showDialog] = useDialog();
 
   if (review.isLoading) {
     return (
@@ -49,7 +51,7 @@ export default function EditReviewScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       router.back();
     } catch (e) {
-      Alert.alert('Couldn’t delete', e instanceof Error ? e.message : 'Please try again.');
+      showDialog({ title: 'Couldn’t delete', message: e instanceof Error ? e.message : 'Please try again.' });
     }
   };
 
@@ -94,6 +96,7 @@ export default function EditReviewScreen() {
         onCancel={() => setConfirmingDelete(false)}
         onConfirm={deleteReview}
       />
+      {dialog}
     </>
   );
 }

@@ -1,7 +1,7 @@
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { useMyProfile } from '@/api/profiles';
@@ -16,6 +16,7 @@ import { Screen } from '@/components/Screen';
 import { Section } from '@/components/Section';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { TopBar } from '@/components/TopBar';
+import { useDialog } from '@/hooks/useDialog';
 import { useAuth } from '@/lib/auth';
 import { useTheme, type ThemePreference } from '@/theme/ThemeProvider';
 import { DEFAULT_ACCENT, accentPresets, fonts, radius, spacing } from '@/theme/tokens';
@@ -43,22 +44,23 @@ export default function SettingsScreen() {
   const swatchWidth = Math.floor((gridWidth - spacing.xs * (SWATCHES_PER_ROW - 1)) / SWATCHES_PER_ROW);
   const version = Constants.expoConfig?.version;
 
+  const [dialog, showDialog] = useDialog();
   const confirmSignOut = () =>
-    Alert.alert('Sign out of Gourmand?', 'Your reviews stay saved. Sign in again with Google any time.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Sign out',
-        style: 'destructive',
-        onPress: async () => {
-          setSigningOut(true);
-          try {
-            await signOut(); // the route guard then shows the sign-in screen
-          } finally {
-            setSigningOut(false);
-          }
-        },
+    showDialog({
+      title: 'Sign out of Gourmand?',
+      message: 'Your reviews stay saved. Sign in again with Google any time.',
+      cancelLabel: 'Cancel',
+      confirmLabel: 'Sign out',
+      destructive: true,
+      onConfirm: async () => {
+        setSigningOut(true);
+        try {
+          await signOut(); // the route guard then shows the sign-in screen
+        } finally {
+          setSigningOut(false);
+        }
       },
-    ]);
+    });
 
   return (
     <Screen scroll contentStyle={{ ...styles.content, paddingBottom: tabInset }}>
@@ -185,6 +187,7 @@ export default function SettingsScreen() {
       <AppText variant="caption" color="textMuted" style={styles.footer}>
         gourmand. — made with extra garlic sauce
       </AppText>
+      {dialog}
     </Screen>
   );
 }

@@ -115,9 +115,7 @@ Already correct, no action needed:
   accents) with sample data and no sign-in, so a UI change can be checked in one place.
 - **4.5 Screenshots of the app taken automatically**, by running it on Expo web with Playwright at
   phone size. (L) The web version needs work first: `VisitDatePicker` opens the Android picker on
-  every platform except iOS, photo upload uses the `File` class from `expo-file-system`, and
-  `Alert.alert` (still used for sign-out, removing a friend, adding a photo and error messages)
-  appears to do nothing on web.
+  every platform except iOS, and photo upload uses the `File` class from `expo-file-system`.
 - **4.7** Saved-setting keys still start with `foodie.` (`ThemeProvider`). Renaming them needs code
   that moves the old values over, or users lose their theme. Cosmetic. (S)
 

@@ -10,7 +10,8 @@ type Props = {
   title: string;
   message?: string;
   confirmLabel: string;
-  cancelLabel?: string;
+  /** `null` leaves only the confirm button, for a message that just needs an OK. */
+  cancelLabel?: string | null;
   /** Paints the confirm button in the danger color, for actions that lose or delete something. */
   destructive?: boolean;
   onConfirm: () => void;
@@ -21,7 +22,7 @@ type Props = {
  * A yes/no question in the app's own look, in place of the system alert. Built like the username
  * dialog, but lifted further: in the dark theme the card is `surfaceRaised`, because `surface`
  * barely differs from the dimmed screen, and the outlined Cancel pill then reads as a button.
- * Android back and a tap outside the card both cancel.
+ * Android back and a tap outside the card both cancel. Screens usually show it through useDialog.
  */
 export function ConfirmDialog({
   visible,
@@ -50,7 +51,7 @@ export function ConfirmDialog({
           style={StyleSheet.absoluteFill}
           onPress={onCancel}
           accessibilityRole="button"
-          accessibilityLabel={cancelLabel}
+          accessibilityLabel={cancelLabel ?? confirmLabel}
         />
 
         <View
@@ -68,9 +69,11 @@ export function ConfirmDialog({
           </View>
 
           <View style={styles.actions}>
-            <View style={styles.flex}>
-              <Button label={cancelLabel} variant="secondary" onPress={onCancel} />
-            </View>
+            {cancelLabel !== null && (
+              <View style={styles.flex}>
+                <Button label={cancelLabel} variant="secondary" onPress={onCancel} />
+              </View>
+            )}
             <View style={styles.flex}>
               <Button label={confirmLabel} variant={destructive ? 'danger' : 'primary'} onPress={onConfirm} />
             </View>

@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
 import { friendKeys, useAddFriend, useFriends, useIsFriend, useRemoveFriend } from '@/api/friends';
 import { profileKeys, useProfile } from '@/api/profiles';
@@ -13,6 +13,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { ProfileStats } from '@/components/ProfileStats';
 import { ReviewCard } from '@/components/ReviewCard';
 import { ReviewFilterControls } from '@/components/ReviewFilterControls';
+import { useDialog } from '@/hooks/useDialog';
 import { useAuth } from '@/lib/auth';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts, spacing } from '@/theme/tokens';
@@ -169,8 +170,9 @@ function FriendButton({ userId, username }: { userId: string; username: string }
   const isFriend = useIsFriend(userId);
   const add = useAddFriend();
   const remove = useRemoveFriend();
+  const [dialog, showDialog] = useDialog();
 
-  const onError = (e: Error) => Alert.alert('Something went wrong', e.message);
+  const onError = (e: Error) => showDialog({ title: 'Something went wrong', message: e.message });
 
   // Without the friends list we can't tell which button to show. Offer a retry rather than
   // spinning forever, or an "Add friend" that may fail because they're already a friend.
@@ -189,29 +191,39 @@ function FriendButton({ userId, username }: { userId: string; username: string }
 
   if (isFriend) {
     return (
-      <Button
-        label="Friends"
-        icon="checkmark"
-        variant="secondary"
-        compact
-        loading={remove.isPending}
-        onPress={() =>
-          Alert.alert(`Remove ${username} from your friends?`, 'Their reviews will no longer show on Home.', [
-            { text: 'Cancel', style: 'cancel' },
-            { text: 'Remove', style: 'destructive', onPress: () => remove.mutate(userId, { onError }) },
-          ])
-        }
-      />
+      <>
+        <Button
+          label="Friends"
+          icon="checkmark"
+          variant="secondary"
+          compact
+          loading={remove.isPending}
+          onPress={() =>
+            showDialog({
+              title: `Remove ${username} from your friends?`,
+              message: 'Their reviews will no longer show on Home.',
+              cancelLabel: 'Cancel',
+              confirmLabel: 'Remove',
+              destructive: true,
+              onConfirm: () => remove.mutate(userId, { onError }),
+            })
+          }
+        />
+        {dialog}
+      </>
     );
   }
   return (
-    <Button
-      label="Add friend"
-      icon="person-add-outline"
-      compact
-      loading={add.isPending || isFriend === undefined}
-      onPress={() => add.mutate(userId, { onError })}
-    />
+    <>
+      <Button
+        label="Add friend"
+        icon="person-add-outline"
+        compact
+        loading={add.isPending || isFriend === undefined}
+        onPress={() => add.mutate(userId, { onError })}
+      />
+      {dialog}
+    </>
   );
 }
 

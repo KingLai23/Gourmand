@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
@@ -9,6 +9,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { PersonRow } from '@/components/PersonRow';
 import { SearchBar } from '@/components/SearchBar';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import { useDialog } from '@/hooks/useDialog';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/tokens';
 
@@ -74,6 +75,7 @@ export default function AddFriendScreen() {
 function AddButton({ userId, username, added }: { userId: string; username: string; added: boolean }) {
   const { colors } = useTheme();
   const add = useAddFriend();
+  const [dialog, showDialog] = useDialog();
 
   if (added) {
     return (
@@ -86,29 +88,32 @@ function AddButton({ userId, username, added }: { userId: string; username: stri
     );
   }
   return (
-    <Pressable
-      onPress={() =>
-        add.mutate(userId, { onError: (e) => Alert.alert('Something went wrong', e.message) })
-      }
-      disabled={add.isPending}
-      accessibilityRole="button"
-      accessibilityLabel={`Add ${username} as a friend`}
-      accessibilityState={{ busy: add.isPending }}
-      style={({ pressed }) => [
-        styles.addButton,
-        { backgroundColor: colors.accent, opacity: pressed || add.isPending ? 0.7 : 1 },
-      ]}>
-      {add.isPending ? (
-        <ActivityIndicator size="small" color={colors.onAccent} />
-      ) : (
-        <>
-          <Ionicons name="person-add" size={14} color={colors.onAccent} />
-          <AppText variant="label" style={{ color: colors.onAccent }}>
-            Add
-          </AppText>
-        </>
-      )}
-    </Pressable>
+    <>
+      <Pressable
+        onPress={() =>
+          add.mutate(userId, { onError: (e) => showDialog({ title: 'Something went wrong', message: e.message }) })
+        }
+        disabled={add.isPending}
+        accessibilityRole="button"
+        accessibilityLabel={`Add ${username} as a friend`}
+        accessibilityState={{ busy: add.isPending }}
+        style={({ pressed }) => [
+          styles.addButton,
+          { backgroundColor: colors.accent, opacity: pressed || add.isPending ? 0.7 : 1 },
+        ]}>
+        {add.isPending ? (
+          <ActivityIndicator size="small" color={colors.onAccent} />
+        ) : (
+          <>
+            <Ionicons name="person-add" size={14} color={colors.onAccent} />
+            <AppText variant="label" style={{ color: colors.onAccent }}>
+              Add
+            </AppText>
+          </>
+        )}
+      </Pressable>
+      {dialog}
+    </>
   );
 }
 

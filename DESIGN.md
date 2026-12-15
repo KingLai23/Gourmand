@@ -126,7 +126,7 @@ Two details carry the look (the type is deliberately plain; see Typography):
 ## Elevation & Depth
 
 - **Filled controls** get a darker bottom edge (`deepen()` in `src/utils/color.ts`) and press down into it.
-- **Soft shadows** are used only on the tab bar, photo prints, the two dialogs (username, `ConfirmDialog`), and controls floating over a map (place cards, the locate button), which need lifting off a busy street map.
+- **Soft shadows** are used only on the tab bar, photo prints, the username dialog, `ConfirmDialog` and `ActionSheet`, and controls floating over a map (place cards, the locate button), which need lifting off a busy street map.
 - **Everything else is flat:** surfaces are told apart by tone and 1 px borders.
 
 ## Shapes
@@ -144,7 +144,8 @@ Two details carry the look (the type is deliberately plain; see Typography):
 - `ScoreLegend`: built from `RATING_BANDS`.
 - `AccentPreview`: a button, a chosen filter and a place tag drawn in the current accent, beside a fixed score. It is for looking only and can't be tapped.
 - `DashedLine`: drawn from segments, because dashed single-side borders are unreliable.
-- `ConfirmDialog`: yes/no questions (discard a review, delete a review) in place of the system alert. A card like the username dialog, with Cancel as a `secondary` pill and the action as `primary` or `danger`. In dark mode the card is `surfaceRaised`, because `surface` barely shows against the dimmed screen.
+- `ConfirmDialog`: every question and message that used to be a system alert (discard or delete a review, sign out, remove a friend, errors). A card like the username dialog, with Cancel as a `secondary` pill and the action as `primary` or `danger`; messages that only need acknowledging have a single OK. In dark mode the card is `surfaceRaised`, because `surface` barely shows against the dimmed screen. Screens open it with the `useDialog()` hook, which also keeps it inside screens shown as modals, as iOS requires.
+- `ActionSheet`: a choice between a few actions ("Add a photo": take one or pick from the library). A floating card near the bottom, in `ConfirmDialog`'s colors, with an icon chip per option and a Cancel pill. The app uses no system alerts any more.
 - `Button` `danger`: the label picks light or dark ink, whichever reads better on the red, instead of `onAccent`.
 - `WeeklyChart`: Home's weekly Top 10. A "Top 10" cover in the accent beside "Top rated this week", "See all" and a map button (the Top 10 on Home's map). The number one gets a spotlight card: ink-dark in light mode, `surfaceRaised` in dark mode, with its cover photo, a large badge with the band name, "#1 this week" and its run on top, and "See the place" / "On the map". Numbers 2 to 10 follow in a sideways row of cards: cover, rank chip, a movement tag (green caret up, red caret down, "NEW" in the accent, a dash for no change) and a small badge. Places with no photo show their monogram.
 - **Maps** (`src/components/map/`, react-native-maps: Apple Maps on iOS, Google Maps on Android):
