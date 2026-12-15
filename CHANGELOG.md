@@ -13,6 +13,12 @@ Where a change can go live:
 
 ## 2026-12-14
 
+- **App update (Android):** update group `caf5d029` on the `preview` channel, for runtime `64a8671e`
+  (the build below), from `main` at `96728be`. It brings the weekly Top 10 to phones, opens the
+  restaurant page at once from the list it was tapped in, opens a profile at once with the name and
+  picture already loaded, and refetches friends, profiles and cities less often. Confirmed on a
+  Pixel 7, which also confirms that app updates reach builds made after the move to
+  `kinglai23s-team`.
 - **App build (Android):** a new preview APK, build `81de69c2`, runtime `64a8671e`. It is the first
   build since the project moved to `kinglai23s-team`, so the APKs before it receive no more updates;
   install this one over them. It adds the native parts made since the last build: `expo-crypto` for
@@ -31,13 +37,11 @@ Where a change can go live:
   cutoff, so this week's chart came out empty. It was retaken by hand from all reviews written up
   to 19:45 Toronto time (4 places) and stays fixed until 2026-12-21. Charts from that Monday on
   follow the normal rule.
-- **Not on phones yet: the weekly Top 10 on Home** (branch `feature/weekly-top-10`, merged to
-  `main`). It replaces the Top rated list: a "Top 10" cover beside "Top rated this week", the
-  number one in a spotlight card with its run on top, numbers 2 to 10 in a sideways row with how
-  each moved since last week, and a map button that shows just the Top 10. It's JavaScript only,
-  so it ships with `npm run update:preview`; no new build is needed. Ship it after the database
-  change above, which is already live: installed apps on the new code show "Couldn't load this"
-  without it.
+- **The weekly Top 10 on Home** (branch `feature/weekly-top-10`, merged to `main`; on Android phones
+  since the app update above). It replaces the Top rated list: a "Top 10" cover beside "Top rated this
+  week", the number one in a spotlight card with its run on top, numbers 2 to 10 in a sideways row
+  with how each moved since last week, and a map button that shows just the Top 10. It needs the
+  database change above: an app on this code without it shows "Couldn't load this".
 
 - **Edge Function:** `places` can now find restaurants near a point and look up an address
   or area, for the new maps. New actions `nearby` (Google nearby search, about 1.5 km around a
