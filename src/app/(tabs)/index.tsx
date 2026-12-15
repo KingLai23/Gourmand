@@ -1,7 +1,15 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { router, useScrollToTop } from 'expo-router';
+import { useMemo, useRef, useState } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  View,
+  type ScrollViewInstance,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
@@ -36,6 +44,9 @@ import type { RestaurantStats } from '@/types/models';
 import { deepen } from '@/utils/color';
 import { DEFAULT_FILTERS } from '@/utils/restaurantFilters';
 
+// Between Home's sections. Above spacing.xxl (Settings' 32): these are full rows of cards.
+const SECTION_GAP = 40;
+
 const openRestaurant = (r: { id: string | null }) => r.id && router.push(`/restaurant/${r.id}`);
 
 export default function HomeScreen() {
@@ -48,6 +59,9 @@ export default function HomeScreen() {
   const [refreshing, setRefreshing] = useState(false);
   // Which map replaces the list: every reviewed place, or only this week's Top 10.
   const [map, setMap] = useState<'all' | 'top10' | null>(null);
+  // Tapping Home while on Home scrolls back to the top (nothing to do while the map shows).
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  useScrollToTop(scrollRef);
 
   // Searching from the Top 10 map searches every place.
   const search = (text: string) => {
@@ -107,6 +121,7 @@ export default function HomeScreen() {
   return (
     <SafeAreaView edges={['top']} style={[styles.flex, { backgroundColor: colors.background }]}>
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={[styles.content, { paddingBottom: tabInset }]}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
@@ -170,7 +185,9 @@ function Discover({ onShowChartOnMap }: { onShowChartOnMap: () => void }) {
   const hasFriends = (friends.data?.length ?? 0) > 0;
 
   return (
-    <>
+    // Sections sit well apart, more than three times the gap under each heading, so each one
+    // reads as its own block. Space alone separates them; no dividers.
+    <View style={styles.sections}>
       <WeeklyChart
         entries={chart.data}
         onOpen={(e) => openRestaurant({ id: e.restaurant_id })}
@@ -201,9 +218,6 @@ function Discover({ onShowChartOnMap }: { onShowChartOnMap: () => void }) {
           <ReviewRow reviews={recent.data} />
         )}
       </Section>
-
-      {/* A hairline to set friends apart from everyone. */}
-      <View style={[styles.divider, { backgroundColor: colors.border }]} accessible={false} />
 
       <Section
         title="From your friends"
@@ -242,7 +256,7 @@ function Discover({ onShowChartOnMap }: { onShowChartOnMap: () => void }) {
           <ReviewRow reviews={friendReviews.data} />
         )}
       </Section>
-    </>
+    </View>
   );
 }
 
@@ -339,7 +353,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   bleed: { marginHorizontal: -spacing.lg },
-  divider: { height: StyleSheet.hairlineWidth },
+  sections: { gap: SECTION_GAP },
   posters: { paddingHorizontal: spacing.lg, gap: spacing.md },
   list: { gap: spacing.md },
 });

@@ -1,17 +1,15 @@
-import type { ImageStyle } from 'expo-image';
-import { useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, type StyleProp } from 'react-native';
+import type { ReactNode } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { AppText } from '@/components/AppText';
 import { RatingBadge } from '@/components/RatingBadge';
-import { ReviewPhoto } from '@/components/ReviewPhoto';
+import { PhotoCover } from '@/components/PhotoCover';
 import { useTheme } from '@/theme/ThemeProvider';
 import { darkColors, fonts, lightColors, palette, radius, spacing } from '@/theme/tokens';
 import type { ChartEntry } from '@/types/models';
 import { chartMovement, chartSubtitle, leaderNote, movementPhrase, type Movement } from '@/utils/chart';
 import { deepen, ensureContrast } from '@/utils/color';
-import { monogram } from '@/utils/monogram';
 import { formatRating } from '@/utils/rating';
 
 type Props = {
@@ -186,7 +184,7 @@ function Spotlight({
         accessibilityLabel={`Number 1 this week${note ? `, ${note.toLowerCase()}` : ''}: ${entry.name}, rated ${formatRating(entry.avg_overall)}. ${where}. ${scores}.`}
         accessibilityHint="Opens the restaurant"
         style={({ pressed }) => pressed && styles.pressed}>
-        <Cover
+        <PhotoCover
           key={entry.cover_photo_path ?? 'none'}
           path={entry.cover_photo_path}
           name={entry.name}
@@ -277,7 +275,7 @@ function ChartCard({ entry, onPress }: { entry: ChartEntry; onPress: () => void 
       accessibilityLabel={label}
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
       <View>
-        <Cover
+        <PhotoCover
           key={entry.cover_photo_path ?? 'none'}
           path={entry.cover_photo_path}
           name={entry.name}
@@ -326,45 +324,6 @@ function MovementTag({ movement }: { movement: Movement }) {
     <View style={[styles.moveTag, { backgroundColor: bg }]} importantForAccessibility="no-hide-descendants">
       {icon && <Ionicons name={icon} size={11} color={tone} />}
       {text && <AppText style={[styles.moveText, { color: tone }]}>{text}</AppText>}
-    </View>
-  );
-}
-
-/** The place's cover photo; its monogram when nobody has posted one or it won't load. */
-function Cover({
-  path,
-  name,
-  letterSize,
-  style,
-}: {
-  path: string | null;
-  name: string;
-  letterSize: number;
-  style: StyleProp<ImageStyle>;
-}) {
-  const { colors } = useTheme();
-  const [failed, setFailed] = useState(false);
-  if (path && !failed) {
-    return (
-      <ReviewPhoto
-        path={path}
-        style={style}
-        accessibilityLabel={`Photo of ${name}`}
-        onError={() => setFailed(true)}
-      />
-    );
-  }
-  return (
-    <View style={[style, styles.monogramCover, { backgroundColor: colors.surfaceRaised }]}>
-      <AppText
-        style={{
-          fontFamily: fonts.bold,
-          fontSize: letterSize,
-          lineHeight: Math.round(letterSize * 1.2),
-          color: colors.accentText,
-        }}>
-        {monogram(name)}
-      </AppText>
     </View>
   );
 }
@@ -459,5 +418,4 @@ const styles = StyleSheet.create({
   moveText: { fontFamily: fonts.bold, fontSize: 10, lineHeight: 12, letterSpacing: 0.3 },
   cardBadge: { position: 'absolute', right: spacing.sm, top: spacing.sm },
   cardName: { fontFamily: fonts.semibold, fontSize: 14, lineHeight: 19 },
-  monogramCover: { alignItems: 'center', justifyContent: 'center' },
 });

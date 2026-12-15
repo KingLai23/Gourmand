@@ -1,5 +1,5 @@
-import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router, useScrollToTop } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -43,6 +43,8 @@ export default function RestaurantsScreen() {
 
   const list = useRestaurantList(filters);
   const rows = list.data?.pages.flat() ?? [];
+  const listRef = useRef<FlatList<(typeof rows)[number]>>(null);
+  useScrollToTop(listRef);
   const chips = activeFilterChips(filters);
   const metric = sortMetric(filters.sort);
   const filtering = chips.length > 0 || filters.name.trim().length > 0;
@@ -133,6 +135,7 @@ export default function RestaurantsScreen() {
     <SafeAreaView edges={['top']} style={[styles.flex, { backgroundColor: colors.background }]}>
       {header}
       <FlatList
+        ref={listRef}
         data={rows}
         keyExtractor={(r, i) => r.id ?? String(i)}
         renderItem={({ item }) => (

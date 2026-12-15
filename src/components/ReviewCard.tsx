@@ -1,12 +1,11 @@
-import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { AppText } from '@/components/AppText';
 import { Avatar } from '@/components/Avatar';
+import { PhotoCover } from '@/components/PhotoCover';
 import { PhotoStrip } from '@/components/PhotoStrip';
 import { RatingBadge } from '@/components/RatingBadge';
-import { ReviewPhoto } from '@/components/ReviewPhoto';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts, radius, spacing } from '@/theme/tokens';
 import type { Review } from '@/types/models';
@@ -31,7 +30,10 @@ type Props = {
   onPress?: () => void;
   /** Open the author's profile when their picture or name is tapped. */
   onAuthorPress?: () => void;
-  /** A fixed-width card with shorter text and a photo banner, for sideways rows. */
+  /**
+   * A fixed-width preview for sideways rows: a photo banner (the restaurant's monogram when the
+   * review has no photo, so every card lines up) and the text cut to two quieter lines.
+   */
   compact?: boolean;
 };
 
@@ -47,10 +49,7 @@ export function ReviewCard({
   compact,
 }: Props) {
   const { colors } = useTheme();
-  const [bannerFailed, setBannerFailed] = useState(false);
   const heading = restaurantName ?? author?.username ?? 'Someone';
-  // Compact cards lead with the first photo, like a plate set down on the table.
-  const banner = compact && !bannerFailed ? review.photo_paths[0] : undefined;
   // On a restaurant page the heading is the author's name, so it opens their profile too.
   const headingIsAuthor = !restaurantName && !!author;
   const authorLink = onAuthorPress && author ? `View ${author.username}’s profile` : undefined;
@@ -70,12 +69,15 @@ export function ReviewCard({
           borderColor: isMine ? colors.accentText : colors.border,
         },
       ]}>
-      {banner && (
-        <ReviewPhoto
-          path={banner}
+      {/* Compact cards lead with the first photo, like a plate set down on the table. */}
+      {compact && (
+        <PhotoCover
+          key={review.photo_paths[0] ?? 'none'}
+          path={review.photo_paths[0]}
+          name={heading}
+          letterSize={36}
           style={styles.banner}
           accessibilityLabel={`Photo from this review of ${heading}`}
-          onError={() => setBannerFailed(true)}
         />
       )}
 
@@ -141,7 +143,9 @@ export function ReviewCard({
       </View>
 
       {review.body && (
-        <AppText style={styles.body} numberOfLines={compact ? 4 : undefined}>
+        <AppText
+          style={compact ? [styles.preview, { color: colors.textSecondary }] : styles.body}
+          numberOfLines={compact ? 2 : undefined}>
           {review.body}
         </AppText>
       )}
@@ -199,4 +203,5 @@ const styles = StyleSheet.create({
   track: { height: 5, borderRadius: radius.pill, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: radius.pill },
   body: { lineHeight: 22 },
+  preview: { fontSize: 13, lineHeight: 18 },
 });

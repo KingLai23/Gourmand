@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { router, useScrollToTop } from 'expo-router';
+import { useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -24,6 +24,8 @@ export default function FriendsScreen() {
   const friends = useFriends();
   const [refreshing, setRefreshing] = useState(false);
   const list = friends.data ?? [];
+  const listRef = useRef<FlatList<(typeof list)[number]>>(null);
+  useScrollToTop(listRef);
 
   const refresh = async () => {
     setRefreshing(true);
@@ -34,6 +36,7 @@ export default function FriendsScreen() {
   return (
     <SafeAreaView edges={['top']} style={[styles.flex, { backgroundColor: colors.background }]}>
       <FlatList
+        ref={listRef}
         data={list}
         keyExtractor={(f) => f.id}
         contentContainerStyle={[styles.content, { paddingBottom: tabInset }]}

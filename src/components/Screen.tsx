@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
-import { ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
+import { useScrollToTop } from 'expo-router';
+import { useRef, type ReactNode } from 'react';
+import { ScrollView, StyleSheet, View, type ScrollViewInstance, type ViewStyle } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
 import { useTheme } from '@/theme/ThemeProvider';
@@ -17,8 +18,12 @@ type Props = {
 /** Themed full-screen container with safe-area padding. */
 export function Screen({ children, scroll = false, edges = ['top'], contentStyle }: Props) {
   const { colors } = useTheme();
+  // On a tab, tapping that tab again scrolls back to the top. Elsewhere it never fires.
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  useScrollToTop(scrollRef);
   const content = scroll ? (
     <ScrollView
+      ref={scrollRef}
       contentContainerStyle={[styles.content, contentStyle]}
       keyboardShouldPersistTaps="handled"
       // iOS 26 headers and tab bars are translucent: start content below them and let it scroll under.

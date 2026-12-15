@@ -120,8 +120,8 @@ Two details carry the look (the type is deliberately plain; see Typography):
 
 ## Layout
 
-- **Screens.** Every tab opens with `TopBar`: the wordmark, plus an optional control on the right (the version chip on Settings, the light/dark toggle on You). Screens are padded with `spacing.lg`, and Settings sections sit `spacing.xxl` apart.
-- **Tab bar.** `FloatingTabBar` is a rounded tray floating over the page, so content scrolls behind it. On iOS 26+ it is Liquid Glass (`expo-glass-effect`); elsewhere it is the tray color at 88% opacity. The current tab sits in an accent pill as wide as the tab, so "Restaurants" fits. Tab screens pad their scroll content with `useTabBarInset()`. It is a custom JS tab bar (`expo-router/js-tabs`), and it hides while the Android keyboard is open.
+- **Screens.** Every tab opens with `TopBar`: the wordmark, plus an optional control on the right (the version chip on Settings, the light/dark toggle on You). Screens are padded with `spacing.lg`, and Settings sections sit `spacing.xxl` apart. Home's sections (Top 10, Recently reviewed, From your friends) sit 40 apart, with no dividers, because they're full rows of cards; the top bar and search sit `spacing.xl` above the Top 10, so they read as one opening block. Headings stay `spacing.md` above their content.
+- **Tab bar.** `FloatingTabBar` is a rounded tray floating over the page, so content scrolls behind it. On iOS 26+ it is Liquid Glass (`expo-glass-effect`); elsewhere it is the tray color at 88% opacity. The tray is 56 tall and only as wide as its tabs (60 each, so 308 for five), centred rather than edge to edge, and the tabs are icons only (Ionicons at 23, outline when idle, filled when chosen; user decision 2026-12-14). Each tab still has its name as its accessibility label, and holding a tab shows its name in an inverted-ink bubble above it (at the system text size; letting go doesn't switch tabs). The current tab sits in a 52×40 accent capsule, concentric with the tray; the whole tab stays the touch target. Tapping the tab you're on scrolls its screen back to the top (`useScrollToTop` on each tab's scroll view, and in `Screen`). Tab screens pad their scroll content with `useTabBarInset()`. It is a custom JS tab bar (`expo-router/js-tabs`), and it hides while the Android keyboard is open.
 
 ## Elevation & Depth
 
@@ -139,7 +139,8 @@ Two details carry the look (the type is deliberately plain; see Typography):
 ## Components
 
 - `RatingBadge`: the tilted score sticker; `showLabel` adds the band name.
-- `ReviewCard`: serif name, pin with city and visit date, the badge, three score bars (Food, Service, Atmosphere), the text, then the photo prints. The `compact` variant leads with a photo banner.
+- `ReviewCard`: serif name, pin with city and visit date, the badge, three score bars (Food, Service, Atmosphere), the text, then the photo prints. The `compact` variant (Home's Recently reviewed and From your friends rows) always leads with a 120 px banner: the first photo, or the restaurant's monogram on `surfaceRaised` when there's none, so every card in a row lines up. Its text is cut to two lines at 13/18 in `textSecondary`.
+- `PhotoCover`: a place's photo, or its monogram tile when there's no photo or it won't load. Shared by `WeeklyChart` and compact `ReviewCard`s.
 - `ProfileStats`: the ticket.
 - `ScoreLegend`: built from `RATING_BANDS`.
 - `AccentPreview`: a button, a chosen filter and a place tag drawn in the current accent, beside a fixed score. It is for looking only and can't be tapped.
