@@ -32,7 +32,8 @@ type Props = {
   onAuthorPress?: () => void;
   /**
    * A fixed-width preview for sideways rows: a photo banner (the restaurant's monogram when the
-   * review has no photo, so every card lines up) and the text cut to two quieter lines.
+   * review has no photo, so every card lines up) with the overall score on its corner, then the
+   * name alone, the author, place and date, and the three scores. It leaves out the text.
    */
   compact?: boolean;
 };
@@ -55,32 +56,85 @@ export function ReviewCard({
   const authorLink = onAuthorPress && author ? `View ${author.username}’s profile` : undefined;
   const showAuthorLine = !!restaurantName && !!author;
 
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={!onPress}
-      accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityHint={onPress ? (isMine && !restaurantName ? 'Edit your review' : 'Open') : undefined}
-      style={({ pressed }) => [
-        styles.card,
-        compact && styles.compact,
-        {
-          backgroundColor: pressed ? colors.surfaceRaised : colors.surface,
-          borderColor: isMine ? colors.accentText : colors.border,
-        },
-      ]}>
-      {/* Compact cards lead with the first photo, like a plate set down on the table. */}
-      {compact && (
-        <PhotoCover
-          key={review.photo_paths[0] ?? 'none'}
-          path={review.photo_paths[0]}
-          name={heading}
-          letterSize={36}
-          style={styles.banner}
-          accessibilityLabel={`Photo from this review of ${heading}`}
-        />
-      )}
+  const bars = (
+    <View style={styles.bars}>
+      <ScoreBar label="Food" value={review.food} />
+      <ScoreBar label="Service" value={review.service} />
+      <ScoreBar label="Atmosphere" value={review.atmosphere} />
+    </View>
+  );
 
+  const authorLine = showAuthorLine && (
+    <Pressable
+      onPress={onAuthorPress}
+      disabled={!onAuthorPress}
+      hitSlop={6}
+      accessibilityRole={authorLink ? 'link' : undefined}
+      accessibilityLabel={authorLink}
+      style={styles.authorRow}>
+      <Avatar uri={author.avatar_url} choice={author.avatar_choice} name={author.username} size={20} />
+      <AppText variant="caption" color="textSecondary" numberOfLines={1} style={styles.shrink}>
+        {author.username}
+      </AppText>
+    </Pressable>
+  );
+
+  const metaLine = (
+    <View style={styles.metaRow}>
+      {city ? <Ionicons name="location" size={13} color={colors.textMuted} /> : null}
+      <AppText variant="caption" color="textMuted" numberOfLines={1} style={styles.shrink}>
+        {city ? `${city} · ` : ''}Visited {formatVisitDate(review.visited_on)}
+      </AppText>
+    </View>
+  );
+
+  const cardProps = {
+    onPress,
+    disabled: !onPress,
+    accessibilityRole: onPress ? ('button' as const) : undefined,
+    accessibilityHint: onPress ? (isMine && !restaurantName ? 'Edit your review' : 'Open') : undefined,
+    style: ({ pressed }: { pressed: boolean }) => [
+      styles.card,
+      compact && styles.compact,
+      {
+        backgroundColor: pressed ? colors.surfaceRaised : colors.surface,
+        // Your own reviews are outlined in the accent.
+        borderColor: isMine ? colors.accentText : colors.border,
+      },
+    ],
+  };
+
+  // The preview in Home's rows: the photo with the overall score on its corner, like the Top 10's
+  // cards, then the name alone, who and where, and the three scores. No text.
+  if (compact) {
+    return (
+      <Pressable {...cardProps}>
+        <View style={styles.banner}>
+          <PhotoCover
+            key={review.photo_paths[0] ?? 'none'}
+            path={review.photo_paths[0]}
+            name={heading}
+            letterSize={36}
+            style={styles.bannerPhoto}
+            accessibilityLabel={`Photo from this review of ${heading}`}
+          />
+          <RatingBadge value={review.overall} size="ml" style={styles.bannerBadge} />
+        </View>
+        {/* Name, who and where read as one block, apart from the photo and the scores. */}
+        <View style={styles.details}>
+          <AppText variant="subheading" numberOfLines={1} accessibilityRole="header">
+            {heading}
+          </AppText>
+          {authorLine}
+          {metaLine}
+        </View>
+        {bars}
+      </Pressable>
+    );
+  }
+
+  return (
+    <Pressable {...cardProps}>
       <View style={styles.header}>
         {headingIsAuthor &&
           (authorLink ? (
@@ -111,46 +165,17 @@ export function ReviewCard({
             )}
           </View>
 
-          {showAuthorLine && (
-            <Pressable
-              onPress={onAuthorPress}
-              disabled={!onAuthorPress}
-              hitSlop={6}
-              accessibilityRole={authorLink ? 'link' : undefined}
-              accessibilityLabel={authorLink}
-              style={styles.authorRow}>
-              <Avatar uri={author.avatar_url} choice={author.avatar_choice} name={author.username} size={20} />
-              <AppText variant="caption" color="textSecondary" numberOfLines={1} style={styles.shrink}>
-                {author.username}
-              </AppText>
-            </Pressable>
-          )}
-
-          <View style={styles.metaRow}>
-            {city ? <Ionicons name="location" size={13} color={colors.textMuted} /> : null}
-            <AppText variant="caption" color="textMuted" numberOfLines={1} style={styles.shrink}>
-              {city ? `${city} · ` : ''}Visited {formatVisitDate(review.visited_on)}
-            </AppText>
-          </View>
+          {authorLine}
+          {metaLine}
         </View>
         <RatingBadge value={review.overall} size="md" showLabel style={styles.badge} />
       </View>
 
-      <View style={styles.bars}>
-        <ScoreBar label="Food" value={review.food} />
-        <ScoreBar label="Service" value={review.service} />
-        <ScoreBar label="Atmosphere" value={review.atmosphere} />
-      </View>
+      {bars}
 
-      {review.body && (
-        <AppText
-          style={compact ? [styles.preview, { color: colors.textSecondary }] : styles.body}
-          numberOfLines={compact ? 2 : undefined}>
-          {review.body}
-        </AppText>
-      )}
+      {review.body && <AppText style={styles.body}>{review.body}</AppText>}
 
-      {!compact && <PhotoStrip paths={review.photo_paths} caption={heading} size={88} tilted />}
+      <PhotoStrip paths={review.photo_paths} caption={heading} size={88} tilted />
     </Pressable>
   );
 }
@@ -181,11 +206,14 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   compact: { width: COMPACT_REVIEW_WIDTH, overflow: 'hidden' },
+  // Bleeds to the card's edges at the top; the card clips its corners.
   banner: {
-    height: 120,
     marginTop: -(spacing.md + 2),
     marginHorizontal: -(spacing.md + 2),
   },
+  bannerPhoto: { width: '100%', height: 120 },
+  bannerBadge: { position: 'absolute', right: spacing.sm + 2, top: spacing.sm + 2 },
+  details: { gap: 3 },
   header: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
   flex: { flex: 1, gap: 3 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
@@ -203,5 +231,4 @@ const styles = StyleSheet.create({
   track: { height: 5, borderRadius: radius.pill, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: radius.pill },
   body: { lineHeight: 22 },
-  preview: { fontSize: 13, lineHeight: 18 },
 });

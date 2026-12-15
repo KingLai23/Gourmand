@@ -13,6 +13,12 @@ Where a change can go live:
 
 ## 2026-12-14
 
+- **Not on phones yet: simpler review previews on Home** (branch `simpler-review-previews`, merged
+  to `main`). In Recently reviewed and From your friends, each card now shows the photo with the
+  overall score on its corner, then the restaurant name on its own line (no "You" tag; your own
+  reviews keep their accent outline), who reviewed it, the city and visit date, and the Food,
+  Service and Atmosphere scores. The review text is gone. JavaScript only, so an app update brings
+  it; not yet checked on a phone.
 - **Database:** profile pictures people can pick. New column `profiles.avatar_choice`, which holds
   one of the app's 8 food characters (`tomato`, `dumpling`, `avocado`, `onigiri`, `egg`, `pizza`,
   `mushroom`, `boba`) or null for the Google photo; a check constraint rejects anything else.

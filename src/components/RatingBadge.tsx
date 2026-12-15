@@ -8,7 +8,7 @@ import { formatRating, ratingColor, ratingLabel } from '@/utils/rating';
 
 type Props = {
   value: number | null | undefined;
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'sm' | 'md' | 'ml' | 'lg';
   /** Show the score's band name ("Solid pick") under the number. */
   showLabel?: boolean;
   /** Degrees to turn the badge, like a sticker slapped on. Defaults to a slight tilt from md up. */
@@ -20,6 +20,8 @@ type Props = {
 const sizes = {
   sm: { fontSize: 13, lineHeight: 17, paddingH: 7, paddingV: 2, radius: 8, lip: 2 },
   md: { fontSize: 17, lineHeight: 22, paddingH: 9, paddingV: 3, radius: 10, lip: 3 },
+  // Between md and lg: the score on the photo of Home's review previews.
+  ml: { fontSize: 20, lineHeight: 26, paddingH: 10, paddingV: 3, radius: 11, lip: 3 },
   lg: { fontSize: 24, lineHeight: 30, paddingH: 12, paddingV: 3, radius: 12, lip: 3 },
 };
 

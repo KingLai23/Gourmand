@@ -139,7 +139,7 @@ Two details carry the look (the type is deliberately plain; see Typography):
 ## Components
 
 - `RatingBadge`: the tilted score sticker; `showLabel` adds the band name.
-- `ReviewCard`: serif name, pin with city and visit date, the badge, three score bars (Food, Service, Atmosphere), the text, then the photo prints. The `compact` variant (Home's Recently reviewed and From your friends rows) always leads with a 120 px banner: the first photo, or the restaurant's monogram on `surfaceRaised` when there's none, so every card in a row lines up. Its text is cut to two lines at 13/18 in `textSecondary`.
+- `ReviewCard`: serif name, pin with city and visit date, the badge, three score bars (Food, Service, Atmosphere), the text, then the photo prints. The `compact` variant (Home's Recently reviewed and From your friends rows) always leads with a 120 px banner: the first photo, or the restaurant's monogram on `surfaceRaised` when there's none, so every card in a row lines up. The overall score sits on the banner's top-right corner (a tilted `ml` sticker, 20 pt, between `md` and `lg`; no band name), like the Top 10's cards. Under it, one block: the restaurant name alone on one line (no "You" tag; your own cards keep the accent outline), the author, then city and visit date. Then the three score bars. It shows no review text (user decision, 2026-12-14).
 - `PhotoCover`: a place's photo, or its monogram tile when there's no photo or it won't load. Shared by `WeeklyChart` and compact `ReviewCard`s.
 - `ProfileStats`: the ticket.
 - `ScoreLegend`: built from `RATING_BANDS`.
