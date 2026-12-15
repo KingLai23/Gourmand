@@ -13,16 +13,23 @@ Where a change can go live:
 
 ## 2026-12-15
 
+- **App update (Android):** update group `e95b2c81` on the `preview` channel, for runtime `64a8671e`,
+  from `main` at `6aa5688`. It brings the restaurant search changes below to the form (nearby
+  matches first, nearest first, distances, "Use my location"), the profile pictures, the slimmer tab
+  bar and tidier Home, and the simpler review previews.
 - **Edge Function:** `places` keeps restaurant search local and food-only. With a known area it
   only returns places within 50 km, with their distance; it drops non-food suggestions such as
   supermarkets; it saves a chosen place only if Google lists it as a food or drink place; and it no
-  longer retries autocomplete without the food filter. Deployed from `main` (this commit's code);
+  longer retries autocomplete without the food filter. Deployed with the code of `main` at `6aa5688`;
   see docs/ARCHITECTURE.md.
 
 ## 2026-12-14
 
-- **Not on phones yet: simpler review previews on Home** (branch `simpler-review-previews`, merged
-  to `main`). In Recently reviewed and From your friends, each card now shows the photo with the
+- **App update (Android):** update group `6f338b07` on the `preview` channel, for runtime `64a8671e`,
+  from `main` at `62548e5`. It replaces every system popup with the app's own dialogs and the "Add a
+  photo" sheet (reviewed on iPhone by KingLai23).
+- **Simpler review previews on Home** (branch `simpler-review-previews`, merged to `main`; on
+  Android phones since app update `e95b2c81`). In Recently reviewed and From your friends, each card now shows the photo with the
   overall score on its corner, then the restaurant name on its own line (no "You" tag; your own
   reviews keep their accent outline), who reviewed it, the city and visit date, and the Food,
   Service and Atmosphere scores. The review text is gone. JavaScript only, so an app update brings
@@ -34,12 +41,13 @@ Where a change can go live:
   can upload a picture. Migration `20261215010000_avatar_choice`. Checked on the live database: the
   column, the allowed names and the privileges are as intended. Apps already installed don't use it,
   so nothing changed for them.
-- **Not on phones yet: choosing a profile picture** (branch `profile-pictures`, merged to `main`).
+- **Choosing a profile picture** (branch `profile-pictures`, merged to `main`; on Android phones
+  since app update `e95b2c81`, checked in Expo Go on a Pixel 7).
   Tap your picture on You to pick one of 8 food
   characters, or keep your Google photo. Needs the database change above, which is live. JavaScript
   only (the pictures are SVGs drawn by expo-image), so an app update brings it.
-- **Not on phones yet: a slimmer tab bar and tidier Home** (branch `tab-bar-and-home-cards`, merged
-  to `main`). JavaScript only, so an app update (`npm run update:preview`) brings it; not yet checked
+- **A slimmer tab bar and tidier Home** (branch `tab-bar-and-home-cards`, merged to `main`; on
+  Android phones since app update `e95b2c81`). JavaScript only, so an app update (`npm run update:preview`) brings it; not yet checked
   on a phone. What it changes:
   - **Tab bar:** icons only, a little thinner, and only as wide as its tabs instead of edge to edge.
     The current tab sits in a small accent capsule. Holding a tab shows its name above it, and
@@ -94,7 +102,8 @@ Where a change can go live:
   point) and `locate` (an address's name and position); `autocomplete` can prefer results near a
   point and can search addresses as well as restaurants. The old actions work as before, so apps
   already installed were not affected.
-- **Not on phones yet: maps** (branch `feature/map-picker`, merged to `main`). It adds
+- **Maps** (branch `feature/map-picker`, merged to `main`; on Android phones since build
+  `81de69c2`). It adds
   react-native-maps, expo-location and expo-clipboard, which are native code. That means a new
   Android build, which in turn needs a Google Maps Android API key in `app.json`. It already
   works in Expo Go. What it adds:
