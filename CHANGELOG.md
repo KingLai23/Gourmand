@@ -13,6 +13,11 @@ Where a change can go live:
 
 ## 2026-12-15
 
+- **App update (Android):** update group `84bfcde8` on the `preview` channel, for runtime `64a8671e`,
+  from `main` at `c41f0c6`. On the Home and Restaurants maps, pins that would overlap become one
+  group sticker with a count (and the best score, when any place inside is reviewed). Tapping it
+  zooms in to about two blocks; places in one building fan out in a ring instead. Checked in Expo
+  Go on Android in dark mode along Yonge St at North York Centre.
 - **App update (Android):** update group `940a3351` on the `preview` channel, for runtime `64a8671e`,
   from `main` at `969717a`. On the Home and Restaurants maps each search spreads up to 20 unreviewed
   places, best known first, across the area on screen (using the `places` function deployed below),
