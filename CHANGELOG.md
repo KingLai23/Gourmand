@@ -11,8 +11,46 @@ Where a change can go live:
 - **App build:** a new build with `npm run build:android` (needed for native changes).
 - **Dashboard:** a setting changed by hand in Supabase, Google Cloud or Expo.
 
+## 2026-12-16
+
+- **Database:** six more profile pictures: `croissant`, `taco`, `donut`, `ramen`, `icecream` and
+  `lemon` join the 8 allowed by the `profiles.avatar_choice` check, 14 in all. Nothing else changes;
+  nobody can upload a picture. Migration `20261216040000_more_avatars`. Checked on the live
+  database: the check lists all 14 names.
+- **Not on phones yet: the watchlist and app polish** (branch `watchlist`, merged to `main` at
+  `663ce80`). It adds `expo-blur`, a native module, so it needs a new app build
+  (`npm run build:android`); an app update alone won't reach the installed build (runtime
+  `64a8671e`). Not checked on a phone.
+  - A watchlist of up to 10 places on You, added from search or the map (opening with the map
+    closed), or with Watch on a restaurant page; tapping an added place again in the search removes it.
+    Home's "From your watchlist" shows every review of them, yours included. Links to it glide You
+    to the section.
+  - Mutual friends' watchlists on their profiles, view only, or "hasn't added any places yet".
+  - Settings moves off the tab bar to a gear on You (replacing the light/dark toggle). The tab bar
+    has labels, a tinted capsule that slides between tabs, and a blurred tray.
+  - A fade at the top of scrolling screens; the Map button is an on/off toggle; the "Search near"
+    sheet no longer clips and can be swiped closed; the review picker opens with the map closed.
+  - On the review form, even spacing in the rating cards and the visit date as a quiet row
+    ("Today", "Yesterday"), with a calendar sheet on iOS.
+  - Six more profile pictures (live in the database above); the picker keeps its size and scrolls.
+
 ## 2026-12-15
 
+- **Database:** the watchlist. New table `watchlist` (up to 10 places per person, enforced by a
+  trigger; you can read, add and remove only your own rows) and function `watchlist_reviews()`,
+  for Home. Migration `20261216000000_watchlist`. Checked on the live database: row security on,
+  signed-out users can't read it or call the function, and signed-in users can add only a
+  restaurant id.
+- **Database:** mutual friends can read each other's watchlists. A new rule on `watchlist` uses
+  `private.is_mutual_friend()`, in a schema the app's API doesn't serve. Migration
+  `20261216010000_mutual_friend_watchlists`. Checked on the live database and through the API:
+  signed-out users can't call the helper, and the API refuses the `private` schema.
+- **Database:** function `are_mutual_friends(other)`, so a friend's profile can say their
+  watchlist is empty only when you've added each other. Signed-in users only. Migration
+  `20261216020000_are_mutual_friends`. Checked through the API: refused when signed out.
+- **Database:** `watchlist_reviews()` now includes your own reviews of the places on your
+  watchlist; still only your own list. Migration `20261216030000_watchlist_reviews_include_own`.
+  Checked on the live database.
 - **App update (Android):** update group `84bfcde8` on the `preview` channel, for runtime `64a8671e`,
   from `main` at `c41f0c6`. On the Home and Restaurants maps, pins that would overlap become one
   group sticker with a count (and the best score, when any place inside is reviewed). Tapping it
