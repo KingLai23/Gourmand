@@ -1,9 +1,9 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 
 import { supabase } from '@/lib/supabase';
 import type { Restaurant, RestaurantStats } from '@/types/models';
-import { roundPoint, type LatLng } from '@/utils/geo';
+import { roundPoint, type LatLng, type SearchedArea } from '@/utils/geo';
 
 /** `distanceMeters`: from the search's area; null when no area was sent. */
 export type PlaceSuggestion = {
@@ -113,7 +113,7 @@ export function useLocateArea() {
 /**
  * Up to 20 restaurants, cafés and bars around a point: by default within about 1.5 km, nearest
  * first; or within `radius` metres, best-known first. Each search is one Google call and counts
- * once toward the daily limits, so results are kept for 30 minutes on this phone.
+ * once toward the daily limits, so results are kept for an hour on this phone.
  */
 export function useNearbyPlaces(
   near: LatLng | null,
@@ -124,7 +124,9 @@ export function useNearbyPlaces(
   return useQuery({
     queryKey: ['places', 'nearby', point, meters ?? null, rank],
     enabled: point !== null,
-    staleTime: 30 * 60_000, // places don't move; don't pay for the same search twice
+    // Places don't move: a search's results stay fresh for as long as they're kept, so reopening
+    // the map on an area searched earlier never searches it again.
+    staleTime: 60 * 60_000,
     gcTime: 60 * 60_000,
     retry: false,
     queryFn: async () => {
@@ -149,6 +151,24 @@ export function useFoundNearbyPlaces(latest: NearbyPlace[] | undefined): NearbyP
     }
     return [...byId.values()];
   }, [queryClient, latest]);
+}
+
+/** The radius the places function searches when none is sent (NEARBY_RADIUS_M there). */
+const NEARBY_DEFAULT_RADIUS_M = 1500;
+
+/**
+ * Every nearby search this phone still holds results for (up to an hour), read from the query
+ * cache: the map uses it to skip offering "Search this area" where a search has already been run.
+ */
+export function searchedAreas(queryClient: QueryClient): SearchedArea[] {
+  return queryClient
+    .getQueryCache()
+    .findAll({ queryKey: ['places', 'nearby'] })
+    .filter((q) => q.state.data !== undefined)
+    .map((q) => {
+      const [, , center, meters] = q.queryKey as [string, string, LatLng, number | null, string];
+      return { center, radius: meters ?? NEARBY_DEFAULT_RADIUS_M };
+    });
 }
 
 /** Gourmand's scores for any of these Google places that have been reviewed, by Google place id. */

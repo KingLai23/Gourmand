@@ -95,3 +95,16 @@ export function movedFar(from: LatLng, to: Region): boolean {
   const spanM = to.latitudeDelta * 111_000;
   return distanceMeters(from, { lat: to.latitude, lng: to.longitude }) > Math.max(300, spanM * 0.25);
 }
+
+/** A nearby search that has been run: where, and how far around it. */
+export type SearchedArea = { center: LatLng; radius: number };
+
+/**
+ * Whether an earlier search already covers what the map shows: one centred close enough that
+ * `movedFar` wouldn't offer a new search, and wide enough for this zoom (at least half the radius a
+ * search here would use). Zooming well out past a search offers a wider one.
+ */
+export function isSearched(view: Region, searches: SearchedArea[]): boolean {
+  const needed = searchRadiusFor(view) / 2;
+  return searches.some((s) => s.radius >= needed && !movedFar(s.center, view));
+}

@@ -12,7 +12,7 @@ export const WATCHLIST_FULL_MESSAGE = 'Your watchlist is full. Remove a place to
 
 /** A place on the signed-in user's watchlist, with its Gourmand scores when it has been reviewed. */
 export type WatchedPlace = {
-  restaurant: Pick<Restaurant, 'id' | 'name' | 'city' | 'google_place_id'>;
+  restaurant: Pick<Restaurant, 'id' | 'name' | 'city' | 'google_place_id' | 'address' | 'lat' | 'lng'>;
   stats: Pick<RestaurantStats, 'avg_overall' | 'cover_photo_path' | 'review_count'> | null;
   addedAt: string;
 };
@@ -40,7 +40,7 @@ function invalidateAfterChange(queryClient: QueryClient) {
 async function fetchWatchlist(userId: string): Promise<WatchedPlace[]> {
   const { data, error } = await supabase
     .from('watchlist')
-    .select('created_at, restaurant:restaurants(id, name, city, google_place_id)')
+    .select('created_at, restaurant:restaurants(id, name, city, google_place_id, address, lat, lng)')
     .eq('user_id', userId)
     .order('created_at', { ascending: false })
     .limit(WATCHLIST_LIMIT);

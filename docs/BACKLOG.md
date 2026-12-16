@@ -173,8 +173,8 @@ Already correct, no action needed:
   (basic tier, 10,000 free a month, then $5 per 1,000), asked only for the card someone taps, through
   the `places` function with its own daily limit; needs the Routes API enabled on the Google Cloud
   project. Part of the map redesign in the maps and navigation UX brief for KingLai23.
-- **7.5 A shared cache for nearby searches.** (M) Today each phone keeps its own results for 30
-  minutes, so friends exploring the same area each use searches (30 a day each, 150 for everyone).
+- **7.5 A shared cache for nearby searches.** (M) Today each phone keeps its own results for an
+  hour, so friends exploring the same area each use searches (30 a day each, 150 for everyone).
   Saving each search's results on the server, by area, for about a week would make repeat searches
   of popular areas free for everyone. First check Google's Places terms on what may be stored and
   for how long (place IDs can be kept; coordinates, names and addresses have limits); it may have to

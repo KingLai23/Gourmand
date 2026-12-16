@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -16,17 +17,19 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 
 import {
   isLimitError,
+  searchedAreas,
   useFoundNearbyPlaces,
   useNearbyPlaces,
   useSelectPlace,
   type NearbyPlace,
 } from '@/api/places';
+import { useWatchlist } from '@/api/watchlist';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { RatingBadge } from '@/components/RatingBadge';
 import { GroupMarker, ScoreMarker } from '@/components/map/ScoreMarker';
 import { MAP_CONTROL_SIZE, ThemedMap } from '@/components/map/ThemedMap';
-import { setMapArea, useMapArea } from '@/hooks/useMapArea';
+import { setMapArea, useMapArea, type MapArea } from '@/hooks/useMapArea';
 import { getCurrentPoint } from '@/lib/location';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/tokens';
@@ -35,6 +38,7 @@ import {
   distanceMeters,
   formatDistance,
   inRegion,
+  isSearched,
   movedFar,
   regionAround,
   regionFitting,
@@ -92,7 +96,10 @@ export function RestaurantsMap({
 }: Props) {
   const { colors } = useTheme();
   const { width } = useWindowDimensions();
+  const queryClient = useQueryClient();
   const area = useMapArea();
+  // Where this map was when it last closed, if the area hasn't changed since.
+  const [memory] = useState(() => (remembered[variant]?.area === area ? remembered[variant] : undefined));
   const mapRef = useRef<MapView>(null);
   const listRef = useRef<FlatList<Located>>(null);
   const [region, setRegion] = useState<Region | null>(null);
@@ -102,7 +109,9 @@ export function RestaurantsMap({
   // Unreviewed places come from nearby searches, each one Google call returning up to 20 places,
   // best-known first, across the area on screen: the chosen area when it's picked, then wherever the
   // user taps "Search this area". Pins from earlier searches stay.
-  const [nearbySearch, setNearbySearch] = useState<NearbySearch | null>(area && searchAround(area));
+  const [nearbySearch, setNearbySearch] = useState<NearbySearch | null>(
+    memory ? memory.search : area && searchAround(area),
+  );
   const [pickedPlaceId, setPickedPlaceId] = useState<string | null>(null);
   const [areaSeen, setAreaSeen] = useState(area);
   if (area !== areaSeen) {
@@ -117,11 +126,33 @@ export function RestaurantsMap({
     rank: 'popularity',
   });
   const found = useFoundNearbyPlaces(nearby.data);
+  const watchlist = useWatchlist().data;
+  // Watched places get a ribbon, matched by restaurant id (reviewed pins) or Google place id (the rest).
+  const watched = useMemo(
+    () =>
+      new Set(
+        (watchlist ?? []).flatMap((w) =>
+          w.restaurant.google_place_id ? [w.restaurant.id, w.restaurant.google_place_id] : [w.restaurant.id],
+        ),
+      ),
+    [watchlist],
+  );
   const unreviewed = useMemo(() => {
     if (!showUnreviewed) return [];
     const reviewed = new Set(places.map((p) => p.google_place_id));
-    return found.filter((p) => !reviewed.has(p.placeId));
-  }, [showUnreviewed, places, found]);
+    // A watched place nobody has reviewed shows without needing a search: you chose it.
+    const watchedNew = (watchlist ?? []).flatMap(({ restaurant: r, stats }): NearbyPlace[] =>
+      !stats && r.google_place_id && r.lat != null && r.lng != null
+        ? [{ placeId: r.google_place_id, name: r.name, address: r.address, lat: r.lat, lng: r.lng }]
+        : [],
+    );
+    const seen = new Set<string>();
+    return [...watchedNew, ...found].filter((p) => {
+      if (reviewed.has(p.placeId) || seen.has(p.placeId)) return false;
+      seen.add(p.placeId);
+      return true;
+    });
+  }, [showUnreviewed, places, found, watchlist]);
 
   // The first time a map opens with no area chosen, centre on the user (asking once for location).
   // If they say no, the map fits the restaurants instead.
@@ -147,7 +178,13 @@ export function RestaurantsMap({
   }, [area]);
 
   // The map reads this only when it mounts, which waits until the location and the data are known.
-  const initialRegion = area ? regionAround(area, 3) : (regionFitting(places) ?? FALLBACK_REGION);
+  const initialRegion =
+    memory?.region ?? (area ? regionAround(area, 3) : (regionFitting(places) ?? FALLBACK_REGION));
+
+  // Remember the view and the last search, so leaving the map and coming back returns here.
+  useEffect(() => {
+    if (region) remembered[variant] = { area, region, search: nearbySearch };
+  }, [variant, area, region, nearbySearch]);
 
   const inView = useMemo(() => {
     if (!region) return places;
@@ -212,7 +249,8 @@ export function RestaurantsMap({
           point={point}
           score={p.avg_overall}
           selected={p.id === selectedId}
-          accessibilityLabel={`${p.name}, rated ${p.avg_overall?.toFixed(1) ?? 'not rated'}${p.id === selectedId ? ', selected' : ''}`}
+          watched={watched.has(p.id)}
+          accessibilityLabel={`${p.name}, rated ${p.avg_overall?.toFixed(1) ?? 'not rated'}${watched.has(p.id) ? ', on your watchlist' : ''}${p.id === selectedId ? ', selected' : ''}`}
           onPress={() => select(p, 'pin')}
         />
       );
@@ -226,7 +264,8 @@ export function RestaurantsMap({
         score={null}
         selected={isPicked}
         label={isPicked ? p.name : undefined}
-        accessibilityLabel={`${p.name}, not reviewed yet${isPicked ? ', selected' : ''}`}
+        watched={watched.has(p.placeId)}
+        accessibilityLabel={`${p.name}, not reviewed yet${watched.has(p.placeId) ? ', on your watchlist' : ''}${isPicked ? ', selected' : ''}`}
         onPress={() => {
           setSelectedId(null);
           setPickedPlaceId(p.placeId);
@@ -240,6 +279,9 @@ export function RestaurantsMap({
   const picked = unreviewed.find((p) => p.placeId === pickedPlaceId) ?? null;
   const origin: LatLng | null = area?.kind === 'me' ? area : null;
   const movedAway = !!region && (!nearbySearch || movedFar(nearbySearch.center, region));
+  // Any search this phone still holds results for counts, not just the latest, so going back to an
+  // area searched earlier doesn't spend another search.
+  const unsearched = !!region && !isSearched(region, searchedAreas(queryClient));
   // The one control for unreviewed places, under the top row: what the last search is doing, or
   // the button for a new one.
   const searchState: SearchState | null = !showUnreviewed
@@ -248,10 +290,10 @@ export function RestaurantsMap({
       ? 'searching'
       : nearby.isError && isLimitError(nearby.error)
         ? 'limit'
-        : movedAway
-          ? 'offer'
-          : nearby.isError
-            ? 'failed'
+        : nearby.isError && !movedAway
+          ? 'failed'
+          : unsearched
+            ? 'offer'
             : null;
 
   const searchHere = () => {
@@ -370,13 +412,17 @@ export function RestaurantsMap({
         {groups.map((g) => {
           if (g.members.length === 1) return pinMarker(g.members[0]);
           const reviewedCount = g.members.filter((m) => m.kind === 'reviewed').length;
+          const watchedCount = g.members.filter((m) =>
+            watched.has(m.kind === 'reviewed' ? m.place.id : m.place.placeId),
+          ).length;
           return (
             <GroupMarker
               key={`group-${g.key}`}
               point={g}
               count={g.members.length}
               best={g.best}
-              accessibilityLabel={`${g.members.length} places here${reviewedCount ? `, ${reviewedCount} reviewed, best ${g.best?.toFixed(1)}` : ''}. ${isStacked(g) ? 'Show them all.' : 'Zoom in.'}`}
+              watched={watchedCount > 0}
+              accessibilityLabel={`${g.members.length} places here${reviewedCount ? `, ${reviewedCount} reviewed, best ${g.best?.toFixed(1)}` : ''}${watchedCount ? `, ${watchedCount} on your watchlist` : ''}. ${isStacked(g) ? 'Show them all.' : 'Zoom in.'}`}
               onPress={() => openGroup(g)}
             />
           );
@@ -435,6 +481,13 @@ export function RestaurantsMap({
 }
 
 type NearbySearch = { center: LatLng; radius: number };
+
+/**
+ * Each map's last view and search, for the app session: the Home and Restaurants maps close when
+ * you switch to the list or leave the tab, and reopen where they were unless the area has changed.
+ */
+const remembered: Partial<Record<Props['variant'], { area: MapArea | null; region: Region; search: NearbySearch | null }>> =
+  {};
 
 /** The search that covers the map as it first opens on an area. */
 const searchAround = (center: LatLng): NearbySearch => ({ center, radius: searchRadiusFor(regionAround(center, 3)) });

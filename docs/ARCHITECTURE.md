@@ -132,9 +132,10 @@ Google. A refused call never reaches Google and costs nothing.
 - **What one call is:** one request to Google, counted once whatever it returns. One `nearby`
   call is one search and brings back up to 20 places, so 30 a day is 30 searches (up to about 600
   places), not 30 restaurants.
-- **What the app reuses:** each phone keeps a nearby search's results for 30 minutes (matched to
+- **What the app reuses:** each phone keeps a nearby search's results for an hour (matched to
   the centre rounded to about 100 m and the radius to 100 m), so searching the same spot again in
-  that time costs nothing. Nothing is kept once the app closes, and nothing is shared between
+  that time costs nothing. The map doesn't offer "Search this area" over a view an earlier search
+  still covers (`isSearched`), and each map reopens where it was left with its last search. Nothing is kept once the app closes, and nothing is shared between
   people: two people searching the same street each use a search. A shared cache is backlog 7.5.
 - **Per user** stops one person or script from hammering the function. Normal use is far below:
   one place search is a handful of autocompletes, one review one `details`.

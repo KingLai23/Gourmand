@@ -7,10 +7,41 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { AppText } from '@/components/AppText';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/tokens';
+import { deepen } from '@/utils/color';
 import { formatRating, ratingColor } from '@/utils/rating';
 import type { LatLng } from '@/utils/geo';
 
 const INK = '#17110F'; // badge text stays dark on every band colour, as on RatingBadge
+
+/**
+ * Room around a watched pin for its ribbon, which pokes out of the sticker's top-right corner.
+ * Markers are drawn as snapshots that cut off anything outside their box, so the box grows instead;
+ * the sides grow evenly to keep the tail on the place's spot.
+ */
+const RIBBON_ROOM = 8;
+const RIBBON_SIZE = 17;
+
+/**
+ * The watchlist's bookmark on a pin's top-right corner: a solid accent disc with the bookmark in
+ * `onAccent`, ringed in a darker accent that is thicker underneath, the sticker edge buttons and
+ * badges sit on. It sits beside the score, never changing its band colour.
+ */
+function Ribbon() {
+  const { colors } = useTheme();
+  return (
+    <View
+      style={[
+        styles.ribbon,
+        {
+          backgroundColor: colors.accent,
+          borderColor: deepen(colors.accent, 0.3),
+        },
+      ]}
+      pointerEvents="none">
+      <Ionicons name="bookmark" size={9} color={colors.onAccent} />
+    </View>
+  );
+}
 
 type Props = {
   point: LatLng;
@@ -19,6 +50,8 @@ type Props = {
   selected?: boolean;
   /** A name tag under the selected pin. */
   label?: string;
+  /** On the user's watchlist: a bookmark ribbon in the corner. */
+  watched?: boolean;
   accessibilityLabel: string;
   onPress: () => void;
 };
@@ -43,9 +76,17 @@ function useTrackedLook(look: string): boolean {
 }
 
 /** A map pin that is a little score sticker with a tail, coloured by the rating bands. */
-export function ScoreMarker({ point, score, selected = false, label, accessibilityLabel, onPress }: Props) {
+export function ScoreMarker({
+  point,
+  score,
+  selected = false,
+  label,
+  watched = false,
+  accessibilityLabel,
+  onPress,
+}: Props) {
   const { colors } = useTheme();
-  const tracking = useTrackedLook(`${selected}|${score}|${label}|${colors.surface}`);
+  const tracking = useTrackedLook(`${selected}|${score}|${label}|${watched}|${colors.surface}|${colors.accent}`);
 
   const scored = score != null;
   const fill = scored ? ratingColor(score) : selected ? colors.accent : colors.surface;
@@ -56,9 +97,10 @@ export function ScoreMarker({ point, score, selected = false, label, accessibili
   return (
     <Marker
       coordinate={{ latitude: point.lat, longitude: point.lng }}
-      anchor={{ x: 0.5, y: label ? 0.62 : 1 }}
+      anchor={{ x: 0.5, y: label ? (watched ? 0.67 : 0.62) : 1 }}
       tracksViewChanges={tracking}
-      zIndex={selected ? 10 : scored ? Math.round(score * 10) / 10 : 0}
+      // Selected on top, then watched places, then by score, so a neighbour can't cover either.
+      zIndex={selected ? 40 : (watched ? 11 : 0) + (scored ? Math.round(score * 10) / 10 : 0)}
       onPress={(e) => {
         e.stopPropagation();
         Haptics.selectionAsync().catch(() => {});
@@ -66,33 +108,37 @@ export function ScoreMarker({ point, score, selected = false, label, accessibili
       }}
       accessibilityLabel={accessibilityLabel}>
       <View style={styles.wrap}>
-        <View
-          style={[
-            styles.badge,
-            big && styles.badgeBig,
-            {
-              backgroundColor: fill,
-              borderColor: ring,
-              borderWidth: big ? 3 : 2,
-            },
-          ]}>
-          {scored ? (
-            <AppText style={[big ? styles.scoreBig : styles.score, { color: ink }]}>{formatRating(score)}</AppText>
-          ) : (
-            <Ionicons name="restaurant" size={big ? 15 : 12} color={ink} />
-          )}
+        {/* The sticker and its tail, with the ribbon on the sticker's corner whatever the name tag's width. */}
+        <View style={[styles.sticker, watched && styles.roomForRibbon]}>
+          <View
+            style={[
+              styles.badge,
+              big && styles.badgeBig,
+              {
+                backgroundColor: fill,
+                borderColor: ring,
+                borderWidth: big ? 3 : 2,
+              },
+            ]}>
+            {scored ? (
+              <AppText style={[big ? styles.scoreBig : styles.score, { color: ink }]}>{formatRating(score)}</AppText>
+            ) : (
+              <Ionicons name="restaurant" size={big ? 15 : 12} color={ink} />
+            )}
+          </View>
+          <View
+            style={[
+              styles.tail,
+              {
+                backgroundColor: fill,
+                borderColor: ring,
+                borderRightWidth: big ? 3 : 2,
+                borderBottomWidth: big ? 3 : 2,
+              },
+            ]}
+          />
+          {watched && <Ribbon />}
         </View>
-        <View
-          style={[
-            styles.tail,
-            {
-              backgroundColor: fill,
-              borderColor: ring,
-              borderRightWidth: big ? 3 : 2,
-              borderBottomWidth: big ? 3 : 2,
-            },
-          ]}
-        />
         {label && (
           <View style={[styles.tag, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <AppText numberOfLines={1} style={[styles.tagText, { color: colors.text }]}>
@@ -111,6 +157,8 @@ type GroupProps = {
   count: number;
   /** The best score among them; null when none is reviewed. */
   best: number | null;
+  /** Holds a place on the user's watchlist: the same ribbon as a watched pin. */
+  watched?: boolean;
   accessibilityLabel: string;
   onPress: () => void;
 };
@@ -120,9 +168,9 @@ type GroupProps = {
  * it, so it reads as a stack. It shows how many places it holds and, when any is reviewed, the best
  * score in its band colour, so a good place never hides inside a plain bubble.
  */
-export function GroupMarker({ point, count, best, accessibilityLabel, onPress }: GroupProps) {
+export function GroupMarker({ point, count, best, watched = false, accessibilityLabel, onPress }: GroupProps) {
   const { colors } = useTheme();
-  const tracking = useTrackedLook(`${count}|${best}|${colors.surface}`);
+  const tracking = useTrackedLook(`${count}|${best}|${watched}|${colors.surface}|${colors.accent}`);
   return (
     <Marker
       coordinate={{ latitude: point.lat, longitude: point.lng }}
@@ -135,9 +183,16 @@ export function GroupMarker({ point, count, best, accessibilityLabel, onPress }:
         onPress();
       }}
       accessibilityLabel={accessibilityLabel}>
-      <View style={styles.groupWrap}>
+      <View style={[styles.groupWrap, watched && styles.roomForRibbon]}>
         <View
-          style={[styles.groupBack, { backgroundColor: colors.surfaceRaised, borderColor: colors.border }]}
+          style={[
+            styles.groupBack,
+            watched && styles.groupBackWatched,
+            {
+              backgroundColor: colors.surfaceRaised,
+              borderColor: colors.border,
+            },
+          ]}
         />
         <View style={[styles.group, { backgroundColor: colors.surface, borderColor: colors.text }]}>
           {best != null ? (
@@ -153,9 +208,15 @@ export function GroupMarker({ point, count, best, accessibilityLabel, onPress }:
           style={[
             styles.tail,
             styles.groupTail,
-            { backgroundColor: colors.surface, borderColor: colors.text, borderRightWidth: 2, borderBottomWidth: 2 },
+            {
+              backgroundColor: colors.surface,
+              borderColor: colors.text,
+              borderRightWidth: 2,
+              borderBottomWidth: 2,
+            },
           ]}
         />
+        {watched && <Ribbon />}
       </View>
     </Marker>
   );
@@ -163,6 +224,7 @@ export function GroupMarker({ point, count, best, accessibilityLabel, onPress }:
 
 const styles = StyleSheet.create({
   wrap: { alignItems: 'center', paddingBottom: 1 },
+  sticker: { alignItems: 'center' },
   badge: {
     minWidth: 24,
     height: 24,
@@ -196,7 +258,12 @@ const styles = StyleSheet.create({
   tagText: { fontFamily: fonts.semibold, fontSize: 11, lineHeight: 15 },
   // Room above and to the right for the sticker peeking out behind.
   // Even side padding keeps the tail on the pin's spot; the back sticker peeks out top right.
-  groupWrap: { alignItems: 'center', paddingTop: 4, paddingHorizontal: 4, paddingBottom: 1 },
+  groupWrap: {
+    alignItems: 'center',
+    paddingTop: 4,
+    paddingHorizontal: 4,
+    paddingBottom: 1,
+  },
   groupBack: {
     position: 'absolute',
     top: 0,
@@ -214,8 +281,38 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     overflow: 'hidden',
   },
-  groupScore: { alignSelf: 'stretch', justifyContent: 'center', paddingHorizontal: 5 },
+  groupScore: {
+    alignSelf: 'stretch',
+    justifyContent: 'center',
+    paddingHorizontal: 5,
+  },
   groupIcon: { marginLeft: 7 },
-  groupCount: { fontFamily: fonts.bold, fontSize: 13, lineHeight: 17, paddingLeft: 5, paddingRight: 8 },
+  groupCount: {
+    fontFamily: fonts.bold,
+    fontSize: 13,
+    lineHeight: 17,
+    paddingLeft: 5,
+    paddingRight: 8,
+  },
   groupTail: { marginTop: -6 },
+  roomForRibbon: { paddingTop: RIBBON_ROOM, paddingHorizontal: RIBBON_ROOM },
+  // The back sticker keeps its place relative to the front one when the box grows.
+  groupBackWatched: {
+    top: RIBBON_ROOM - 4,
+    left: RIBBON_ROOM + 4,
+    right: RIBBON_ROOM - 4,
+  },
+  // Centred on the front sticker's top-right corner, half above it.
+  ribbon: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    width: RIBBON_SIZE,
+    height: RIBBON_SIZE,
+    borderRadius: RIBBON_SIZE / 2,
+    borderWidth: 1.5,
+    borderBottomWidth: 2.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

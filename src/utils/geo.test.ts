@@ -2,6 +2,7 @@ import {
   distanceMeters,
   formatDistance,
   inRegion,
+  isSearched,
   movedFar,
   regionAround,
   regionFitting,
@@ -69,5 +70,30 @@ describe('regions', () => {
     // A view twice as tall as it is wide (1 km by 2 km) searches 750 m.
     const tall = regionAround(spadina, 2);
     expect(searchRadiusFor({ ...tall, longitudeDelta: tall.longitudeDelta / 2 })).toBeCloseTo(750, -1);
+  });
+});
+
+describe('isSearched', () => {
+  const view = regionAround(spadina, 3);
+  const here = { center: spadina, radius: searchRadiusFor(view) };
+
+  it('is false before any search', () => {
+    expect(isSearched(view, [])).toBe(false);
+  });
+
+  it('counts a search of this view, or one a short way off', () => {
+    expect(isSearched(view, [here])).toBe(true);
+    expect(isSearched(view, [{ ...here, center: { lat: spadina.lat + 0.004, lng: spadina.lng } }])).toBe(true); // ~440 m
+  });
+
+  it('ignores a search far from the view', () => {
+    expect(isSearched(view, [{ ...here, center: { lat: spadina.lat + 0.03, lng: spadina.lng } }])).toBe(false); // ~3.3 km
+  });
+
+  it('ignores a search much narrower than this zoom, and finds the one that fits among several', () => {
+    const narrow = { center: spadina, radius: here.radius / 3 };
+    expect(isSearched(view, [narrow])).toBe(false);
+    expect(isSearched(view, [narrow, here])).toBe(true);
+    expect(isSearched(regionAround(spadina, 1), [narrow])).toBe(true); // zoomed in to its size
   });
 });
