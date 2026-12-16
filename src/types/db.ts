@@ -269,6 +269,47 @@ export type Database = {
         }
         Relationships: []
       }
+      watchlist: {
+        Row: {
+          created_at: string
+          restaurant_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          restaurant_id: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          restaurant_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "watchlist_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurant_stats"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "watchlist_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "restaurants"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "watchlist_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       restaurant_stats: {
@@ -301,6 +342,7 @@ export type Database = {
       }
     }
     Functions: {
+      are_mutual_friends: { Args: { other: string }; Returns: boolean }
       avatar_url_ok: { Args: { url: string }; Returns: boolean }
       chart_week_start: { Args: { moment: string }; Returns: string }
       friend_reviews: {
@@ -344,6 +386,29 @@ export type Database = {
           p_user_limit: number
         }
         Returns: string
+      }
+      watchlist_reviews: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          atmosphere: number
+          body: string | null
+          created_at: string
+          food: number
+          id: string
+          overall: number
+          photo_paths: string[]
+          restaurant_id: string
+          service: number
+          updated_at: string
+          user_id: string
+          visited_on: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "reviews"
+          isOneToOne: false
+          isSetofReturn: true
+        }
       }
       weekly_top_rated: {
         Args: { max_rank?: number }

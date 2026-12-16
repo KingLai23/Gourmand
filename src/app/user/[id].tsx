@@ -6,6 +6,7 @@ import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from 
 import { friendKeys, useAddFriend, useFriends, useIsFriend, useRemoveFriend } from '@/api/friends';
 import { profileKeys, useProfile } from '@/api/profiles';
 import { reviewKeys, useUserReviews } from '@/api/reviews';
+import { watchlistKeys } from '@/api/watchlist';
 import { AppText } from '@/components/AppText';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
@@ -13,6 +14,7 @@ import { EmptyState } from '@/components/EmptyState';
 import { ProfileStats } from '@/components/ProfileStats';
 import { ReviewCard } from '@/components/ReviewCard';
 import { ReviewFilterControls } from '@/components/ReviewFilterControls';
+import { FriendWatchlist } from '@/components/WatchlistShelf';
 import { useDialog } from '@/hooks/useDialog';
 import { useAuth } from '@/lib/auth';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -25,7 +27,10 @@ import {
   type RestaurantReviewFilters,
 } from '@/utils/reviewFilters';
 
-/** Someone else's profile: who they are, their stats and reviews, and adding them as a friend. */
+/**
+ * Someone else's profile: who they are, their stats, their watchlist if you've added each other,
+ * their reviews, and adding them as a friend.
+ */
 export default function UserProfileScreen() {
   const { colors } = useTheme();
   const queryClient = useQueryClient();
@@ -45,6 +50,7 @@ export default function UserProfileScreen() {
       queryClient.refetchQueries({ queryKey: profileKeys.me(id), type: 'active' }),
       queryClient.refetchQueries({ queryKey: [...reviewKeys.all, 'user', id], type: 'active' }),
       queryClient.refetchQueries({ queryKey: friendKeys.all, type: 'active' }),
+      queryClient.refetchQueries({ queryKey: watchlistKeys.list(id), type: 'active' }),
     ]);
     setRefreshing(false);
   };
@@ -107,6 +113,9 @@ export default function UserProfileScreen() {
       </View>
 
       <ProfileStats stats={stats} loading={reviews.isLoading} />
+
+      {/* Only mutual friends' lists come back; otherwise this shows nothing. */}
+      <FriendWatchlist userId={person.id} username={person.username} />
 
       <View style={styles.section}>
         <AppText variant="heading" accessibilityRole="header">

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+  <rect width="120" height="120" fill="#F5C26B"/>
+  <rect x="76" y="36" width="16" height="22" rx="2" fill="#2E3B32" stroke="#2B1D17" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.5" transform="rotate(10 84 47)"/>
+  <path d="M16 62 L104 62 C104 88 86 104 60 104 C34 104 16 88 16 62 Z" fill="#E8432A" stroke="#2B1D17" stroke-linejoin="round" stroke-linecap="round" stroke-width="3"/>
+  <ellipse cx="60" cy="62" rx="44" ry="9" fill="#F6D58A" stroke="#2B1D17" stroke-linejoin="round" stroke-linecap="round" stroke-width="3"/>
+  <ellipse cx="38" cy="61" rx="10" ry="5.5" fill="#FFFFFF" stroke="#2B1D17" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.5"/>
+  <ellipse cx="38" cy="61" rx="4.5" ry="2.6" fill="#FFA62B"/>
+  <path d="M58 62 Q54 52 60 44 Q66 36 62 26" fill="none" stroke="#2B1D17" stroke-width="7" stroke-linecap="round"/>
+  <path d="M58 62 Q54 52 60 44 Q66 36 62 26" fill="none" stroke="#FFE7A3" stroke-width="3" stroke-linecap="round"/>
+  <path d="M68 62 Q64 52 70 44 Q76 36 71 28" fill="none" stroke="#2B1D17" stroke-width="7" stroke-linecap="round"/>
+  <path d="M68 62 Q64 52 70 44 Q76 36 71 28" fill="none" stroke="#FFE7A3" stroke-width="3" stroke-linecap="round"/>
+  <rect x="44" y="20" width="44" height="5" rx="2.5" fill="#C98A4B" stroke="#2B1D17" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.5" transform="rotate(-18 66 22)"/>
+  <rect x="44" y="28" width="44" height="5" rx="2.5" fill="#C98A4B" stroke="#2B1D17" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.5" transform="rotate(-10 66 30)"/>
+  <g transform="translate(60 84) scale(0.72)">
+    <ellipse cx="-19" cy="7" rx="5.5" ry="3.2" fill="#FF7F8E" fill-opacity="0.75"/>
+    <ellipse cx="19" cy="7" rx="5.5" ry="3.2" fill="#FF7F8E" fill-opacity="0.75"/>
+    <ellipse cx="-11" cy="0" rx="4" ry="5" fill="#2B1D17"/>
+    <ellipse cx="11" cy="0" rx="4" ry="5" fill="#2B1D17"/>
+    <circle cx="-12.4" cy="-1.9" r="1.5" fill="#FFFFFF"/>
+    <circle cx="9.6" cy="-1.9" r="1.5" fill="#FFFFFF"/>
+    <path d="M-6 6 Q0 12.5 6 6" fill="none" stroke="#2B1D17" stroke-width="3" stroke-linecap="round"/>
+  </g>
+</svg>

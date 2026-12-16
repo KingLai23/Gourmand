@@ -3,6 +3,7 @@ import { useRef, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View, type ScrollViewInstance, type ViewStyle } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 
+import { ScrollFade, useScrollFade } from '@/components/ScrollFade';
 import { useTheme } from '@/theme/ThemeProvider';
 import { spacing } from '@/theme/tokens';
 
@@ -21,15 +22,20 @@ export function Screen({ children, scroll = false, edges = ['top'], contentStyle
   // On a tab, tapping that tab again scrolls back to the top. Elsewhere it never fires.
   const scrollRef = useRef<ScrollViewInstance>(null);
   useScrollToTop(scrollRef);
+  const fade = useScrollFade();
   const content = scroll ? (
-    <ScrollView
-      ref={scrollRef}
-      contentContainerStyle={[styles.content, contentStyle]}
-      keyboardShouldPersistTaps="handled"
-      // iOS 26 headers and tab bars are translucent: start content below them and let it scroll under.
-      contentInsetAdjustmentBehavior="automatic">
-      {children}
-    </ScrollView>
+    <ScrollFade scrollY={fade.scrollY}>
+      <ScrollView
+        ref={scrollRef}
+        onScroll={fade.onScroll}
+        scrollEventThrottle={16}
+        contentContainerStyle={[styles.content, contentStyle]}
+        keyboardShouldPersistTaps="handled"
+        // iOS 26 headers and tab bars are translucent: start content below them and let it scroll under.
+        contentInsetAdjustmentBehavior="automatic">
+        {children}
+      </ScrollView>
+    </ScrollFade>
   ) : (
     <View style={[styles.content, styles.fill, contentStyle]}>{children}</View>
   );

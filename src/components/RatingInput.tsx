@@ -53,7 +53,7 @@ export function RatingInput({ label, value, onChange, size = 'md', error }: Prop
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
+      <View style={[styles.header, big ? styles.headerLg : styles.headerMd]}>
         <AppText variant={big ? 'heading' : 'label'}>{label}</AppText>
         <View style={styles.valueRow}>
           <TextInput
@@ -127,13 +127,23 @@ function StepButton({
   );
 }
 
+const VALUE_LG = 40;
+const VALUE_MD = 22;
+const DIGIT_HEADROOM = 0.992 - 0.712;
+
 const styles = StyleSheet.create({
   container: { gap: spacing.xs },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  // DM Sans Bold's line box rises 0.992 em above the baseline but its digits only 0.712 em, so the
+  // number carries empty space over it (~11 px at 40 pt, ~6 px at 22 pt). Pulling the header up by
+  // that much makes the gap above the number match the card's padding below the slider, and the
+  // gap between stacked ratings match the card's gap.
+  headerLg: { marginTop: -Math.round(VALUE_LG * DIGIT_HEADROOM) },
+  headerMd: { marginTop: -Math.round(VALUE_MD * DIGIT_HEADROOM) },
   valueRow: { flexDirection: 'row', alignItems: 'baseline', gap: 2 },
   valueText: { fontFamily: fonts.bold, fontVariant: ['tabular-nums'], textAlign: 'right', padding: 0 },
-  valueLg: { fontSize: 40, minWidth: 80 },
-  valueMd: { fontSize: 22, minWidth: 48 },
+  valueLg: { fontSize: VALUE_LG, minWidth: 80 },
+  valueMd: { fontSize: VALUE_MD, minWidth: 48 },
   sliderRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   slider: { flex: 1, height: 40 },
   step: {

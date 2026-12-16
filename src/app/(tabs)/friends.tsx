@@ -10,6 +10,7 @@ import { useTabBarInset } from '@/components/FloatingTabBar';
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
 import { PersonRow } from '@/components/PersonRow';
+import { ScrollFade, useScrollFade } from '@/components/ScrollFade';
 import { TopBar } from '@/components/TopBar';
 import { useTheme } from '@/theme/ThemeProvider';
 import { spacing } from '@/theme/tokens';
@@ -26,6 +27,7 @@ export default function FriendsScreen() {
   const list = friends.data ?? [];
   const listRef = useRef<FlatList<(typeof list)[number]>>(null);
   useScrollToTop(listRef);
+  const fade = useScrollFade();
 
   const refresh = async () => {
     setRefreshing(true);
@@ -35,60 +37,64 @@ export default function FriendsScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={[styles.flex, { backgroundColor: colors.background }]}>
-      <FlatList
-        ref={listRef}
-        data={list}
-        keyExtractor={(f) => f.id}
-        contentContainerStyle={[styles.content, { paddingBottom: tabInset }]}
-        contentInsetAdjustmentBehavior="automatic"
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accentText} />}
-        ListHeaderComponent={
-          <View style={styles.header}>
-            <TopBar />
-            <View style={styles.titleRow}>
-              <AppText variant="title" accessibilityRole="header">
-                Friends
-              </AppText>
-              <Button label="Add" icon="person-add" compact onPress={openAddFriend} />
+      <ScrollFade scrollY={fade.scrollY}>
+        <FlatList
+          onScroll={fade.onScroll}
+          scrollEventThrottle={16}
+          ref={listRef}
+          data={list}
+          keyExtractor={(f) => f.id}
+          contentContainerStyle={[styles.content, { paddingBottom: tabInset }]}
+          contentInsetAdjustmentBehavior="automatic"
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accentText} />}
+          ListHeaderComponent={
+            <View style={styles.header}>
+              <TopBar />
+              <View style={styles.titleRow}>
+                <AppText variant="title" accessibilityRole="header">
+                  Friends
+                </AppText>
+                <Button label="Add" icon="person-add" compact onPress={openAddFriend} />
+              </View>
+              {list.length > 0 && (
+                <AppText variant="caption" color="textMuted">
+                  {list.length} {list.length === 1 ? 'friend' : 'friends'}
+                </AppText>
+              )}
             </View>
-            {list.length > 0 && (
-              <AppText variant="caption" color="textMuted">
-                {list.length} {list.length === 1 ? 'friend' : 'friends'}
-              </AppText>
-            )}
-          </View>
-        }
-        renderItem={({ item }) => (
-          <PersonRow
-            username={item.username}
-            avatarUrl={item.avatar_url}
-            avatarChoice={item.avatar_choice}
-            subtitle={`Friends since ${new Date(item.friendsSince).toLocaleDateString(undefined, {
-              month: 'short',
-              year: 'numeric',
-            })}`}
-            onPress={() => router.push(`/user/${item.id}`)}
-          />
-        )}
-        ListEmptyComponent={
-          friends.isLoading ? (
-            <ActivityIndicator color={colors.accentText} />
-          ) : friends.error ? (
-            <EmptyState
-              icon="cloud-offline-outline"
-              title="Couldn’t load your friends"
-              message="Pull down to try again."
+          }
+          renderItem={({ item }) => (
+            <PersonRow
+              username={item.username}
+              avatarUrl={item.avatar_url}
+              avatarChoice={item.avatar_choice}
+              subtitle={`Friends since ${new Date(item.friendsSince).toLocaleDateString(undefined, {
+                month: 'short',
+                year: 'numeric',
+              })}`}
+              onPress={() => router.push(`/user/${item.id}`)}
             />
-          ) : (
-            <EmptyState
-              icon="people-outline"
-              title="No friends yet"
-              message="Search for someone by username, or tap a reviewer’s name on any review to see their profile."
-              action={<Button label="Find friends" icon="search" onPress={openAddFriend} />}
-            />
-          )
-        }
-      />
+          )}
+          ListEmptyComponent={
+            friends.isLoading ? (
+              <ActivityIndicator color={colors.accentText} />
+            ) : friends.error ? (
+              <EmptyState
+                icon="cloud-offline-outline"
+                title="Couldn’t load your friends"
+                message="Pull down to try again."
+              />
+            ) : (
+              <EmptyState
+                icon="people-outline"
+                title="No friends yet"
+                message="Search for someone by username, or tap a reviewer’s name on any review to see their profile."
+                action={<Button label="Find friends" icon="search" onPress={openAddFriend} />}
+              />
+            )
+          }
+        />
+      </ScrollFade>
     </SafeAreaView>
   );
 }

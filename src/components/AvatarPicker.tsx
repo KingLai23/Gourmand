@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
-import { useState, type ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 
 import { useUpdateAvatarChoice } from '@/api/profiles';
 import { AppText } from '@/components/AppText';
@@ -18,6 +18,11 @@ type Props = {
 
 const PICTURE = 64;
 const RING = 3;
+// One cell: the ringed picture, the gap, then a caption line. The grid shows three rows (the
+// card's size with the original 8 pictures) and scrolls to the rest.
+const CELL_HEIGHT = PICTURE + RING * 4 + spacing.xs + 17;
+const VISIBLE_ROWS = 3;
+const GRID_HEIGHT = CELL_HEIGHT * VISIBLE_ROWS + spacing.md * (VISIBLE_ROWS - 1);
 
 /**
  * Choose your profile picture: your Google photo (or your initial, without one) or one of
@@ -32,6 +37,14 @@ export function AvatarPicker({ visible, onClose, profile }: Props) {
   const [touched, setTouched] = useState<AvatarChoice | null | undefined>(undefined);
   const draft = touched === undefined ? saved : touched;
   const cardColor = scheme === 'dark' ? colors.surfaceRaised : colors.surface;
+
+  // Flash the scroll bar once the card has faded in, so it's clear more pictures are below.
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  useEffect(() => {
+    if (!visible) return;
+    const timer = setTimeout(() => scrollRef.current?.flashScrollIndicators(), 350);
+    return () => clearTimeout(timer);
+  }, [visible]);
 
   const finish = () => {
     setTouched(undefined);
@@ -92,7 +105,12 @@ export function AvatarPicker({ visible, onClose, profile }: Props) {
             </AppText>
           </View>
 
-          <ScrollView style={styles.scroll} contentContainerStyle={styles.grid} accessibilityRole="radiogroup">
+          <ScrollView
+            ref={scrollRef}
+            style={styles.scroll}
+            contentContainerStyle={styles.grid}
+            persistentScrollbar // Android: keep the bar showing, as a hint there's more
+            accessibilityRole="radiogroup">
             <Option
               label={ownLabel}
               selected={draft === null}
@@ -186,7 +204,7 @@ const styles = StyleSheet.create({
     elevation: 12,
   },
   text: { gap: spacing.xs },
-  scroll: { flexGrow: 0 },
+  scroll: { flexGrow: 0, maxHeight: GRID_HEIGHT },
   grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: spacing.md },
   // Three to a row; the whole cell is the touch target.
   option: { width: '33.333%', alignItems: 'center', gap: spacing.xs },

@@ -14,6 +14,7 @@ import { MapToggleButton } from '@/components/map/MapToggleButton';
 import { RestaurantsMap } from '@/components/map/RestaurantsMap';
 import { RestaurantCard } from '@/components/RestaurantCard';
 import { SearchBar } from '@/components/SearchBar';
+import { ScrollFade, useScrollFade } from '@/components/ScrollFade';
 import { TopBar } from '@/components/TopBar';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useMapView } from '@/hooks/useMapView';
@@ -46,6 +47,7 @@ export default function RestaurantsScreen() {
   const rows = list.data?.pages.flat() ?? [];
   const listRef = useRef<FlatList<(typeof rows)[number]>>(null);
   useScrollToTop(listRef);
+  const fade = useScrollFade();
   const chips = activeFilterChips(filters);
   const metric = sortMetric(filters.sort);
   const filtering = chips.length > 0 || filters.name.trim().length > 0;
@@ -135,67 +137,71 @@ export default function RestaurantsScreen() {
   return (
     <SafeAreaView edges={['top']} style={[styles.flex, { backgroundColor: colors.background }]}>
       {header}
-      <FlatList
-        ref={listRef}
-        data={rows}
-        keyExtractor={(r, i) => r.id ?? String(i)}
-        renderItem={({ item }) => (
-          <RestaurantCard
-            restaurant={item}
-            metric={metric}
-            onPress={() => item.id && router.push(`/restaurant/${item.id}`)}
-          />
-        )}
-        contentContainerStyle={[styles.list, { paddingBottom: tabInset }]}
-        contentInsetAdjustmentBehavior="automatic"
-        keyboardDismissMode="on-drag"
-        keyboardShouldPersistTaps="handled"
-        // Fade the old list while a new filter loads, instead of flashing a spinner.
-        style={{ opacity: list.isPlaceholderData ? 0.5 : 1 }}
-        onEndReachedThreshold={0.5}
-        onEndReached={() => {
-          if (list.hasNextPage && !list.isFetchingNextPage) list.fetchNextPage();
-        }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accentText} />}
-        ListFooterComponent={
-          list.isFetchingNextPage ? <ActivityIndicator color={colors.accentText} style={styles.footer} /> : undefined
-        }
-        ListEmptyComponent={
-          list.isLoading ? (
-            <ActivityIndicator color={colors.accentText} style={styles.footer} />
-          ) : list.error ? (
-            <EmptyState
-              icon="cloud-offline-outline"
-              title="Couldn’t load restaurants"
-              message="Check your connection and try again."
-              action={<Button label="Try again" variant="secondary" onPress={() => list.refetch()} />}
+      <ScrollFade scrollY={fade.scrollY}>
+        <FlatList
+          onScroll={fade.onScroll}
+          scrollEventThrottle={16}
+          ref={listRef}
+          data={rows}
+          keyExtractor={(r, i) => r.id ?? String(i)}
+          renderItem={({ item }) => (
+            <RestaurantCard
+              restaurant={item}
+              metric={metric}
+              onPress={() => item.id && router.push(`/restaurant/${item.id}`)}
             />
-          ) : filtering ? (
-            <EmptyState
-              icon="funnel-outline"
-              title="No matches"
-              message="No reviewed restaurants match these filters."
-              action={
-                <Button
-                  label="Clear filters"
-                  variant="secondary"
-                  onPress={() => {
-                    setSearch('');
-                    setRestaurantFilters((f) => ({ ...resetFilters(f), name: '' }));
-                  }}
-                />
-              }
-            />
-          ) : (
-            <EmptyState
-              icon="restaurant-outline"
-              title="No restaurants yet"
-              message="Every restaurant with at least one review shows up here."
-              action={<Button label="Write a review" icon="add" onPress={() => router.push('/review/new')} />}
-            />
-          )
-        }
-      />
+          )}
+          contentContainerStyle={[styles.list, { paddingBottom: tabInset }]}
+          contentInsetAdjustmentBehavior="automatic"
+          keyboardDismissMode="on-drag"
+          keyboardShouldPersistTaps="handled"
+          // Fade the old list while a new filter loads, instead of flashing a spinner.
+          style={{ opacity: list.isPlaceholderData ? 0.5 : 1 }}
+          onEndReachedThreshold={0.5}
+          onEndReached={() => {
+            if (list.hasNextPage && !list.isFetchingNextPage) list.fetchNextPage();
+          }}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accentText} />}
+          ListFooterComponent={
+            list.isFetchingNextPage ? <ActivityIndicator color={colors.accentText} style={styles.footer} /> : undefined
+          }
+          ListEmptyComponent={
+            list.isLoading ? (
+              <ActivityIndicator color={colors.accentText} style={styles.footer} />
+            ) : list.error ? (
+              <EmptyState
+                icon="cloud-offline-outline"
+                title="Couldn’t load restaurants"
+                message="Check your connection and try again."
+                action={<Button label="Try again" variant="secondary" onPress={() => list.refetch()} />}
+              />
+            ) : filtering ? (
+              <EmptyState
+                icon="funnel-outline"
+                title="No matches"
+                message="No reviewed restaurants match these filters."
+                action={
+                  <Button
+                    label="Clear filters"
+                    variant="secondary"
+                    onPress={() => {
+                      setSearch('');
+                      setRestaurantFilters((f) => ({ ...resetFilters(f), name: '' }));
+                    }}
+                  />
+                }
+              />
+            ) : (
+              <EmptyState
+                icon="restaurant-outline"
+                title="No restaurants yet"
+                message="Every restaurant with at least one review shows up here."
+                action={<Button label="Write a review" icon="add" onPress={() => router.push('/review/new')} />}
+              />
+            )
+          }
+        />
+      </ScrollFade>
     </SafeAreaView>
   );
 }

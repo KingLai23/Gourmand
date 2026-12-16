@@ -10,12 +10,10 @@ import { AppText } from '@/components/AppText';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
 import { ColorSwatch } from '@/components/ColorSwatch';
-import { useTabBarInset } from '@/components/FloatingTabBar';
 import { ScoreLegend } from '@/components/ScoreLegend';
 import { Screen } from '@/components/Screen';
 import { Section } from '@/components/Section';
 import { SegmentedControl } from '@/components/SegmentedControl';
-import { TopBar } from '@/components/TopBar';
 import { useDialog } from '@/hooks/useDialog';
 import { useAuth } from '@/lib/auth';
 import { useTheme, type ThemePreference } from '@/theme/ThemeProvider';
@@ -31,9 +29,9 @@ const appearanceOptions: { value: ThemePreference; label: string; icon: 'contras
 const SWATCHES_PER_ROW = 6;
 const defaultName = accentPresets.find((p) => p.hex === DEFAULT_ACCENT)?.name ?? 'the default';
 
+/** Settings, opened from the gear on the You tab. */
 export default function SettingsScreen() {
   const { colors, preference, setPreference, accent, setAccent } = useTheme();
-  const tabInset = useTabBarInset();
   const preset = accentPresets.find((p) => p.hex === accent);
   const { session, signOut } = useAuth();
   const { data: profile } = useMyProfile();
@@ -63,23 +61,21 @@ export default function SettingsScreen() {
     });
 
   return (
-    <Screen scroll contentStyle={{ ...styles.content, paddingBottom: tabInset }}>
-      <TopBar
-        trailing={
-          version ? (
+    // Under the stack header, so only the bottom edge needs the safe area.
+    <Screen scroll edges={['bottom']} contentStyle={styles.content}>
+      <View style={styles.intro}>
+        <View style={styles.titleRow}>
+          <AppText variant="title" accessibilityRole="header">
+            Settings
+          </AppText>
+          {version ? (
             <View style={[styles.version, { backgroundColor: colors.surfaceRaised }]}>
               <AppText variant="overline" color="textSecondary">
                 v{version}
               </AppText>
             </View>
-          ) : null
-        }
-      />
-
-      <View style={styles.intro}>
-        <AppText variant="title" accessibilityRole="header">
-          Settings
-        </AppText>
+          ) : null}
+        </View>
         <AppText color="textSecondary">Make it taste like you.</AppText>
       </View>
 
@@ -200,6 +196,7 @@ export default function SettingsScreen() {
 const styles = StyleSheet.create({
   content: { gap: spacing.xl + 4 },
   intro: { gap: spacing.xs, marginBottom: -spacing.sm },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
   flex: { flex: 1 },
   version: { paddingHorizontal: spacing.md, paddingVertical: 6, borderRadius: radius.pill },
   card: { borderRadius: radius.xl, borderWidth: 1, padding: spacing.lg },

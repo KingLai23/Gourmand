@@ -24,11 +24,12 @@ Phones, one-handed, often in dim restaurants or on the street. Expo Go during de
 
 ## Capabilities and Constraints
 
-- Tabs: Home, Restaurants, You, Friends, Settings.
-- Home: this week's Top 10 (a weekly chart with movement since last week, the number one in a spotlight), Recently reviewed, From your friends; search; "+" writes a review; a map of reviewed places.
+- Tabs: Home, Restaurants, You, Friends. Settings opens from the gear at the top of You (user decision 2026-12-15), not from the tab bar.
+- Home: this week's Top 10 (a weekly chart with movement since last week, the number one in a spotlight), From your watchlist, Recently reviewed, From your friends; search; "+" writes a review; a map of reviewed places.
 - Maps (Home, Restaurants, and picking the restaurant for a review) can centre on your location or an address you type.
 - Restaurants: every place with at least one review, sorted by rating, with filters.
 - Friends are one-way (like following); friends lists are private.
+- A watchlist of up to 10 places you want to try, on You; their reviews, yours included (user decision 2026-12-15), show on Home. A watchlist is visible only to its owner and their mutual friends (user decision 2026-12-15), on the owner's profile, view only.
 - One review per person per restaurant; everyone signed in sees all reviews.
 - Settings: light, dark or system appearance, and a user-chosen accent color (default tomato), a live preview of the accent, and a legend of the score colors.
 - Must keep running in Expo Go: only libraries Expo Go bundles, plus pure-JS packages and font assets.

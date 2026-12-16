@@ -25,10 +25,15 @@ export const reviewKeys = {
   overallFor: (restaurantId: string | undefined) => ['reviews', 'overall', restaurantId] as const,
 };
 
-/** Reviews and restaurant stats both change when a review is written, edited or deleted. */
+/**
+ * Reviews and restaurant stats both change when a review is written, edited or deleted, and so do
+ * the scores on watchlist cards. ['watchlist'] is watchlistKeys.all, written out because
+ * api/watchlist imports this file.
+ */
 function invalidateAfterWrite(queryClient: QueryClient) {
   queryClient.invalidateQueries({ queryKey: reviewKeys.all });
   queryClient.invalidateQueries({ queryKey: restaurantKeys.all });
+  queryClient.invalidateQueries({ queryKey: ['watchlist'] });
 }
 
 export function reviewSaveErrorMessage(error: { code?: string; message?: string }): string {

@@ -119,6 +119,17 @@ end $$;
 insert into public.friendships (user_id, friend_id)
 values ('d0000000-0000-4000-8000-000000000002', 'd0000000-0000-4000-8000-000000000003');
 
+-- Someone else's watchlist, which maya must not be able to see.
+insert into public.watchlist (user_id, restaurant_id)
+values ('d0000000-0000-4000-8000-000000000002', 'a0000000-0000-4000-8000-000000000010');
+-- Mutual-friend watchlists: theo has added maya (maya adds him back later), and theo also watches
+-- the Copper Ladle; priya watches a place but never adds maya.
+insert into public.friendships (user_id, friend_id)
+values ('d0000000-0000-4000-8000-000000000002', 'd0000000-0000-4000-8000-000000000001');
+insert into public.watchlist (user_id, restaurant_id)
+values ('d0000000-0000-4000-8000-000000000002', 'a0000000-0000-4000-8000-000000000001'),
+       ('d0000000-0000-4000-8000-000000000003', 'a0000000-0000-4000-8000-000000000003');
+
 -- ── As demo user maya_eats ────────────────────────────────────────────────
 select set_config('request.jwt.claims',
   '{"sub":"d0000000-0000-4000-8000-000000000001","role":"authenticated"}', true);
@@ -360,6 +371,11 @@ begin
   update public.profiles set avatar_choice = 'dumpling' where id = 'd0000000-0000-4000-8000-000000000001';
   get diagnostics n = row_count;
   if n <> 1 then raise exception 'FAIL: could not pick an avatar'; end if;
+  -- One of the six added later (20261216040000_more_avatars).
+  update public.profiles set avatar_choice = 'icecream' where id = 'd0000000-0000-4000-8000-000000000001';
+  if (select avatar_choice from public.profiles where id = 'd0000000-0000-4000-8000-000000000001') <> 'icecream' then
+    raise exception 'FAIL: newer avatar_choice not saved';
+  end if;
   update public.profiles set avatar_choice = null where id = 'd0000000-0000-4000-8000-000000000001';
   get diagnostics n = row_count;
   if n <> 1 then raise exception 'FAIL: could not go back to the Google photo'; end if;
@@ -413,6 +429,108 @@ begin
   get diagnostics n = row_count;
   if n <> 1 then raise exception 'FAIL: couldn''t remove own friend'; end if;
   raise notice 'PASS: friends lists are private and only yours to change';
+
+  -- Watchlist: your own list only, up to 10 places; watchlist_reviews shows other people's
+  -- reviews of them.
+  if exists (select 1 from public.watchlist) then
+    raise exception 'FAIL: can see someone else''s watchlist';
+  end if;
+  if exists (select 1 from public.watchlist_reviews()) then
+    raise exception 'FAIL: watchlist_reviews returned reviews before adding any places';
+  end if;
+  -- The Copper Ladle, which maya and two others have reviewed.
+  insert into public.watchlist (restaurant_id) values ('a0000000-0000-4000-8000-000000000001');
+  if (select user_id from public.watchlist) <> 'd0000000-0000-4000-8000-000000000001' then
+    raise exception 'FAIL: watchlist user_id not defaulted';
+  end if;
+  -- Everyone's reviews of it, your own included.
+  if (select count(*) from public.watchlist_reviews())
+     <> (select count(*) from public.reviews
+          where restaurant_id = 'a0000000-0000-4000-8000-000000000001') then
+    raise exception 'FAIL: watchlist_reviews doesn''t match the place''s reviews';
+  end if;
+  if not exists (select 1 from public.watchlist_reviews()
+                  where user_id = 'd0000000-0000-4000-8000-000000000001') then
+    raise exception 'FAIL: watchlist_reviews leaves out your own review';
+  end if;
+  if exists (select 1 from public.watchlist_reviews()
+              where restaurant_id <> 'a0000000-0000-4000-8000-000000000001') then
+    raise exception 'FAIL: watchlist_reviews includes another place';
+  end if;
+  raise notice 'PASS: add a place and see its reviews, your own included';
+  begin
+    insert into public.watchlist (restaurant_id) values ('a0000000-0000-4000-8000-000000000001');
+    raise exception 'FAIL: same place added twice';
+  exception when unique_violation then raise notice 'PASS: duplicate watchlist place rejected';
+  end;
+  begin
+    insert into public.watchlist (user_id, restaurant_id)
+    values ('d0000000-0000-4000-8000-000000000003', 'a0000000-0000-4000-8000-000000000002');
+    raise exception 'FAIL: added to someone else''s watchlist';
+  exception when insufficient_privilege then raise notice 'PASS: can''t add to someone else''s watchlist';
+  end;
+  begin
+    update public.watchlist set restaurant_id = 'a0000000-0000-4000-8000-000000000002';
+    raise exception 'FAIL: watchlist rows can be updated';
+  exception when insufficient_privilege then raise notice 'PASS: watchlist rows can''t be updated';
+  end;
+  -- Nine more makes ten; the eleventh (the unreviewed place) is refused.
+  insert into public.watchlist (restaurant_id)
+  select ('a0000000-0000-4000-8000-0000000000' || lpad(i::text, 2, '0'))::uuid
+  from generate_series(2, 10) i;
+  if (select count(*) from public.watchlist) <> 10 then raise exception 'FAIL: couldn''t fill the watchlist'; end if;
+  begin
+    insert into public.watchlist (restaurant_id) values ('a0000000-0000-4000-8000-0000000000ff');
+    raise exception 'FAIL: an 11th place was accepted';
+  exception when check_violation then raise notice 'PASS: watchlist holds at most 10 places';
+  end;
+  delete from public.watchlist where user_id = 'd0000000-0000-4000-8000-000000000002';
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FAIL: removed a place from someone else''s watchlist'; end if;
+  delete from public.watchlist where restaurant_id = 'a0000000-0000-4000-8000-000000000001';
+  get diagnostics n = row_count;
+  if n <> 1 then raise exception 'FAIL: couldn''t remove a place from own watchlist'; end if;
+  insert into public.watchlist (restaurant_id) values ('a0000000-0000-4000-8000-0000000000ff');
+  raise notice 'PASS: watchlists are private and only yours to change; removing makes room';
+
+  -- Mutual friends see each other's watchlists, read only. theo has added maya, but maya hasn't
+  -- added him (she removed him above): a one-way add shows nothing.
+  if exists (select 1 from public.watchlist where user_id <> 'd0000000-0000-4000-8000-000000000001') then
+    raise exception 'FAIL: saw the watchlist of someone who added you but you didn''t add';
+  end if;
+  insert into public.friendships (friend_id) values ('d0000000-0000-4000-8000-000000000003');
+  if exists (select 1 from public.watchlist where user_id = 'd0000000-0000-4000-8000-000000000003') then
+    raise exception 'FAIL: saw the watchlist of someone you added who didn''t add you';
+  end if;
+  if public.are_mutual_friends('d0000000-0000-4000-8000-000000000002') or public.are_mutual_friends('d0000000-0000-4000-8000-000000000003') then
+    raise exception 'FAIL: are_mutual_friends says yes to a one-way add';
+  end if;
+  insert into public.friendships (friend_id) values ('d0000000-0000-4000-8000-000000000002');
+  if (select count(*) from public.watchlist where user_id = 'd0000000-0000-4000-8000-000000000002') <> 2 then
+    raise exception 'FAIL: can''t see a mutual friend''s watchlist';
+  end if;
+  if not public.are_mutual_friends('d0000000-0000-4000-8000-000000000002') then
+    raise exception 'FAIL: are_mutual_friends says no to a mutual friend';
+  end if;
+  if exists (select 1 from public.watchlist where user_id = 'd0000000-0000-4000-8000-000000000003') then
+    raise exception 'FAIL: a one-way friend''s watchlist showed up alongside a mutual one';
+  end if;
+  -- theo watches the Copper Ladle, which maya took off her own list.
+  if exists (select 1 from public.watchlist_reviews()
+              where restaurant_id = 'a0000000-0000-4000-8000-000000000001') then
+    raise exception 'FAIL: watchlist_reviews includes a friend''s places';
+  end if;
+  delete from public.watchlist where user_id = 'd0000000-0000-4000-8000-000000000002';
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FAIL: removed a place from a mutual friend''s watchlist'; end if;
+  delete from public.friendships where friend_id = 'd0000000-0000-4000-8000-000000000002';
+  if exists (select 1 from public.watchlist where user_id = 'd0000000-0000-4000-8000-000000000002') then
+    raise exception 'FAIL: still saw the watchlist after removing the friend';
+  end if;
+  if public.are_mutual_friends('d0000000-0000-4000-8000-000000000002') then
+    raise exception 'FAIL: are_mutual_friends still says yes after removing the friend';
+  end if;
+  raise notice 'PASS: only mutual friends see each other''s watchlists, read only';
 end $$;
 
 -- The weekly Top 10: readable through weekly_top_rated() only.
@@ -473,6 +591,26 @@ begin
     perform 1 from public.friendships limit 1;
     raise exception 'FAIL: anon can read friendships';
   exception when insufficient_privilege then raise notice 'PASS: anon can''t read friendships';
+  end;
+  begin
+    perform 1 from public.watchlist limit 1;
+    raise exception 'FAIL: anon can read watchlists';
+  exception when insufficient_privilege then raise notice 'PASS: anon can''t read watchlists';
+  end;
+  begin
+    perform 1 from public.watchlist_reviews() limit 1;
+    raise exception 'FAIL: anon can read watchlist reviews';
+  exception when insufficient_privilege then raise notice 'PASS: anon can''t read watchlist reviews';
+  end;
+  begin
+    perform private.is_mutual_friend('d0000000-0000-4000-8000-000000000002');
+    raise exception 'FAIL: anon can ask who has added whom';
+  exception when insufficient_privilege then raise notice 'PASS: anon can''t ask who has added whom';
+  end;
+  begin
+    perform public.are_mutual_friends('d0000000-0000-4000-8000-000000000002');
+    raise exception 'FAIL: anon can call are_mutual_friends';
+  exception when insufficient_privilege then raise notice 'PASS: anon can''t call are_mutual_friends';
   end;
   begin
     perform 1 from public.weekly_top_rated(10) limit 1;

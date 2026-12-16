@@ -12,6 +12,21 @@ export function fromISODate(iso: string): Date {
   return new Date(y, (m ?? 1) - 1, d ?? 1);
 }
 
+/**
+ * The visit date on the review form: "Today", "Yesterday", "Sat, Dec 12" this year, or
+ * "Dec 12, 2025" for an earlier year (user decision 2026-12-16). `now` is for tests.
+ */
+export function formatVisitDay(iso: string, now: Date = new Date()): string {
+  const today = toISODate(now);
+  const yesterday = toISODate(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+  if (iso === today) return 'Today';
+  if (iso === yesterday) return 'Yesterday';
+  const date = fromISODate(iso);
+  return date.getFullYear() === now.getFullYear()
+    ? date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
+    : formatVisitDate(iso);
+}
+
 /** "Dec 14, 2026" in the user's locale. */
 export function formatVisitDate(iso: string): string {
   return fromISODate(iso).toLocaleDateString(undefined, {

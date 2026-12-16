@@ -1,3 +1,4 @@
+import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import {
@@ -15,6 +16,13 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFriends } from '@/api/friends';
 import { useRestaurant, useRestaurantStats } from '@/api/restaurants';
 import { RESTAURANT_REVIEWS_LIMIT, useRestaurantOverallScores, useRestaurantReviews } from '@/api/reviews';
+import {
+  WATCHLIST_LIMIT,
+  useAddToWatchlist,
+  useIsWatching,
+  useRemoveFromWatchlist,
+  useWatchlist,
+} from '@/api/watchlist';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
@@ -23,6 +31,7 @@ import { ReviewCard } from '@/components/ReviewCard';
 import { RestaurantHero } from '@/components/RestaurantHero';
 import { ReviewFilterControls } from '@/components/ReviewFilterControls';
 import { useCopyText } from '@/hooks/useCopyText';
+import { useDialog } from '@/hooks/useDialog';
 import { useOpenProfile } from '@/hooks/useOpenProfile';
 import { useAuth } from '@/lib/auth';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -163,21 +172,26 @@ export default function RestaurantDetailScreen() {
           />
         )}
 
-        {mine ? (
-          <Button
-            label="Edit my review"
-            icon="create-outline"
-            variant="secondary"
-            onPress={() => router.push(`/review/${mine.id}/edit`)}
-          />
-        ) : (
-          <Button
-            label="Review this place"
-            icon="add"
-            disabled={reviews.isLoading}
-            onPress={() => router.push({ pathname: '/review/new', params: { restaurantId: place.id } })}
-          />
-        )}
+        <View style={styles.actions}>
+          <View style={styles.flex}>
+            {mine ? (
+              <Button
+                label="Edit my review"
+                icon="create-outline"
+                variant="secondary"
+                onPress={() => router.push(`/review/${mine.id}/edit`)}
+              />
+            ) : (
+              <Button
+                label="Review this place"
+                icon="add"
+                disabled={reviews.isLoading}
+                onPress={() => router.push({ pathname: '/review/new', params: { restaurantId: place.id } })}
+              />
+            )}
+          </View>
+          <WatchButton restaurantId={place.id} name={place.name} />
+        </View>
 
         <View style={styles.section}>
           <AppText variant="heading" accessibilityRole="header">
@@ -243,8 +257,93 @@ export default function RestaurantDetailScreen() {
   );
 }
 
+/** Adds the place to your watchlist, or takes it off. A full list says so instead of adding. */
+function WatchButton({ restaurantId, name }: { restaurantId: string; name: string }) {
+  const { colors } = useTheme();
+  const watchlist = useWatchlist();
+  const watching = useIsWatching(restaurantId);
+  const add = useAddToWatchlist();
+  const remove = useRemoveFromWatchlist();
+  const [dialog, showDialog] = useDialog();
+  const busy = add.isPending || remove.isPending;
+  const full = (watchlist.data?.length ?? 0) >= WATCHLIST_LIMIT;
+
+  const onError = (e: Error) => showDialog({ title: 'Something went wrong', message: e.message });
+  const toggle = () => {
+    if (watching) {
+      remove.mutate(restaurantId, { onError });
+    } else if (full) {
+      showDialog({
+        title: 'Your watchlist is full',
+        message: `Remove a place to make room for ${name}.`,
+        confirmLabel: 'Open watchlist',
+        cancelLabel: 'Not now',
+        onConfirm: () => router.navigate({ pathname: '/profile', params: { focus: 'watchlist' } }),
+      });
+    } else {
+      add.mutate(restaurantId, {
+        onSuccess: () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}),
+        onError,
+      });
+    }
+  };
+
+  return (
+    <>
+      <Pressable
+        onPress={toggle}
+        disabled={watching === undefined || busy}
+        accessibilityRole="button"
+        accessibilityLabel={watching ? 'On your watchlist. Remove it' : 'Add to your watchlist'}
+        accessibilityState={{ busy, disabled: watching === undefined }}
+        style={({ pressed }) => [
+          styles.watch,
+          {
+            backgroundColor: pressed ? colors.surfaceRaised : colors.surface,
+            borderColor: watching ? colors.accentText : colors.border,
+            opacity: watching === undefined ? 0.5 : 1,
+          },
+        ]}>
+        {/* An invisible "Watching" sets the width, so the button (and the review button beside it)
+            keeps one size whether it says Watch or Watching, at any text size. */}
+        <View style={[styles.watchContent, styles.watchSizer]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Ionicons name="bookmark" size={17} />
+          <AppText variant="label">Watching</AppText>
+        </View>
+        <View style={[StyleSheet.absoluteFill, styles.watchContent]}>
+          {busy ? (
+            <ActivityIndicator size="small" color={colors.accentText} />
+          ) : (
+            <>
+              <Ionicons
+                name={watching ? 'bookmark' : 'bookmark-outline'}
+                size={17}
+                color={watching ? colors.accentText : colors.text}
+              />
+              <AppText variant="label" style={{ color: watching ? colors.accentText : colors.text }}>
+                {watching ? 'Watching' : 'Watch'}
+              </AppText>
+            </>
+          )}
+        </View>
+      </Pressable>
+      {dialog}
+    </>
+  );
+}
+
 const styles = StyleSheet.create({
   name: { fontSize: 22, lineHeight: 28 },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  watch: {
+    minHeight: 46,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.lg,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  watchContent: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  watchSizer: { opacity: 0 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl },
   content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl },
   header: { gap: spacing.xs },

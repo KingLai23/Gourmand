@@ -21,7 +21,7 @@ import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { setMapArea, useMapArea } from '@/hooks/useMapArea';
 import { getCurrentPoint } from '@/lib/location';
 import { useTheme } from '@/theme/ThemeProvider';
-import { radius, spacing } from '@/theme/tokens';
+import { fonts, radius, spacing } from '@/theme/tokens';
 import type { Restaurant } from '@/types/models';
 import { distanceMeters, formatDistance, movedFar, regionAround, type LatLng, type Region } from '@/utils/geo';
 import { combinePlaceResults } from '@/utils/placeMatch';
@@ -34,16 +34,52 @@ type Props = {
   locked?: boolean;
   initialQuery?: string;
   error?: string;
+  /** The candidate card's button. Defaults to "Choose". */
+  actionLabel?: string;
+  /** Above the nearby list. Defaults to "Nearby · tap to pick". */
+  listTitle?: string;
+  /** Google place ids already taken (on your watchlist): shown with `markedLabel`, not pickable. */
+  marked?: ReadonlySet<string>;
+  markedLabel?: string;
+  /**
+   * When given, tapping a marked place calls this (the watchlist takes it off) instead of the
+   * place being disabled. `markedHint` tells screen readers what the tap does.
+   */
+  onMarkedPress?: (placeId: string) => void;
+  markedHint?: string;
+  /** A marked place is being changed: hold further taps on marked places. */
+  markedBusy?: boolean;
+  /** Picking is off (a full watchlist); the reason shows elsewhere on the screen. */
+  pickingDisabled?: boolean;
+  /** Open with the map showing. Off by default: the picker opens on the search, and the Map
+   *  toggle opens the map (user decision 2026-12-15, for reviews and the watchlist alike). */
+  mapOpen?: boolean;
 };
 
 const MAP_HEIGHT = 260;
 const NEARBY_ROWS = 6;
 
 /**
- * Pick the restaurant for a review: search Google Places by name, or pick from a map of places near
- * you (or near an address you type). Picking one saves it and returns the restaurants row.
+ * Pick a restaurant (for a review, or for the watchlist): search Google Places by name, or pick
+ * from a map of places near you (or near an address you type). Picking one saves it and returns
+ * the restaurants row.
  */
-export function PlacesAutocomplete({ selected, onSelect, locked, initialQuery = '', error }: Props) {
+export function PlacesAutocomplete({
+  selected,
+  onSelect,
+  locked,
+  initialQuery = '',
+  error,
+  actionLabel = 'Choose',
+  listTitle = 'Nearby · tap to pick',
+  marked,
+  markedLabel = 'Picked',
+  onMarkedPress,
+  markedHint,
+  markedBusy = false,
+  pickingDisabled = false,
+  mapOpen = false,
+}: Props) {
   const { colors } = useTheme();
   const area = useMapArea();
   const [query, setQuery] = useState(initialQuery);
@@ -51,7 +87,7 @@ export function PlacesAutocomplete({ selected, onSelect, locked, initialQuery = 
   const [sessionToken, setSessionToken] = useState(uuidv4);
   const debounced = useDebouncedValue(query, 300);
   const typing = debounced.trim().length >= 2;
-  const [showMap, setShowMap] = useState(!initialQuery);
+  const [showMap, setShowMap] = useState(mapOpen);
   const [searchCenter, setSearchCenter] = useState<LatLng | null>(null);
   const [region, setRegion] = useState<Region | null>(null);
   const [candidateId, setCandidateId] = useState<string | null>(null);
@@ -152,6 +188,15 @@ export function PlacesAutocomplete({ selected, onSelect, locked, initialQuery = 
 
   const message = select.error?.message ?? search.error?.message ?? nearby.error?.message ?? error;
   const candidate = places.find((p) => p.placeId === candidateId) ?? null;
+  const isMarked = (placeId: string) => marked?.has(placeId) ?? false;
+  const blocked = select.isPending || pickingDisabled;
+  // A marked place is either tappable (to take it off) or inert.
+  const markedBlocked = !onMarkedPress || select.isPending || markedBusy;
+  const pressPlace = (placeId: string) => (isMarked(placeId) ? onMarkedPress?.(placeId) : choose(placeId));
+  const rowState = (placeId: string) =>
+    isMarked(placeId)
+      ? { markedLabel, markedHint: onMarkedPress ? markedHint : undefined, disabled: markedBlocked }
+      : { disabled: blocked };
   const showSearchHere = !!center && !!region && movedFar(center, region);
   const distanceTo = (p: NearbyPlace) => (center ? formatDistance(distanceMeters(center, p)) : null);
 
@@ -251,7 +296,22 @@ export function PlacesAutocomplete({ selected, onSelect, locked, initialQuery = 
               {[distanceTo(candidate), candidate.address].filter(Boolean).join(' · ')}
             </AppText>
           </View>
-          <Button label="Choose" compact loading={select.isPending} onPress={() => choose(candidate.placeId)} />
+          {isMarked(candidate.placeId) ? (
+            <MarkedTag
+              label={markedLabel}
+              hint={onMarkedPress ? markedHint : undefined}
+              disabled={markedBlocked}
+              onPress={onMarkedPress && (() => onMarkedPress(candidate.placeId))}
+            />
+          ) : (
+            <Button
+              label={actionLabel}
+              compact
+              loading={select.isPending}
+              disabled={pickingDisabled}
+              onPress={() => choose(candidate.placeId)}
+            />
+          )}
         </View>
       )}
 
@@ -288,8 +348,8 @@ export function PlacesAutocomplete({ selected, onSelect, locked, initialQuery = 
               name={r.name}
               detail={r.detail}
               trailing={r.distanceMeters ? formatDistance(r.distanceMeters) : null}
-              disabled={select.isPending}
-              onPress={() => choose(r.placeId)}
+              {...rowState(r.placeId)}
+              onPress={() => pressPlace(r.placeId)}
             />
           ))}
         </View>
@@ -298,7 +358,7 @@ export function PlacesAutocomplete({ selected, onSelect, locked, initialQuery = 
       {showMap && !typing && places.length > 0 && (
         <View style={[styles.results, { borderColor: colors.border, backgroundColor: colors.surface }]}>
           <AppText variant="overline" color="textSecondary" style={styles.listTitle}>
-            Nearby · tap to pick
+            {listTitle}
           </AppText>
           {places.slice(0, NEARBY_ROWS).map((p) => (
             <PlaceRow
@@ -307,8 +367,8 @@ export function PlacesAutocomplete({ selected, onSelect, locked, initialQuery = 
               detail={p.address}
               trailing={distanceTo(p)}
               highlighted={p.placeId === candidateId}
-              disabled={select.isPending}
-              onPress={() => choose(p.placeId)}
+              {...rowState(p.placeId)}
+              onPress={() => pressPlace(p.placeId)}
             />
           ))}
         </View>
@@ -334,6 +394,8 @@ function PlaceRow({
   name,
   detail,
   trailing,
+  markedLabel,
+  markedHint,
   first = false,
   highlighted = false,
   disabled,
@@ -342,6 +404,10 @@ function PlaceRow({
   name: string;
   detail: string | null;
   trailing?: string | null;
+  /** Already taken (on your watchlist): says so in place of the distance. */
+  markedLabel?: string;
+  /** What tapping a taken place does, for screen readers. */
+  markedHint?: string;
   first?: boolean;
   highlighted?: boolean;
   disabled?: boolean;
@@ -353,7 +419,9 @@ function PlaceRow({
       disabled={disabled}
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={[name, detail, trailing].filter(Boolean).join(', ')}
+      accessibilityState={{ disabled: !!disabled }}
+      accessibilityLabel={[name, detail, markedLabel ?? trailing].filter(Boolean).join(', ')}
+      accessibilityHint={markedHint}
       style={({ pressed }) => [
         styles.result,
         !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
@@ -374,11 +442,55 @@ function PlaceRow({
           </AppText>
         )}
       </View>
-      {trailing && (
-        <AppText variant="caption" color="textMuted">
-          {trailing}
-        </AppText>
+      {markedLabel ? (
+        <MarkedTag label={markedLabel} />
+      ) : (
+        trailing && (
+          <AppText variant="caption" color="textMuted">
+            {trailing}
+          </AppText>
+        )
       )}
+    </Pressable>
+  );
+}
+
+/**
+ * "On your list": an accent pill with a check, for a place that's already taken. With `onPress`
+ * (the candidate card) the pill itself is the button that takes it off.
+ */
+function MarkedTag({
+  label,
+  hint,
+  disabled,
+  onPress,
+}: {
+  label: string;
+  hint?: string;
+  disabled?: boolean;
+  onPress?: () => void;
+}) {
+  const { colors } = useTheme();
+  const pill = (
+    <>
+      <Ionicons name="checkmark" size={13} color={colors.onAccent} />
+      <AppText variant="caption" style={[styles.markedText, { color: colors.onAccent }]}>
+        {label}
+      </AppText>
+    </>
+  );
+  if (!onPress) return <View style={[styles.marked, { backgroundColor: colors.accent }]}>{pill}</View>;
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      hitSlop={10}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint={hint}
+      accessibilityState={{ disabled: !!disabled }}
+      style={({ pressed }) => [styles.marked, { backgroundColor: colors.accent, opacity: pressed || disabled ? 0.7 : 1 }]}>
+      {pill}
     </Pressable>
   );
 }
@@ -443,4 +555,14 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
   },
   attribution: { textAlign: 'right' },
+  marked: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    height: 24,
+    paddingLeft: 7,
+    paddingRight: 9,
+    borderRadius: radius.pill,
+  },
+  markedText: { fontFamily: fonts.semibold, fontSize: 12, lineHeight: 16 },
 });

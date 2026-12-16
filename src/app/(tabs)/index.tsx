@@ -16,6 +16,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { restaurantKeys, useMapRestaurants, useRestaurantSearch, useWeeklyChart } from '@/api/restaurants';
 import { friendKeys, useFriends } from '@/api/friends';
 import { reviewKeys, useFriendReviews, useRecentReviews, type FeedReview } from '@/api/reviews';
+import { useWatchlist, useWatchlistReviews, watchlistKeys } from '@/api/watchlist';
 import { AppText } from '@/components/AppText';
 import { useTabBarInset } from '@/components/FloatingTabBar';
 import { Button } from '@/components/Button';
@@ -26,6 +27,7 @@ import { RestaurantsMap } from '@/components/map/RestaurantsMap';
 import { RestaurantCard } from '@/components/RestaurantCard';
 import { ReviewCard } from '@/components/ReviewCard';
 import { SearchBar } from '@/components/SearchBar';
+import { ScrollFade, useScrollFade } from '@/components/ScrollFade';
 import { Section } from '@/components/Section';
 import { TopBar } from '@/components/TopBar';
 import { WeeklyChart } from '@/components/WeeklyChart';
@@ -57,6 +59,7 @@ export default function HomeScreen() {
   // Tapping Home while on Home scrolls back to the top (nothing to do while the map shows).
   const scrollRef = useRef<ScrollViewInstance>(null);
   useScrollToTop(scrollRef);
+  const fade = useScrollFade();
 
   const refresh = async () => {
     setRefreshing(true);
@@ -64,6 +67,7 @@ export default function HomeScreen() {
       queryClient.refetchQueries({ queryKey: restaurantKeys.all, type: 'active' }),
       queryClient.refetchQueries({ queryKey: reviewKeys.all, type: 'active' }),
       queryClient.refetchQueries({ queryKey: friendKeys.all, type: 'active' }),
+      queryClient.refetchQueries({ queryKey: watchlistKeys.all, type: 'active' }),
     ]);
     setRefreshing(false);
   };
@@ -105,22 +109,26 @@ export default function HomeScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={[styles.flex, { backgroundColor: colors.background }]}>
-      <ScrollView
-        ref={scrollRef}
-        contentContainerStyle={[styles.content, { paddingBottom: tabInset }]}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        contentInsetAdjustmentBehavior="automatic"
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accentText} />
-        }>
-        <View style={styles.top}>
-          <TopBar />
-          {searchRow}
-        </View>
+      <ScrollFade scrollY={fade.scrollY}>
+        <ScrollView
+          onScroll={fade.onScroll}
+          scrollEventThrottle={16}
+          ref={scrollRef}
+          contentContainerStyle={[styles.content, { paddingBottom: tabInset }]}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          contentInsetAdjustmentBehavior="automatic"
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accentText} />
+          }>
+          <View style={styles.top}>
+            <TopBar />
+            {searchRow}
+          </View>
 
-        {searching ? <SearchResults query={debounced} /> : <Discover />}
-      </ScrollView>
+          {searching ? <SearchResults query={debounced} /> : <Discover />}
+        </ScrollView>
+      </ScrollFade>
     </SafeAreaView>
   );
 }
@@ -173,6 +181,8 @@ function Discover() {
         )}
       </WeeklyChart>
 
+      <WatchlistReviews />
+
       <Section title="Recently reviewed">
         {recent.isLoading ? (
           <ActivityIndicator color={colors.accentText} />
@@ -223,6 +233,59 @@ function Discover() {
         )}
       </Section>
     </View>
+  );
+}
+
+/**
+ * The latest reviews of the places on your watchlist, yours included. Hidden until the list has a place
+ * on it (You invites you to start one); with places but no reviews yet, names them instead.
+ */
+function WatchlistReviews() {
+  const { colors } = useTheme();
+  const watchlist = useWatchlist();
+  const reviews = useWatchlistReviews(10);
+  const places = watchlist.data ?? [];
+  if (places.length === 0) return null;
+
+  return (
+    <Section
+      title="From your watchlist"
+      action={{
+        label: 'Watchlist',
+        accessibilityLabel: 'Open your watchlist',
+        onPress: () => router.navigate({ pathname: '/profile', params: { focus: 'watchlist' } }),
+      }}>
+      {reviews.isLoading ? (
+        <ActivityIndicator color={colors.accentText} />
+      ) : reviews.error ? (
+        <LoadError onRetry={() => reviews.refetch()} />
+      ) : !reviews.data?.length ? (
+        <View style={[styles.waiting, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <AppText color="textSecondary">
+            Nobody has reviewed {places.length === 1 ? 'your place' : `your ${places.length} places`} yet.
+            New reviews of {places.length === 1 ? 'it' : 'them'} will show here.
+          </AppText>
+          <View style={styles.chips}>
+            {places.map((p) => (
+              <Pressable
+                key={p.restaurant.id}
+                onPress={() => openRestaurant(p.restaurant)}
+                accessibilityRole="button"
+                style={({ pressed }) => [
+                  styles.chip,
+                  { backgroundColor: pressed ? colors.border : colors.surfaceRaised },
+                ]}>
+                <AppText variant="label" numberOfLines={1} style={styles.chipText}>
+                  {p.restaurant.name}
+                </AppText>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      ) : (
+        <ReviewRow reviews={reviews.data} />
+      )}
+    </Section>
   );
 }
 
@@ -322,4 +385,8 @@ const styles = StyleSheet.create({
   sections: { gap: SECTION_GAP },
   posters: { paddingHorizontal: spacing.lg, gap: spacing.md },
   list: { gap: spacing.md },
+  waiting: { gap: spacing.md, padding: spacing.lg, borderRadius: radius.lg, borderWidth: 1 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  chip: { maxWidth: '100%', paddingHorizontal: 11, paddingVertical: 5, borderRadius: radius.pill },
+  chipText: { fontSize: 13, lineHeight: 17 },
 });

@@ -23,23 +23,24 @@ live in `ThemeProvider` backed by AsyncStorage.
 
 | Route | Shows | Data (hooks) | Main components |
 |---|---|---|---|
-| `(tabs)/index` Home | Wordmark, search, +; weekly Top 10 (or a map of every reviewed place), Recently reviewed, From your friends | `useWeeklyChart`, `useRecentReviews`, `useFriendReviews`, `useFriends`, `useRestaurantSearch` | `WeeklyChart`, `ReviewCard compact`, `RestaurantCard`, `Section`, `SearchBar` |
+| `(tabs)/index` Home | Wordmark, search, +; weekly Top 10 (or a map of every reviewed place), From your watchlist (hidden while the list is empty), Recently reviewed, From your friends | `useWeeklyChart`, `useWatchlist`, `useWatchlistReviews`, `useRecentReviews`, `useFriendReviews`, `useFriends`, `useRestaurantSearch` | `WeeklyChart`, `ReviewCard compact`, `RestaurantCard`, `Section`, `SearchBar` |
 | `(tabs)/restaurants` | Paged, filtered list of reviewed places | `useRestaurantList` (infinite, 25/page) | `RestaurantCard`, `SearchBar`, `FilterChip` |
-| `(tabs)/profile` (You) | Avatar (tap to change), username, stats, my reviews | `useMyProfile`, `useMyReviews`, `useUpdateAvatarChoice` | `AvatarPicker`, `UsernameEditor`, `ProfileStats`, `ReviewFilterControls`, `ReviewCard` |
+| `(tabs)/profile` (You) | Avatar (tap to change), username, stats, watchlist (hold a place to remove it), my reviews | `useMyProfile`, `useMyReviews`, `useUpdateAvatarChoice`, `useWatchlist`, `useRemoveFromWatchlist` | `AvatarPicker`, `UsernameEditor`, `ProfileStats`, `WatchlistShelf`, `ReviewFilterControls`, `ReviewCard` |
 | `(tabs)/friends` | Friends A–Z | `useFriends` | `PersonRow` |
-| `(tabs)/settings` | Appearance, accent colour, sign out | `useTheme`, `useAuth` | `SegmentedControl`, `ColorSwatch` |
-| `restaurant/[id]` | Hero photo, address → Maps, rating spread, reviews | `useRestaurant`, `useRestaurantStats`, `useRestaurantReviews` | `RestaurantHero`, `RatingBreakdown`, `ReviewCard` |
-| `user/[id]` | Someone's profile, add/remove friend | `useProfile`, `useUserReviews`, `useIsFriend`, `useAddFriend`/`useRemoveFriend` | `Avatar`, `ProfileStats`, `ReviewCard` |
+| `settings` (from the gear on You) | Appearance, accent colour, sign out | `useTheme`, `useAuth` | `SegmentedControl`, `ColorSwatch` |
+| `restaurant/[id]` | Hero photo, address → Maps, rating spread, Watch / Watching, reviews | `useRestaurant`, `useRestaurantStats`, `useRestaurantReviews`, `useIsWatching`, `useAddToWatchlist`/`useRemoveFromWatchlist` | `RestaurantHero`, `RatingBreakdown`, `ReviewCard` |
+| `user/[id]` | Someone's profile, their watchlist if you're mutual friends (view only, an empty one says so; hidden otherwise), add/remove friend | `useProfile`, `useUserReviews`, `useUserWatchlist`, `useIsMutualFriend`, `useIsFriend`, `useAddFriend`/`useRemoveFriend` | `Avatar`, `ProfileStats`, `FriendWatchlist`, `ReviewCard` |
 | `review/new` (modal) | Review form; warns if you already reviewed the place | `useRestaurant`, `useMyReviewFor`, `useCreateReview` | `ReviewForm` (`PlacesAutocomplete`, `RatingInput`, `PhotoPicker`, `VisitDatePicker`) |
 | `review/[id]/edit` (modal) | Edit or delete a review | `useReview`, `useUpdateReview`, `useDeleteReview` | `ReviewForm` |
 | `filters` (modal) | Sort, city, minimum scores, review count | `useRestaurantCount`, `useReviewedCities` | `SegmentedControl`, Slider |
 | `accent-picker` (modal) | Colour wheel + hex | none | `reanimated-color-picker` |
 | `add-friend` (modal) | Username search | `useUserSearch`, `useAddFriend` | `SearchBar`, `PersonRow` |
+| `watchlist/add` (modal) | Add places to your watchlist: the review form's search and map; stays open to add several and lists them, each with ✕; tapping a place already on the list takes it off; says when it's full | `useWatchlist`, `useAddToWatchlist`, `useRemoveFromWatchlist` | `PlacesAutocomplete` |
 | `sign-in` | Wordmark, tagline, Google button | `useAuth` | `Button` |
 | `auth/callback` | Finishes the OAuth code exchange when Android delivers it as a deep link | `exchangeAuthCode` | none |
 
 Several screens keep small private components inside the screen file (`Discover`, `FriendButton`,
-`AddButton`, a local `Section` and `Chip` in `filters.tsx`). Search the screen file when a component
+`AddButton`, `WatchButton`, `WatchlistReviews`, a local `Section` and `Chip` in `filters.tsx`). Search the screen file when a component
 isn't in `src/components/`.
 
 ## Data layer (`src/api/`)
@@ -48,13 +49,14 @@ Every server read is a React Query hook. Keys:
 
 | Key prefix | Hooks | Source |
 |---|---|---|
-| `['reviews', …]` | `useReview`, `useMyReviewFor`, `useRecentReviews`, `useFriendReviews`, `useUserReviews`/`useMyReviews`, `useRestaurantReviews` | `reviews` (+ author and restaurant embeds); RPC `friend_reviews()` |
+| `['reviews', …]` | `useReview`, `useMyReviewFor`, `useRecentReviews`, `useFriendReviews`, `useWatchlistReviews`, `useUserReviews`/`useMyReviews`, `useRestaurantReviews` | `reviews` (+ author and restaurant embeds); RPCs `friend_reviews()`, `watchlist_reviews()` |
 | `['restaurants', …]` | `useRestaurant`, `useRestaurantStats`, `useWeeklyChart`, `useRestaurantSearch`, `useRestaurantList`, `useRestaurantCount`, `useReviewedCities` | `restaurants`; views `restaurant_stats`, `reviewed_cities`; RPC `weekly_top_rated()` |
 | `['profile', uid]` | `useProfile`, `useMyProfile` | `profiles` |
 | `['friends', …]` | `useFriends`, `useUserSearch`, `useIsFriend` | `friendships` + `profiles` |
+| `['watchlist', …]` | `useWatchlist`, `useUserWatchlist` (a friend's), `useIsWatching`; mutations `useAddToWatchlist`, `useRemoveFromWatchlist` | `watchlist` + `restaurants` + `restaurant_stats` |
 | `['places', …]` | `usePlaceSearch`; mutation `useSelectPlace` | Edge Function `places` |
 
-Invalidation: any review write invalidates all of `['reviews']` and `['restaurants']`; a username change
+Invalidation: any review write invalidates all of `['reviews']`, `['restaurants']` and `['watchlist']` (its cards show scores); watchlist changes invalidate `['watchlist']` and `['reviews','watchlist']`; friend changes also invalidate `['watchlist']` (they decide whose lists you can see); a username change
 invalidates `['reviews']`; friend changes invalidate `['friends']` and `['reviews','friends']`; sign-out
 clears the whole cache.
 
@@ -100,10 +102,10 @@ best-scored member. Tapping a group zooms to fit it; a group whose places are al
 
 ## Database (`supabase/migrations/`)
 
-Tables `profiles`, `restaurants`, `reviews`, `friendships`, the saved weekly charts
+Tables `profiles`, `restaurants`, `reviews`, `friendships`, `watchlist` (up to 10 places each, enforced by the trigger `watchlist_limit`; readable by its owner and their mutual friends through `private.is_mutual_friend()`, a security-definer helper in the `private` schema, which the API doesn't serve), the saved weekly charts
 `top_rated_weeks` and `top_rated_entries` (no direct access), and `places_usage` (the places
 function's daily counts, no access from the app; see "Limits on Google Places calls"); views `restaurant_stats` and
-`reviewed_cities` (both `security_invoker`); RPCs `friend_reviews()` and `weekly_top_rated()` (security
+`reviewed_cities` (both `security_invoker`); RPCs `friend_reviews()`, `watchlist_reviews()` (every review of your own watchlist's places, yours included), `are_mutual_friends(other)` (yes only when you've added each other; it asks `private.is_mutual_friend`) and `weekly_top_rated()` (security
 definer: it saves any missing chart weeks, then returns this week's chart with last week's places);
 trigger `handle_new_user` makes a profile on first sign-in, copying the Google photo into `avatar_url`. `profiles.avatar_choice` names one of the app's own pictures (`src/utils/avatars.ts`, art in `assets/avatars/`) or is null for the Google photo; a check constraint allows only those names. Access is enforced by RLS plus column-level grants; README.md "Who can do
 what" is the intended policy and `supabase/tests/smoke_test.sql` (`npm run db:test`) proves most of it.

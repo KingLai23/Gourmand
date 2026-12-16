@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tansta
 
 import { reviewKeys } from '@/api/reviews';
 import { RARELY_CHANGES } from '@/api/staleTimes';
+import { watchlistKeys } from '@/api/watchlist';
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
 import type { PublicProfile } from '@/types/models';
@@ -16,12 +17,15 @@ export const friendKeys = {
   all: ['friends'] as const,
   list: (userId: string | undefined) => ['friends', 'list', userId] as const,
   search: (userId: string | undefined, query: string) => ['friends', 'search', userId, query] as const,
+  mutual: (userId: string | undefined, other: string | undefined) => ['friends', 'mutual', userId, other] as const,
 };
 
 /** Adding or removing a friend changes the friends list and the friends' reviews feed. */
 function invalidateAfterChange(queryClient: QueryClient) {
   queryClient.invalidateQueries({ queryKey: friendKeys.all });
   queryClient.invalidateQueries({ queryKey: [...reviewKeys.all, 'friends'] });
+  // Adding someone back (or removing them) decides whether you see each other's watchlists.
+  queryClient.invalidateQueries({ queryKey: watchlistKeys.all });
 }
 
 /** Sort people by username, ignoring case. */
@@ -48,6 +52,24 @@ export function useFriends() {
       return data
         .flatMap((row) => (row.friend ? [{ ...row.friend, friendsSince: row.created_at }] : []))
         .sort(byUsername);
+    },
+  });
+}
+
+/**
+ * Whether the signed-in user and someone have added each other (undefined while loading). The
+ * database only says yes between mutual friends, and only asks if you've added them yourself.
+ */
+export function useIsMutualFriend(userId: string | undefined) {
+  const { session } = useAuth();
+  const me = session?.user.id;
+  return useQuery({
+    queryKey: friendKeys.mutual(me, userId),
+    enabled: !!me && !!userId && userId !== me,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('are_mutual_friends', { other: userId! });
+      if (error) throw error;
+      return data;
     },
   });
 }

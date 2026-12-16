@@ -8,24 +8,27 @@ import { fonts, radius, spacing } from '@/theme/tokens';
 type Props = { showingMap: boolean; onToggle: () => void };
 
 /**
- * The pill beside a search bar that swaps between the list and the map. It names where it goes
- * ("Map" on the list, "List" on the map), so it reads the same on Android and iOS.
+ * The "Map" toggle beside a search bar. It always says Map with the map icon; while the map is
+ * showing it is filled with the accent, and tapping it again goes back to the list.
  */
 export function MapToggleButton({ showingMap, onToggle }: Props) {
   const { colors } = useTheme();
-  const label = showingMap ? 'List' : 'Map';
+  const on = showingMap;
   return (
     <Pressable
       onPress={onToggle}
-      accessibilityRole="button"
-      accessibilityLabel={showingMap ? 'Show the list' : 'Show the map'}
+      accessibilityRole="togglebutton"
+      accessibilityLabel="Map"
+      accessibilityState={{ checked: on }}
       hitSlop={{ top: 2, bottom: 2 }}
       style={({ pressed }) => [
         styles.button,
-        { backgroundColor: pressed ? colors.surfaceRaised : colors.surface, borderColor: colors.border },
+        on
+          ? { backgroundColor: colors.accent, borderColor: colors.accent, opacity: pressed ? 0.85 : 1 }
+          : { backgroundColor: pressed ? colors.surfaceRaised : colors.surface, borderColor: colors.border },
       ]}>
-      <Ionicons name={showingMap ? 'list' : 'map-outline'} size={17} color={colors.accentText} />
-      <AppText style={[styles.label, { color: colors.text }]}>{label}</AppText>
+      <Ionicons name="map-outline" size={17} color={on ? colors.onAccent : colors.accentText} />
+      <AppText style={[styles.label, { color: on ? colors.onAccent : colors.text }]}>Map</AppText>
     </Pressable>
   );
 }
@@ -36,7 +39,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    minWidth: 80, // "Map" and "List" take the same room, so the search bar doesn't shift
     height: 42, // the search bar's height, so the row lines up
     paddingHorizontal: spacing.md,
     borderRadius: radius.pill,
