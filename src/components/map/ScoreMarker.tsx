@@ -7,7 +7,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { AppText } from '@/components/AppText';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts } from '@/theme/tokens';
-import { deepen } from '@/utils/color';
+import { deepen, mixColors } from '@/utils/color';
 import { formatRating, ratingColor } from '@/utils/rating';
 import type { LatLng } from '@/utils/geo';
 
@@ -24,17 +24,18 @@ const RIBBON_SIZE = 17;
 /**
  * The watchlist's bookmark on a pin's top-right corner: a solid accent disc with the bookmark in
  * `onAccent`, ringed in a darker accent that is thicker underneath, the sticker edge buttons and
- * badges sit on. It sits beside the score, never changing its band colour.
+ * badges sit on. On the dark map a darker ring vanishes, so there it is a lighter accent instead.
+ * It sits beside the score, never changing its band colour.
  */
 function Ribbon() {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   return (
     <View
       style={[
         styles.ribbon,
         {
           backgroundColor: colors.accent,
-          borderColor: deepen(colors.accent, 0.3),
+          borderColor: scheme === 'dark' ? mixColors(colors.accent, '#FFFFFF', 0.35) : deepen(colors.accent, 0.3),
         },
       ]}
       pointerEvents="none">
@@ -86,12 +87,16 @@ export function ScoreMarker({
   onPress,
 }: Props) {
   const { colors } = useTheme();
-  const tracking = useTrackedLook(`${selected}|${score}|${label}|${watched}|${colors.surface}|${colors.accent}`);
+  const tracking = useTrackedLook(
+    `${selected}|${score}|${label}|${watched}|${colors.surface}|${colors.accent}|${colors.accentText}`,
+  );
 
   const scored = score != null;
   const fill = scored ? ratingColor(score) : selected ? colors.accent : colors.surface;
   const ink = scored ? INK : selected ? colors.onAccent : colors.textSecondary;
-  const ring = selected ? colors.text : scored ? colors.surface : colors.border;
+  // A watched place nobody has reviewed has no band colour to stand out with: its outline takes the
+  // accent, so the sticker and its badge read as one mark, on the dark map too.
+  const ring = selected ? colors.text : scored ? colors.surface : watched ? colors.accentText : colors.border;
   const big = selected;
 
   return (
