@@ -24,7 +24,7 @@ import {
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { RatingBadge } from '@/components/RatingBadge';
-import { ScoreMarker } from '@/components/map/ScoreMarker';
+import { GroupMarker, ScoreMarker } from '@/components/map/ScoreMarker';
 import { MAP_CONTROL_SIZE, ThemedMap } from '@/components/map/ThemedMap';
 import { setMapArea, useMapArea } from '@/hooks/useMapArea';
 import { getCurrentPoint } from '@/lib/location';
@@ -42,9 +42,14 @@ import {
   type LatLng,
   type Region,
 } from '@/utils/geo';
+import { fanOut, groupPins, isStacked, type MapPin, type MapSize, type PinGroup } from '@/utils/pinGroups';
 import { uuidv4 } from '@/utils/uuid';
 
 type Located = RestaurantStats & { id: string; lat: number; lng: number };
+/** A pin on the map: a reviewed restaurant, or a Google place nobody has reviewed. */
+type Pin = MapPin & ({ kind: 'reviewed'; place: Located } | { kind: 'new'; place: NearbyPlace });
+/** A stacked group fanned out round its spot. Several can be open; all fold when the map zooms. */
+type Fanned = { keys: string[]; spots: LatLng[] };
 const located = (r: RestaurantStats): r is Located => r.id != null && r.lat != null && r.lng != null;
 
 /** Where the map opens with no location and nothing to show: downtown Toronto, the app's home. */
@@ -149,6 +154,87 @@ export function RestaurantsMap({
     return places.filter((p) => inRegion(p, region));
   }, [places, region]);
 
+  const [mapSize, setMapSize] = useState<MapSize | null>(null);
+  const [fanned, setFanned] = useState<{ stacks: Fanned[]; latitudeDelta: number } | null>(null);
+  const pins = useMemo<Pin[]>(
+    () => [
+      ...places.map((p): Pin => ({ key: p.id, lat: p.lat, lng: p.lng, score: p.avg_overall, kind: 'reviewed', place: p })),
+      ...unreviewed.map((p): Pin => ({ key: `g-${p.placeId}`, lat: p.lat, lng: p.lng, score: null, kind: 'new', place: p })),
+    ],
+    [places, unreviewed],
+  );
+  // Pins that would overlap at this zoom become one group; the selected pin always stands alone, and
+  // a fanned-out stack keeps its spread spots.
+  const fannedPins = useMemo(
+    () =>
+      (fanned?.stacks ?? []).flatMap((stack) =>
+        stack.keys.flatMap((k, i) => pins.filter((p) => p.key === k).map((p) => ({ pin: p, at: stack.spots[i] }))),
+      ),
+    [fanned, pins],
+  );
+  const groups = useMemo<PinGroup<Pin>[]>(() => {
+    const spread = new Set(fanned?.stacks.flatMap((stack) => stack.keys));
+    const rest = pins.filter((p) => !spread.has(p.key));
+    const alone = new Set([selectedId ?? '', pickedPlaceId ? `g-${pickedPlaceId}` : '']);
+    if (!region || !mapSize) return rest.map((p) => ({ key: p.key, lat: p.lat, lng: p.lng, members: [p], best: p.score }));
+    return groupPins(rest, region, mapSize, { alone });
+  }, [pins, region, mapSize, selectedId, pickedPlaceId, fanned]);
+
+  const onRegionChange = (r: Region) => {
+    setRegion(r);
+    // Fanned-out stacks fold back once the zoom changes; small nudges keep them open.
+    if (fanned && Math.abs(r.latitudeDelta - fanned.latitudeDelta) / fanned.latitudeDelta > 0.1) setFanned(null);
+  };
+
+  const openGroup = (g: PinGroup<Pin>) => {
+    if (!region || !mapSize) return;
+    if (isStacked(g)) {
+      // Places in one building: zooming can't separate them, so spread them round the spot.
+      const stack = { keys: g.members.map((m) => m.key), spots: fanOut(g, g.members.length, region, mapSize) };
+      setFanned((open) => ({
+        stacks: [...(open?.stacks ?? []), stack],
+        latitudeDelta: open?.latitudeDelta ?? region.latitudeDelta,
+      }));
+      return;
+    }
+    // About two blocks across: enough to split the group while keeping the streets around it.
+    const fit = regionFitting(g.members, 0.35);
+    if (fit) mapRef.current?.animateToRegion(fit, 350);
+  };
+
+  const pinMarker = (pin: Pin, at?: LatLng) => {
+    const point = at ?? pin;
+    if (pin.kind === 'reviewed') {
+      const p = pin.place;
+      return (
+        <ScoreMarker
+          key={pin.key}
+          point={point}
+          score={p.avg_overall}
+          selected={p.id === selectedId}
+          accessibilityLabel={`${p.name}, rated ${p.avg_overall?.toFixed(1) ?? 'not rated'}${p.id === selectedId ? ', selected' : ''}`}
+          onPress={() => select(p, 'pin')}
+        />
+      );
+    }
+    const p = pin.place;
+    const isPicked = p.placeId === pickedPlaceId;
+    return (
+      <ScoreMarker
+        key={pin.key}
+        point={point}
+        score={null}
+        selected={isPicked}
+        label={isPicked ? p.name : undefined}
+        accessibilityLabel={`${p.name}, not reviewed yet${isPicked ? ', selected' : ''}`}
+        onPress={() => {
+          setSelectedId(null);
+          setPickedPlaceId(p.placeId);
+        }}
+      />
+    );
+  };
+
   const unreviewedInView = region ? unreviewed.filter((p) => inRegion(p, region)) : unreviewed;
   const selected = places.find((p) => p.id === selectedId) ?? null;
   const picked = unreviewed.find((p) => p.placeId === pickedPlaceId) ?? null;
@@ -222,13 +308,16 @@ export function RestaurantsMap({
   })();
 
   return (
-    <View style={styles.flex}>
+    <View
+      style={styles.flex}
+      onLayout={(e) => setMapSize({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })}>
       <ThemedMap
         ref={mapRef}
         style={styles.flex}
         initialRegion={initialRegion}
-        onRegionChangeComplete={setRegion}
+        onRegionChangeComplete={onRegionChange}
         onPress={() => {
+          setFanned(null);
           setSelectedId(null);
           setPickedPlaceId(null);
         }}
@@ -277,30 +366,21 @@ export function RestaurantsMap({
             </View>
           </>
         }>
-        {unreviewed.map((p) => (
-          <ScoreMarker
-            key={`g-${p.placeId}`}
-            point={p}
-            score={null}
-            selected={p.placeId === pickedPlaceId}
-            label={p.placeId === pickedPlaceId ? p.name : undefined}
-            accessibilityLabel={`${p.name}, not reviewed yet${p.placeId === pickedPlaceId ? ', selected' : ''}`}
-            onPress={() => {
-              setSelectedId(null);
-              setPickedPlaceId(p.placeId);
-            }}
-          />
-        ))}
-        {places.map((p) => (
-          <ScoreMarker
-            key={p.id}
-            point={p}
-            score={p.avg_overall}
-            selected={p.id === selectedId}
-            accessibilityLabel={`${p.name}, rated ${p.avg_overall?.toFixed(1) ?? 'not rated'}${p.id === selectedId ? ', selected' : ''}`}
-            onPress={() => select(p, 'pin')}
-          />
-        ))}
+        {fannedPins.map(({ pin, at }) => pinMarker(pin, at))}
+        {groups.map((g) => {
+          if (g.members.length === 1) return pinMarker(g.members[0]);
+          const reviewedCount = g.members.filter((m) => m.kind === 'reviewed').length;
+          return (
+            <GroupMarker
+              key={`group-${g.key}`}
+              point={g}
+              count={g.members.length}
+              best={g.best}
+              accessibilityLabel={`${g.members.length} places here${reviewedCount ? `, ${reviewedCount} reviewed, best ${g.best?.toFixed(1)}` : ''}. ${isStacked(g) ? 'Show them all.' : 'Zoom in.'}`}
+              onPress={() => openGroup(g)}
+            />
+          );
+        })}
       </ThemedMap>
 
       {picked && (

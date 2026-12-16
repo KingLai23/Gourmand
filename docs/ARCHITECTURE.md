@@ -93,6 +93,11 @@ tapped. Pins from every search this phone still holds stay on the map (`useFound
 The pill under the top row shows the search's state: searching, failed with a retry, or the daily
 limit reached (`isLimitError`, an HTTP 429).
 
+Pins that would sit within 40 screen points of each other are drawn as one group
+(`groupPins` in `src/utils/pinGroups.ts`, recomputed whenever the map stops moving), led by the
+best-scored member. Tapping a group zooms to fit it; a group whose places are all within 25 m
+(`isStacked`) fans out round its spot instead (`fanOut`), and stays open until the zoom changes.
+
 ## Database (`supabase/migrations/`)
 
 Tables `profiles`, `restaurants`, `reviews`, `friendships`, the saved weekly charts

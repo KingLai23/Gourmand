@@ -183,8 +183,6 @@ Already correct, no action needed:
   restarts (React Query's persister on AsyncStorage, JS-only, works in Expo Go) for as long as the
   terms allow, ideally the whole day, so a day of looking for spots never repeats a search. The
   data is a few KB per search.
-- **7.6 Crowded map pins.** (M) On a busy strip (Yonge St at North York Centre) unreviewed and score
-  pins pile on top of each other. Group close pins into one numbered bubble that splits as you zoom
-  in (JS-only clustering, so it stays Expo Go compatible). Related bug: on Android the tapped pin
-  doesn't come to the front, so a neighbour can cover its name tag (two places at 5000 Yonge St),
-  even though `ScoreMarker` gives the selected pin the highest `zIndex`.
+- **7.6 The tapped pin doesn't always come to the front on Android.** (S) A neighbouring pin can
+  cover its name tag, even though `ScoreMarker` gives the selected pin the highest `zIndex`. Rarer
+  since pins are grouped (the selected pin is never grouped), but still possible.
