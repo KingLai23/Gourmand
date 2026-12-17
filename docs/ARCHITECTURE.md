@@ -23,7 +23,7 @@ live in `ThemeProvider` backed by AsyncStorage.
 
 | Route | Shows | Data (hooks) | Main components |
 |---|---|---|---|
-| `(tabs)/index` Home | Wordmark, search, +; weekly Top 10 (or a map of every reviewed place), From your watchlist (hidden while the list is empty), Recently reviewed, From your friends | `useWeeklyChart`, `useWatchlist`, `useWatchlistReviews`, `useRecentReviews`, `useFriendReviews`, `useFriends`, `useRestaurantSearch` | `WeeklyChart`, `ReviewCard compact`, `RestaurantCard`, `Section`, `SearchBar` |
+| `(tabs)/index` Home | Wordmark, search, Map; weekly Top 10 (or a map of every reviewed place), From your watchlist (hidden while the list is empty), From your friends, Recently reviewed (hidden while empty); before any reviews exist, a first-review card in place of the chart | `useWeeklyChart`, `useWatchlist`, `useWatchlistReviews`, `useRecentReviews`, `useFriendReviews`, `useFriends`, `useRestaurantSearch` | `WeeklyChart`, `ReviewCard compact`, `Skeleton`, `RestaurantCard`, `Section`, `SearchBar` |
 | `(tabs)/restaurants` | Paged, filtered list of reviewed places | `useRestaurantList` (infinite, 25/page) | `RestaurantCard`, `SearchBar`, `FilterChip` |
 | `(tabs)/profile` (You) | Avatar (tap to change), username, stats, watchlist (hold a place to remove it), my reviews | `useMyProfile`, `useMyReviews`, `useUpdateAvatarChoice`, `useWatchlist`, `useRemoveFromWatchlist` | `AvatarPicker`, `UsernameEditor`, `ProfileStats`, `WatchlistShelf`, `ReviewFilterControls`, `ReviewCard` |
 | `(tabs)/friends` | Friends A–Z | `useFriends` | `PersonRow` |

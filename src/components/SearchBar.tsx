@@ -48,9 +48,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
     paddingHorizontal: spacing.md + 2,
-    minHeight: 42,
+    minHeight: 44,
     borderRadius: radius.pill,
     borderWidth: 1,
   },
-  input: { flex: 1, fontFamily: fonts.regular, fontSize: 15, paddingVertical: 0, minHeight: 40 },
+  input: { flex: 1, fontFamily: fonts.regular, fontSize: 15, paddingVertical: 0, minHeight: 42 },
 });

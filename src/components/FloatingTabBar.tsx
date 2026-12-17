@@ -1,6 +1,7 @@
 import { BlurView } from 'expo-blur';
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
 import * as Haptics from 'expo-haptics';
+import { router } from 'expo-router';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { useEffect, useState } from 'react';
 import { Keyboard, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
@@ -12,7 +13,7 @@ import { AppText } from '@/components/AppText';
 import { useTabBlurTarget } from '@/components/TabBlurTargets';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts, spacing } from '@/theme/tokens';
-import { mixColors } from '@/utils/color';
+import { deepen, mixColors } from '@/utils/color';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -55,11 +56,35 @@ const BAR_PADDING = 4;
 const CAPSULE_HEIGHT = BAR_HEIGHT - BAR_PADDING * 2;
 const LABEL_GAP = 2;
 const LABEL_LINE = 10;
-// The tray leaves this much page on each side, and is never wider than MAX_BAR_WIDTH.
-const SIDE_MARGIN = 40;
-const MAX_BAR_WIDTH = 360;
+// Sizes (user requests 2026-12-17). The capsule keeps the width a tab had when the bar held only
+// the four tabs: a tray with 40 of page each side, at most 360 wide, split four ways. The tray is
+// that, plus REVIEW_ALLOWANCE for Review (366 on a 390 phone), down to MIN_SIDE_MARGIN of page each
+// side. Inside it the five slots, Review included, are all the same width, so the icons are evenly
+// spaced; a slot is a little narrower than the capsule, which overlaps its neighbours by a couple
+// of points, clear of their icons.
+const FOUR_TAB_MARGIN = 40;
+const FOUR_TAB_MAX_WIDTH = 360;
+const REVIEW_ALLOWANCE = 58;
+const MIN_SIDE_MARGIN = 12;
 // How strongly the accent tints the chosen tab's capsule over the tray.
 const CAPSULE_TINT = { light: 0.16, dark: 0.28 };
+
+// Review sits in the middle as a fifth slot, after this many tabs (user decision 2026-12-17). It
+// isn't a tab: it opens the new-review modal over whatever tab you're on, so the capsule never
+// moves to it.
+const REVIEW_SLOT = 2;
+// Its round sticker rises out of the tray. The tray clips what's inside it (for the blur), so the
+// sticker is drawn over the tray rather than in it, lined up with the slot, which holds the name.
+const STICKER_SIZE = 44;
+// A ring of the chosen tab's capsule tint round the sticker (user choice 2026-12-17). The page and
+// tray colours both read as a black outline in dark mode.
+const STICKER_RING = 3;
+const STICKER_OUTER = STICKER_SIZE + STICKER_RING * 2;
+const ICON_SLOT = 22;
+// The sticker, ring included, ends where the other tabs' icons end, just above the names.
+const ICON_SLOT_BOTTOM = BAR_PADDING + (CAPSULE_HEIGHT - (ICON_SLOT + LABEL_GAP + LABEL_LINE)) / 2 + ICON_SLOT;
+// How far the sticker stands above the tray's top edge.
+const STICKER_RISE = STICKER_OUTER - ICON_SLOT_BOTTOM;
 
 // Real Liquid Glass on iOS 26+. Elsewhere a frosted blur: native on iOS; on Android 12+ through
 // expo-blur's RenderNode blur of the screen behind; older Android gets a near-solid tray.
@@ -82,7 +107,7 @@ function barBottom(insets: EdgeInsets): number {
  */
 export function useTabBarInset(): number {
   const insets = useSafeAreaInsets();
-  return BAR_HEIGHT + barBottom(insets) + spacing.lg;
+  return BAR_HEIGHT + STICKER_RISE + barBottom(insets) + spacing.lg;
 }
 
 /**
@@ -98,9 +123,20 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: B
   const keyboardOpen = useKeyboardOpen();
   const blurTarget = useTabBlurTarget(state.routes[state.index].key);
 
-  const barWidth = Math.min(width - SIDE_MARGIN * 2, MAX_BAR_WIDTH);
-  const tabWidth = (barWidth - BAR_PADDING * 2) / state.routes.length;
-  const capsuleX = BAR_PADDING + state.index * tabWidth;
+  const tabs = state.routes.length;
+  const capsuleWidth = (Math.min(width - FOUR_TAB_MARGIN * 2, FOUR_TAB_MAX_WIDTH) - BAR_PADDING * 2) / tabs;
+  const barWidth = Math.min(capsuleWidth * tabs + REVIEW_ALLOWANCE + BAR_PADDING * 2, width - MIN_SIDE_MARGIN * 2);
+  // Five equal slots: the tabs, with Review in the middle.
+  const slotWidth = (barWidth - BAR_PADDING * 2) / (tabs + 1);
+  const slotOf = (index: number) => (index < REVIEW_SLOT ? index : index + 1);
+  // The capsule is centred on its tab, but never closer than BAR_PADDING to the tray's ends, so its
+  // corners stay concentric with the tray's.
+  const capsuleX = Math.min(
+    Math.max(BAR_PADDING + (slotOf(state.index) + 0.5) * slotWidth - capsuleWidth / 2, BAR_PADDING),
+    barWidth - BAR_PADDING - capsuleWidth,
+  );
+  // Where the sticker's left edge falls on screen: centred on the Review slot.
+  const stickerLeft = (width - barWidth) / 2 + BAR_PADDING + (REVIEW_SLOT + 0.5) * slotWidth - STICKER_OUTER / 2;
 
   // The capsule slides to the chosen tab; with Reduce Motion on it moves there at once. A cubic
   // ease-out keeps even a one-tab move visible: an exponential curve covers most of a short hop
@@ -139,7 +175,7 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: B
         accessibilityLabel={label}
         onPress={onPress}
         onLongPress={() => emitter.emit({ type: 'tabLongPress', target: route.key })}
-        style={styles.item}>
+        style={[styles.item, { width: slotWidth }]}>
         <View style={styles.iconSlot}>
           <Ionicons
             name={icon.name}
@@ -160,12 +196,73 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: B
     );
   });
 
+  // The chosen tab's capsule, and the ring round the Review sticker.
+  const tint = mixColors(colors.tabBar, colors.accent, CAPSULE_TINT[scheme]);
+
+  const writeReview = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    router.push('/review/new');
+  };
+
+  // The Review slot: room for the sticker (drawn over the tray, below) above its name, which lines
+  // up with the tabs' names. This is what screen readers find; the sticker is hidden from them.
+  items.splice(
+    REVIEW_SLOT,
+    0,
+    <Pressable
+      key="review"
+      accessibilityRole="button"
+      accessibilityLabel="Write a review"
+      onPress={writeReview}
+      style={[styles.item, { width: slotWidth }]}>
+      <View style={styles.iconSlot} />
+      <AppText
+        numberOfLines={1}
+        maxFontSizeMultiplier={1.3}
+        adjustsFontSizeToFit
+        minimumFontScale={0.85}
+        style={[styles.label, { color: colors.accentText, fontFamily: fonts.semibold }]}>
+        Review
+      </AppText>
+    </Pressable>,
+  );
+
+  // A filled sticker like the app's other filled buttons: it sits on a darker edge and presses
+  // down into it.
+  const sticker = (
+    <View
+      pointerEvents="box-none"
+      style={[styles.stickerLayer, { bottom: barBottom(insets) + BAR_HEIGHT - ICON_SLOT_BOTTOM, left: stickerLeft }]}>
+      <Pressable
+        onPress={writeReview}
+        accessible={false}
+        importantForAccessibility="no-hide-descendants"
+        accessibilityElementsHidden
+        style={[styles.stickerRing, { backgroundColor: tint }]}>
+        {({ pressed }) => (
+          <View
+            style={[
+              styles.sticker,
+              {
+                backgroundColor: colors.accent,
+                borderBottomColor: deepen(colors.accent, 0.3),
+                borderBottomWidth: pressed ? 1 : 3,
+                transform: [{ translateY: pressed ? 2 : 0 }],
+              },
+            ]}>
+            <Ionicons name="add" size={26} color={colors.onAccent} />
+          </View>
+        )}
+      </Pressable>
+    </View>
+  );
+
   const capsule = (
     <Animated.View
       pointerEvents="none"
       style={[
         styles.capsule,
-        { width: tabWidth, backgroundColor: mixColors(colors.tabBar, colors.accent, CAPSULE_TINT[scheme]) },
+        { width: capsuleWidth, backgroundColor: tint },
         capsuleStyle,
       ]}
     />
@@ -221,6 +318,7 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: B
           </View>
         </View>
       )}
+      {sticker}
     </View>
   );
 }
@@ -271,7 +369,28 @@ const styles = StyleSheet.create({
     borderRadius: CAPSULE_HEIGHT / 2,
   },
   // The whole tab is the touch target; the capsule is only the marker.
-  item: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
-  iconSlot: { height: 22, alignItems: 'center', justifyContent: 'center' },
+  item: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
+  iconSlot: { height: ICON_SLOT, alignItems: 'center', justifyContent: 'center' },
+  stickerLayer: { position: 'absolute', width: STICKER_OUTER, height: STICKER_OUTER },
+  // A light shadow, so it lifts off the tray without a dark halo.
+  stickerRing: {
+    shadowColor: '#000',
+    shadowOpacity: 0.1,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: -2 },
+    // Android draws by elevation, so it must top the tray's 8 or the tray covers its lower half.
+    elevation: 9,
+    width: STICKER_OUTER,
+    height: STICKER_OUTER,
+    borderRadius: STICKER_OUTER / 2,
+    padding: STICKER_RING,
+  },
+  sticker: {
+    width: STICKER_SIZE,
+    height: STICKER_SIZE,
+    borderRadius: STICKER_SIZE / 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   label: { fontFamily: fonts.medium, fontSize: 8, lineHeight: LABEL_LINE, marginTop: LABEL_GAP },
 });

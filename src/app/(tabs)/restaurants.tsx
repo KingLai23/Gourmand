@@ -65,9 +65,10 @@ export default function RestaurantsScreen() {
         Restaurants
       </AppText>
       <View style={styles.searchRow}>
-        <SearchBar value={search} onChangeText={setSearch} placeholder="Search by name" />
+        <SearchBar value={search} onChangeText={setSearch} />
         <Pressable
           onPress={() => router.push('/filters')}
+          hitSlop={{ top: 2, bottom: 2 }}
           accessibilityRole="button"
           accessibilityLabel={`Sort and filter${chips.length ? `, ${chips.length} filters on` : ''}`}
           style={({ pressed }) => [
@@ -229,8 +230,8 @@ const styles = StyleSheet.create({
   header: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.sm, gap: spacing.md },
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   filterButton: {
-    width: 42,
-    height: 42,
+    width: 44,
+    height: 44,
     borderRadius: radius.pill,
     borderWidth: 1,
     alignItems: 'center',

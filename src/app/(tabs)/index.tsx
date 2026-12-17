@@ -11,7 +11,6 @@ import {
   type ScrollViewInstance,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { restaurantKeys, useMapRestaurants, useRestaurantSearch, useWeeklyChart } from '@/api/restaurants';
 import { friendKeys, useFriends } from '@/api/friends';
@@ -25,7 +24,9 @@ import { AreaChips } from '@/components/map/AreaChips';
 import { MapToggleButton } from '@/components/map/MapToggleButton';
 import { RestaurantsMap } from '@/components/map/RestaurantsMap';
 import { RestaurantCard } from '@/components/RestaurantCard';
+import { RatingBadge } from '@/components/RatingBadge';
 import { ReviewCard } from '@/components/ReviewCard';
+import { ChartSkeleton, ReviewRowSkeleton } from '@/components/Skeleton';
 import { SearchBar } from '@/components/SearchBar';
 import { ScrollFade, useScrollFade } from '@/components/ScrollFade';
 import { Section } from '@/components/Section';
@@ -38,7 +39,6 @@ import { useAuth } from '@/lib/auth';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/tokens';
 import type { RestaurantStats } from '@/types/models';
-import { deepen } from '@/utils/color';
 import { DEFAULT_FILTERS } from '@/utils/restaurantFilters';
 
 // Between Home's sections. Above spacing.xxl (Settings' 32): these are full rows of cards.
@@ -76,21 +76,7 @@ export default function HomeScreen() {
     <View style={styles.searchRow}>
       <SearchBar value={query} onChangeText={setQuery} />
       <MapToggleButton showingMap={showMap} onToggle={() => setShowMap(!showMap)} />
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Write a review"
-        onPress={() => router.push('/review/new')}
-        style={({ pressed }) => [
-          styles.addButton,
-          {
-            backgroundColor: colors.accent,
-            borderBottomColor: deepen(colors.accent, 0.3),
-            borderBottomWidth: pressed ? 1 : 3,
-            transform: [{ translateY: pressed ? 2 : 0 }],
-          },
-        ]}>
-        <Ionicons name="add" size={22} color={colors.onAccent} />
-      </Pressable>
+      {/* Writing a review is the + in the middle of the tab bar. */}
     </View>
   );
 
@@ -126,7 +112,7 @@ export default function HomeScreen() {
             {searchRow}
           </View>
 
-          {searching ? <SearchResults query={debounced} /> : <Discover />}
+          {searching ? <SearchResults query={debounced} /> : <Discover onRetryAll={refresh} />}
         </ScrollView>
       </ScrollFade>
     </SafeAreaView>
@@ -151,50 +137,50 @@ function HomeMap({ query, bottomInset }: { query: string; bottomInset: number })
 }
 
 /** What Home shows when the search box is empty. */
-function Discover() {
-  const { colors } = useTheme();
+function Discover({ onRetryAll }: { onRetryAll: () => void }) {
   const chart = useWeeklyChart();
   const recent = useRecentReviews(10);
   const friendReviews = useFriendReviews(10);
   const friends = useFriends();
   const hasFriends = (friends.data?.length ?? 0) > 0;
 
+  // Offline, or the server is down: one message for the page, not one in every section.
+  if (chart.isError && recent.isError) return <LoadError onRetry={onRetryAll} />;
+
+  // Nobody has reviewed anything yet: one invitation in place of an empty chart and an empty feed.
+  const firstRun = chart.isSuccess && recent.isSuccess && !chart.data.length && !recent.data.length;
+  // An empty feed is left out rather than shown as an empty box.
+  const showRecent = !(recent.isSuccess && !recent.data.length);
+
   return (
     // Sections sit well apart, more than three times the gap under each heading, so each one
     // reads as its own block. Space alone separates them; no dividers.
     <View style={styles.sections}>
-      <WeeklyChart
-        entries={chart.data}
-        onOpen={(e) => openRestaurant({ id: e.restaurant_id })}
-        onOpenMap={(e) => router.push({ pathname: '/restaurant-map/[id]', params: { id: e.restaurant_id } })}
-        onSeeAll={() => router.navigate('/restaurants')}>
-        {chart.isLoading ? (
-          <ActivityIndicator color={colors.accentText} />
-        ) : chart.error ? (
-          <LoadError onRetry={() => chart.refetch()} />
-        ) : (
-          <EmptyState
-            icon="trophy-outline"
-            title="No chart yet"
-            message="The Top 10 comes out every Monday. Tap + to review a place, and it can make next week’s chart."
-          />
-        )}
-      </WeeklyChart>
+      {firstRun ? (
+        <FirstReview />
+      ) : (
+        <WeeklyChart
+          entries={chart.data}
+          onOpen={(e) => openRestaurant({ id: e.restaurant_id })}
+          onOpenMap={(e) => router.push({ pathname: '/restaurant-map/[id]', params: { id: e.restaurant_id } })}
+          onSeeAll={() => router.navigate('/restaurants')}>
+          {chart.isLoading ? (
+            <ChartSkeleton />
+          ) : chart.error ? (
+            <LoadError onRetry={() => chart.refetch()} />
+          ) : (
+            <EmptyState
+              icon="trophy-outline"
+              title="No chart yet"
+              message="The Top 10 comes out every Monday. Tap + to review a place, and it can make next week’s chart."
+            />
+          )}
+        </WeeklyChart>
+      )}
 
       <WatchlistReviews />
 
-      <Section title="Recently reviewed">
-        {recent.isLoading ? (
-          <ActivityIndicator color={colors.accentText} />
-        ) : recent.error ? (
-          <LoadError onRetry={() => recent.refetch()} />
-        ) : !recent.data?.length ? (
-          <EmptyState icon="time-outline" title="Nothing here yet" />
-        ) : (
-          <ReviewRow reviews={recent.data} />
-        )}
-      </Section>
-
+      {/* Friends first: their opinions are the point of the app. Everyone's reviews follow. */}
       <Section
         title="From your friends"
         action={
@@ -207,9 +193,15 @@ function Discover() {
             : undefined
         }>
         {friendReviews.isLoading || friends.isLoading ? (
-          <ActivityIndicator color={colors.accentText} />
-        ) : friendReviews.error ? (
-          <LoadError onRetry={() => friendReviews.refetch()} />
+          <ReviewRowSkeleton />
+        ) : friendReviews.error || friends.error ? (
+          // A failed friends list would otherwise read as having no friends.
+          <LoadError
+            onRetry={() => {
+              friends.refetch();
+              friendReviews.refetch();
+            }}
+          />
         ) : !hasFriends ? (
           <EmptyState
             icon="people-outline"
@@ -232,6 +224,46 @@ function Discover() {
           <ReviewRow reviews={friendReviews.data} />
         )}
       </Section>
+
+      {!firstRun && showRecent && (
+        <Section title="Recently reviewed">
+          {recent.isLoading ? (
+            <ReviewRowSkeleton />
+          ) : recent.error ? (
+            <LoadError onRetry={() => recent.refetch()} />
+          ) : (
+            <ReviewRow reviews={recent.data ?? []} />
+          )}
+        </Section>
+      )}
+    </View>
+  );
+}
+
+/**
+ * First run, before anyone has reviewed anything: an invitation to write the first review, in place
+ * of an empty chart and an empty feed. The stickers show the scale it'll be scored on.
+ */
+function FirstReview() {
+  const { colors } = useTheme();
+  return (
+    <View style={[styles.welcome, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+      {/* Examples, not data: hidden from screen readers. */}
+      <View style={styles.stickers} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <RatingBadge value={6.2} size="md" showLabel tilt={-6} />
+        <RatingBadge value={7.8} size="md" showLabel tilt={4} />
+        <RatingBadge value={9.1} size="lg" showLabel tilt={-3} />
+      </View>
+      <View style={styles.welcomeText}>
+        <AppText variant="heading" accessibilityRole="header">
+          Start your food diary
+        </AppText>
+        <AppText color="textSecondary">
+          Score a place you’ve eaten at from 0 to 10 for food, service and atmosphere. Every review can make
+          next Monday’s Top 10.
+        </AppText>
+      </View>
+      <Button label="Write your first review" icon="add" onPress={() => router.push('/review/new')} />
     </View>
   );
 }
@@ -256,7 +288,7 @@ function WatchlistReviews() {
         onPress: () => router.navigate({ pathname: '/profile', params: { focus: 'watchlist' } }),
       }}>
       {reviews.isLoading ? (
-        <ActivityIndicator color={colors.accentText} />
+        <ReviewRowSkeleton />
       ) : reviews.error ? (
         <LoadError onRetry={() => reviews.refetch()} />
       ) : !reviews.data?.length ? (
@@ -270,7 +302,9 @@ function WatchlistReviews() {
               <Pressable
                 key={p.restaurant.id}
                 onPress={() => openRestaurant(p.restaurant)}
+                hitSlop={{ top: 6, bottom: 6 }}
                 accessibilityRole="button"
+                accessibilityHint="Opens the restaurant"
                 style={({ pressed }) => [
                   styles.chip,
                   { backgroundColor: pressed ? colors.border : colors.surfaceRaised },
@@ -374,19 +408,16 @@ const styles = StyleSheet.create({
   top: { gap: spacing.md },
   mapHeader: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.md },
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  addButton: {
-    width: 42,
-    height: 42,
-    borderRadius: radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   bleed: { marginHorizontal: -spacing.lg },
   sections: { gap: SECTION_GAP },
   posters: { paddingHorizontal: spacing.lg, gap: spacing.md },
   list: { gap: spacing.md },
   waiting: { gap: spacing.md, padding: spacing.lg, borderRadius: radius.lg, borderWidth: 1 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  chip: { maxWidth: '100%', paddingHorizontal: 11, paddingVertical: 5, borderRadius: radius.pill },
+  // 36 tall plus 6 of hit slop above and below makes 48; the 12 between rows keeps the slops apart.
+  chips: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.sm, rowGap: spacing.md },
+  chip: { maxWidth: '100%', minHeight: 36, justifyContent: 'center', paddingHorizontal: 14, borderRadius: radius.pill },
   chipText: { fontSize: 13, lineHeight: 17 },
+  welcome: { gap: spacing.lg, padding: spacing.xl, borderRadius: radius.xl, borderWidth: 1 },
+  stickers: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.md },
+  welcomeText: { gap: spacing.xs },
 });

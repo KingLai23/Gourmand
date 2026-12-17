@@ -39,7 +39,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    height: 42, // the search bar's height, so the row lines up
+    height: 44, // the search bar's height, so the row lines up (48 with the hit slop)
     paddingHorizontal: spacing.md,
     borderRadius: radius.pill,
     borderWidth: 1,

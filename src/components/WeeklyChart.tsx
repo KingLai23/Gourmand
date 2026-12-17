@@ -6,7 +6,7 @@ import { AppText } from '@/components/AppText';
 import { RatingBadge } from '@/components/RatingBadge';
 import { PhotoCover } from '@/components/PhotoCover';
 import { useTheme } from '@/theme/ThemeProvider';
-import { darkColors, fonts, lightColors, palette, radius, spacing } from '@/theme/tokens';
+import { darkColors, fonts, palette, radius, spacing } from '@/theme/tokens';
 import type { ChartEntry } from '@/types/models';
 import { chartMovement, chartWeekRange, leaderNote, movementPhrase, type Movement } from '@/utils/chart';
 import { deepen, ensureContrast } from '@/utils/color';
@@ -84,7 +84,7 @@ export function WeeklyChart({ entries, onOpen, onOpenMap, onSeeAll, children }: 
   );
 }
 
-/** The tile, "Top rated this week" over the week's dates, and See all on the right. */
+/** The tile, "Top rated this week" over the week's dates, and See all on the right, which opens Restaurants. */
 function ChartHeader({ subtitle, onSeeAll }: { subtitle: string; onSeeAll?: () => void }) {
   const { colors } = useTheme();
   return (
@@ -114,14 +114,17 @@ function ChartHeader({ subtitle, onSeeAll }: { subtitle: string; onSeeAll?: () =
         </AppText>
       </View>
 
+      {/* "See all" (user request 2026-12-17), in the accent like the other sections' links. */}
       {onSeeAll && (
         <Pressable
           onPress={onSeeAll}
-          hitSlop={8}
+          hitSlop={12}
           accessibilityRole="button"
           accessibilityLabel="See all restaurants"
-          style={({ pressed }) => [styles.seeAll, { backgroundColor: colors.text, opacity: pressed ? 0.8 : 1 }]}>
-          <AppText style={[styles.seeAllText, { color: colors.background }]}>See all</AppText>
+          style={({ pressed }) => pressed && styles.pressed}>
+          <AppText variant="label" style={{ color: colors.accentText }}>
+            See all
+          </AppText>
         </Pressable>
       )}
     </View>
@@ -191,24 +194,9 @@ function Spotlight({
         </View>
       </Pressable>
 
-      <View style={styles.spotlightButtons}>
-        <Pressable
-          onPress={() => onOpen(entry)}
-          accessibilityRole="button"
-          style={({ pressed }) => [
-            styles.spotButton,
-            {
-              backgroundColor: ink,
-              borderBottomColor: deepen(ink, 0.25),
-              borderBottomWidth: pressed ? 1 : 3,
-              transform: [{ translateY: pressed ? 2 : 0 }],
-            },
-          ]}>
-          <AppText style={[styles.spotButtonText, { color: lightColors.text }]}>
-            See the place
-          </AppText>
-        </Pressable>
-        {hasMap && (
+      {/* The card itself opens the place, so the map is the only button. */}
+      {hasMap ? (
+        <View style={styles.spotlightButtons}>
           <Pressable
             onPress={() => onOpenMap(entry)}
             accessibilityRole="button"
@@ -222,8 +210,10 @@ function Spotlight({
             <Ionicons name="map-outline" size={15} color={ink} />
             <AppText style={[styles.spotButtonText, { color: ink }]}>On the map</AppText>
           </Pressable>
-        )}
-      </View>
+        </View>
+      ) : (
+        <View style={styles.spotlightEnd} />
+      )}
     </View>
   );
 }
@@ -329,14 +319,6 @@ const styles = StyleSheet.create({
     includeFontPadding: false,
   },
   titles: { flex: 1, gap: 1 },
-  seeAll: {
-    height: 32,
-    paddingHorizontal: 14,
-    borderRadius: radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  seeAllText: { fontFamily: fonts.semibold, fontSize: 13, lineHeight: 17, includeFontPadding: false },
 
   spotlight: { borderRadius: radius.lg, overflow: 'hidden' },
   spotlightCover: { width: '100%', height: SPOTLIGHT_COVER_HEIGHT },
@@ -346,9 +328,9 @@ const styles = StyleSheet.create({
   leaderChip: { width: 26, height: 26, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
   leaderLabel: { fontFamily: fonts.semibold, fontSize: 13, lineHeight: 18 },
   leaderName: { fontFamily: fonts.bold, fontSize: 22, lineHeight: 28, letterSpacing: -0.3 },
-  spotlightButtons: { flexDirection: 'row', gap: spacing.sm, padding: spacing.lg, paddingTop: spacing.md },
+  spotlightButtons: { padding: spacing.lg, paddingTop: spacing.md },
+  spotlightEnd: { height: spacing.lg },
   spotButton: {
-    flex: 1,
     minHeight: 44,
     borderRadius: radius.pill,
     flexDirection: 'row',
