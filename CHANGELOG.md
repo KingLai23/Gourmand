@@ -13,6 +13,42 @@ Where a change can go live:
 
 ## 2026-12-17
 
+- **Database live, app not on phones yet: follows replace friends** (user request 2026-12-17;
+  `main` at `1496b0a`). JavaScript only on the app side; it reaches phones with the next app
+  update. Not checked on a phone.
+  **Database:** migration `20261217000000_follows` applied on 2026-12-17. Before that, it ran with
+  the demo data and the smoke test in a rolled-back transaction (all checks passed); after it, the
+  smoke test passed again on the live schema and `db.ts` was regenerated. The one mutual friendship
+  became two accepted follows. The migration dropped `friendships`, `friend_reviews()` and
+  `are_mutual_friends()`, so the app on phones has a broken Friends tab and an empty "From your
+  friends" until the next app update. The smoke test's Places global-limit checks now count today's
+  real calls, so they also pass on the live database.
+  - You ask to follow someone and they accept or decline; the same the other way. Following
+    someone (once accepted) puts their reviews in "From people you follow" on Home, on restaurant
+    rows and in the Following filters. People who follow each other see each other's watchlists.
+  - The Friends tab is now **Followers**: requests to follow you at the top (Accept / ✕), then
+    Following (each row says whether they follow you back; your unanswered requests are under the
+    list, with Cancel) and Followers (with Follow back). Hold someone to unfollow or remove them.
+    The tab shows how many requests are waiting.
+  - Profiles: Follow / Requested / Following, a "Follows you" tag, and Accept / Decline when they've
+    asked to follow you. Add friend is now Find people.
+  - Polish: the Following / Followers switch shows each count in its own pill, with a line saying
+    how many follow you back; a sent request is taken back with the same round ✕ as Decline; Find
+    people closes with Done at the top right (it had Cancel, though nothing is left to cancel).
+  - Profile header: beside the picture only the name, the follower and following counts and
+    "Regular since", made smaller so they're exactly the picture's height (user requests
+    2026-12-17). The follow button and "Follows you" / "You follow each other" sit in a row under
+    it; Following and Requested open a sheet to unfollow or take the request back.
+  - Existing friends carry over: two people who had added each other follow each other; a one-way
+    add becomes a request for the other person to accept.
+  - Profiles show how many followers and following someone has. On You, each count opens that
+    list on the Followers tab. **Database:** migration `20261217010000_follow_counts` (function
+    `follow_counts(person)`: the two numbers for anyone, accepted follows only, never who) applied
+    on 2026-12-17, after a rolled-back run with the demo data and the smoke test; the smoke test
+    passed again on the live schema and `db.ts` was regenerated.
+  - Database: table `follows` (pending until the followee accepts; only the two people can see
+    it), `following_reviews()`, and `private.is_mutual_follow()` for the watchlist rule.
+
 - **Not on phones yet: Add to watchlist polish** (`main` at `0e22f59`). JavaScript only and no database
   change; it reaches phones with the next app build. Not checked on a phone.
   - Done at the top right closes the screen. Places in search results and the Nearby list show
