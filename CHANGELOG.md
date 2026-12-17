@@ -13,6 +13,13 @@ Where a change can go live:
 
 ## 2026-12-17
 
+- **Not on phones yet: Add to watchlist polish** (`main` at `0e22f59`). JavaScript only and no database
+  change; it reaches phones with the next app build. Not checked on a phone.
+  - Done at the top right closes the screen. Places in search results and the Nearby list show
+    their Gourmand score, and the place you tap shows its own spinner. While your list is full,
+    the places you could add are faded and the map card says "List full".
+  - A failed add or remove opens a dialog naming the place. Places in "Added" show their city.
+  - The review form's restaurant picker shares these rows, so it shows scores and larger names too.
 - **Not on phones yet: Friends tab polish** (`main` at `5eb9afd`). JavaScript only and no database change
   (activity comes from the existing `friend_reviews()` function); it reaches phones with the next
   app build. Not checked on a phone.
