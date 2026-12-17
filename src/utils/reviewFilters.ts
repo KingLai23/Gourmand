@@ -4,8 +4,8 @@ export type RestaurantReviewFilters = {
   /** Words to find in the review text or the reviewer's username. */
   query: string;
   sort: RestaurantReviewSort;
-  /** Only reviews by people on your friends list. */
-  friendsOnly: boolean;
+  /** Only reviews by people you follow. */
+  followingOnly: boolean;
   /** Only reviews with at least one photo. */
   withPhotos: boolean;
   /** Only reviews whose overall score is at least this. */
@@ -15,7 +15,7 @@ export type RestaurantReviewFilters = {
 export const DEFAULT_REVIEW_FILTERS: RestaurantReviewFilters = {
   query: '',
   sort: 'newest',
-  friendsOnly: false,
+  followingOnly: false,
   withPhotos: false,
   minOverall: null,
 };
@@ -82,7 +82,7 @@ export function applyReviewFilters<T extends ScoredReview>(
 
 /** Whether any filter (not the sort) is narrowing the list. */
 export function isFiltering(f: RestaurantReviewFilters): boolean {
-  return f.query.trim() !== '' || f.friendsOnly || f.withPhotos || f.minOverall != null;
+  return f.query.trim() !== '' || f.followingOnly || f.withPhotos || f.minOverall != null;
 }
 
 /**
@@ -93,11 +93,11 @@ export function isFiltering(f: RestaurantReviewFilters): boolean {
 export function filterRestaurantReviews<T extends FilterableReview>(
   reviews: readonly T[],
   f: RestaurantReviewFilters,
-  ctx: { myId?: string; friendIds: ReadonlySet<string> },
+  ctx: { myId?: string; followingIds: ReadonlySet<string> },
 ): T[] {
   const words = fold(f.query).split(/\s+/).filter(Boolean);
   const matched = reviews.filter((r) => {
-    if (f.friendsOnly && !ctx.friendIds.has(r.user_id)) return false;
+    if (f.followingOnly && !ctx.followingIds.has(r.user_id)) return false;
     const haystack = fold(`${r.body ?? ''} ${r.author?.username ?? ''}`);
     return words.every((w) => haystack.includes(w));
   });

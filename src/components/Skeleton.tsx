@@ -101,8 +101,8 @@ export function ReviewListSkeleton() {
   );
 }
 
-/** People: rows the size of FriendRow / PersonRow (picture, name, a line or two under it). */
-export function PersonListSkeleton({ rows = 5, label = 'Loading your friends' }: { rows?: number; label?: string }) {
+/** People: rows the size of FollowRow / PersonRow (picture, name, a line or two under it). */
+export function PersonListSkeleton({ rows = 5, label = 'Loading people' }: { rows?: number; label?: string }) {
   const { colors } = useTheme();
   return (
     <Pulse label={label} style={styles.placeList}>

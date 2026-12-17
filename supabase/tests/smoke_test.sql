@@ -97,11 +97,13 @@ begin
   end if;
   raise notice 'PASS: old usage rows are deleted';
 
-  -- Autocomplete so far today: 3 by me and 1 by other. A global limit of 4 refuses everyone,
-  -- whichever user calls; other kinds of call aren't counted toward it.
-  v := public.take_places_call(other, 'autocomplete', 100, array['autocomplete'], 4);
+  -- Autocomplete so far today: 3 by me and 1 by other, plus any real calls (on the live database).
+  -- A global limit of that many refuses everyone, whichever user calls; other kinds of call aren't
+  -- counted toward it.
+  select coalesce(sum(calls), 0) into n from public.places_usage where day = today and action = 'autocomplete';
+  v := public.take_places_call(other, 'autocomplete', 100, array['autocomplete'], n);
   if v <> 'global_limit' then raise exception 'FAIL: call over the global limit answered %', v; end if;
-  if public.take_places_call(other, 'autocomplete', 100, array['autocomplete'], 5) <> 'ok' then
+  if public.take_places_call(other, 'autocomplete', 100, array['autocomplete'], n + 1) <> 'ok' then
     raise exception 'FAIL: call under the global limit refused';
   end if;
   raise notice 'PASS: global limit counts every user''s calls';
@@ -109,22 +111,23 @@ begin
   -- details (1 so far, by me) and locate share one global limit.
   v := public.take_places_call(other, 'locate', 100, array['details', 'locate'], 1);
   if v <> 'global_limit' then raise exception 'FAIL: locate ignored the shared Place Details limit (%)', v; end if;
-  if public.take_places_call(other, 'nearby', 100, array['nearby'], 1) <> 'ok' then
+  select coalesce(sum(calls), 0) into n from public.places_usage where day = today and action = 'nearby';
+  if public.take_places_call(other, 'nearby', 100, array['nearby'], n + 1) <> 'ok' then
     raise exception 'FAIL: nearby counted other kinds of call toward its global limit';
   end if;
   raise notice 'PASS: global limits are per kind of Google charge';
 end $$;
 
--- Someone else's friends list, which maya must not be able to see.
-insert into public.friendships (user_id, friend_id)
-values ('d0000000-0000-4000-8000-000000000002', 'd0000000-0000-4000-8000-000000000003');
+-- A follow between two other people (theo follows priya), which maya must not be able to see.
+insert into public.follows (follower_id, followee_id, status, accepted_at)
+values ('d0000000-0000-4000-8000-000000000002', 'd0000000-0000-4000-8000-000000000003', 'accepted', now());
 
 -- Someone else's watchlist, which maya must not be able to see.
 insert into public.watchlist (user_id, restaurant_id)
 values ('d0000000-0000-4000-8000-000000000002', 'a0000000-0000-4000-8000-000000000010');
--- Mutual-friend watchlists: theo has added maya (maya adds him back later), and theo also watches
--- the Copper Ladle; priya watches a place but never adds maya.
-insert into public.friendships (user_id, friend_id)
+-- Watchlists between people who follow each other: theo has asked to follow maya (she accepts
+-- later), and theo also watches the Copper Ladle; priya watches a place and never follows maya.
+insert into public.follows (follower_id, followee_id)
 values ('d0000000-0000-4000-8000-000000000002', 'd0000000-0000-4000-8000-000000000001');
 insert into public.watchlist (user_id, restaurant_id)
 values ('d0000000-0000-4000-8000-000000000002', 'a0000000-0000-4000-8000-000000000001'),
@@ -390,45 +393,88 @@ begin
   if n <> 0 then raise exception 'FAIL: changed another user''s avatar_choice'; end if;
   raise notice 'PASS: avatar_choice rules';
 
-  -- Friends: add to your own list only, never yourself; friend_reviews shows only friends' reviews.
-  if exists (select 1 from public.friend_reviews()) then
-    raise exception 'FAIL: friend_reviews returned reviews before adding any friends';
+  -- Follows: ask, and the other person accepts; following_reviews shows only accepted follows.
+  if exists (select 1 from public.following_reviews()) then
+    raise exception 'FAIL: following_reviews returned reviews before following anyone';
   end if;
-  insert into public.friendships (friend_id) values ('d0000000-0000-4000-8000-000000000002');
-  if (select count(*) from public.friend_reviews())
-     <> (select count(*) from public.reviews where user_id = 'd0000000-0000-4000-8000-000000000002') then
-    raise exception 'FAIL: friend_reviews doesn''t match the friend''s reviews';
+  insert into public.follows (followee_id) values ('d0000000-0000-4000-8000-000000000002');
+  if (select status from public.follows
+       where follower_id = 'd0000000-0000-4000-8000-000000000001'
+         and followee_id = 'd0000000-0000-4000-8000-000000000002') <> 'pending' then
+    raise exception 'FAIL: a new follow isn''t pending';
   end if;
-  if exists (select 1 from public.friend_reviews() where user_id <> 'd0000000-0000-4000-8000-000000000002') then
-    raise exception 'FAIL: friend_reviews includes a non-friend''s review';
+  if exists (select 1 from public.following_reviews()) then
+    raise exception 'FAIL: following_reviews shows a follow that hasn''t been accepted';
   end if;
-  raise notice 'PASS: add a friend and see their reviews';
+  raise notice 'PASS: asking to follow makes a pending request';
   begin
-    insert into public.friendships (friend_id) values ('d0000000-0000-4000-8000-000000000002');
-    raise exception 'FAIL: same friend added twice';
-  exception when unique_violation then raise notice 'PASS: duplicate friend rejected';
+    insert into public.follows (followee_id, status) values ('d0000000-0000-4000-8000-000000000003', 'accepted');
+    raise exception 'FAIL: followed someone without asking';
+  exception when insufficient_privilege then raise notice 'PASS: can''t skip the request';
+  end;
+  update public.follows set status = 'accepted' where follower_id = 'd0000000-0000-4000-8000-000000000001';
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FAIL: accepted your own request'; end if;
+  raise notice 'PASS: can''t accept your own request';
+  begin
+    insert into public.follows (followee_id) values ('d0000000-0000-4000-8000-000000000002');
+    raise exception 'FAIL: same follow asked twice';
+  exception when unique_violation then raise notice 'PASS: duplicate follow rejected';
   end;
   begin
-    insert into public.friendships (friend_id) values ('d0000000-0000-4000-8000-000000000001');
-    raise exception 'FAIL: added yourself as a friend';
-  exception when check_violation then raise notice 'PASS: can''t add yourself';
+    insert into public.follows (followee_id) values ('d0000000-0000-4000-8000-000000000001');
+    raise exception 'FAIL: followed yourself';
+  exception when check_violation then raise notice 'PASS: can''t follow yourself';
   end;
   begin
-    insert into public.friendships (user_id, friend_id)
+    insert into public.follows (follower_id, followee_id)
     values ('d0000000-0000-4000-8000-000000000003', 'd0000000-0000-4000-8000-000000000001');
-    raise exception 'FAIL: added a friend to someone else''s list';
-  exception when insufficient_privilege then raise notice 'PASS: can''t change someone else''s list';
+    raise exception 'FAIL: asked to follow on someone else''s behalf';
+  exception when insufficient_privilege then raise notice 'PASS: can''t ask on someone else''s behalf';
   end;
-  if exists (select 1 from public.friendships where user_id <> 'd0000000-0000-4000-8000-000000000001') then
-    raise exception 'FAIL: can see someone else''s friends list';
+  if exists (select 1 from public.follows
+              where 'd0000000-0000-4000-8000-000000000001' not in (follower_id, followee_id)) then
+    raise exception 'FAIL: can see a follow between two other people';
   end if;
-  delete from public.friendships where user_id = 'd0000000-0000-4000-8000-000000000002';
+  delete from public.follows where follower_id = 'd0000000-0000-4000-8000-000000000002'
+                               and followee_id = 'd0000000-0000-4000-8000-000000000003';
   get diagnostics n = row_count;
-  if n <> 0 then raise exception 'FAIL: removed a friend from someone else''s list'; end if;
-  delete from public.friendships where friend_id = 'd0000000-0000-4000-8000-000000000002';
+  if n <> 0 then raise exception 'FAIL: ended a follow between two other people'; end if;
+  raise notice 'PASS: follows are private to the two people';
+
+  -- As theo: accept maya's request. Then maya sees his reviews.
+  perform set_config('request.jwt.claims',
+    '{"sub":"d0000000-0000-4000-8000-000000000002","role":"authenticated"}', true);
+  begin
+    update public.follows set followee_id = 'd0000000-0000-4000-8000-000000000003'
+     where follower_id = 'd0000000-0000-4000-8000-000000000001';
+    raise exception 'FAIL: changed who a follow is of';
+  exception when insufficient_privilege then raise notice 'PASS: only a follow''s status can change';
+  end;
+  update public.follows set status = 'accepted' where follower_id = 'd0000000-0000-4000-8000-000000000001';
   get diagnostics n = row_count;
-  if n <> 1 then raise exception 'FAIL: couldn''t remove own friend'; end if;
-  raise notice 'PASS: friends lists are private and only yours to change';
+  if n <> 1 then raise exception 'FAIL: couldn''t accept a request to follow you'; end if;
+  if (select accepted_at from public.follows where follower_id = 'd0000000-0000-4000-8000-000000000001') is null then
+    raise exception 'FAIL: accepted_at not stamped';
+  end if;
+  update public.follows set status = 'pending' where follower_id = 'd0000000-0000-4000-8000-000000000001';
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FAIL: an accepted follow went back to pending'; end if;
+  perform set_config('request.jwt.claims',
+    '{"sub":"d0000000-0000-4000-8000-000000000001","role":"authenticated"}', true);
+  if (select count(*) from public.following_reviews())
+     <> (select count(*) from public.reviews where user_id = 'd0000000-0000-4000-8000-000000000002') then
+    raise exception 'FAIL: following_reviews doesn''t match the followed person''s reviews';
+  end if;
+  if exists (select 1 from public.following_reviews() where user_id <> 'd0000000-0000-4000-8000-000000000002') then
+    raise exception 'FAIL: following_reviews includes someone you don''t follow';
+  end if;
+  raise notice 'PASS: once accepted, you see their reviews';
+  delete from public.follows where follower_id = 'd0000000-0000-4000-8000-000000000001'
+                               and followee_id = 'd0000000-0000-4000-8000-000000000002';
+  get diagnostics n = row_count;
+  if n <> 1 then raise exception 'FAIL: couldn''t unfollow'; end if;
+  raise notice 'PASS: unfollow';
 
   -- Watchlist: your own list only, up to 10 places; watchlist_reviews shows other people's
   -- reviews of them.
@@ -493,44 +539,76 @@ begin
   insert into public.watchlist (restaurant_id) values ('a0000000-0000-4000-8000-0000000000ff');
   raise notice 'PASS: watchlists are private and only yours to change; removing makes room';
 
-  -- Mutual friends see each other's watchlists, read only. theo has added maya, but maya hasn't
-  -- added him (she removed him above): a one-way add shows nothing.
+  -- People who follow each other see each other's watchlists, read only. theo has asked to follow
+  -- maya: neither a pending request nor a one-way follow shows anything.
   if exists (select 1 from public.watchlist where user_id <> 'd0000000-0000-4000-8000-000000000001') then
-    raise exception 'FAIL: saw the watchlist of someone who added you but you didn''t add';
+    raise exception 'FAIL: saw the watchlist of someone who only asked to follow you';
   end if;
-  insert into public.friendships (friend_id) values ('d0000000-0000-4000-8000-000000000003');
-  if exists (select 1 from public.watchlist where user_id = 'd0000000-0000-4000-8000-000000000003') then
-    raise exception 'FAIL: saw the watchlist of someone you added who didn''t add you';
+  update public.follows set status = 'accepted' where follower_id = 'd0000000-0000-4000-8000-000000000002';
+  get diagnostics n = row_count;
+  if n <> 1 then raise exception 'FAIL: couldn''t accept theo''s request'; end if;
+  if exists (select 1 from public.watchlist where user_id = 'd0000000-0000-4000-8000-000000000002') then
+    raise exception 'FAIL: saw the watchlist of someone who follows you but you don''t follow';
   end if;
-  if public.are_mutual_friends('d0000000-0000-4000-8000-000000000002') or public.are_mutual_friends('d0000000-0000-4000-8000-000000000003') then
-    raise exception 'FAIL: are_mutual_friends says yes to a one-way add';
+  insert into public.follows (followee_id) values ('d0000000-0000-4000-8000-000000000003');
+  insert into public.follows (followee_id) values ('d0000000-0000-4000-8000-000000000002');
+  if exists (select 1 from public.watchlist where user_id = 'd0000000-0000-4000-8000-000000000002') then
+    raise exception 'FAIL: saw a watchlist while your request was still pending';
   end if;
-  insert into public.friendships (friend_id) values ('d0000000-0000-4000-8000-000000000002');
+  -- As theo: accept. Now they follow each other.
+  perform set_config('request.jwt.claims',
+    '{"sub":"d0000000-0000-4000-8000-000000000002","role":"authenticated"}', true);
+  update public.follows set status = 'accepted' where follower_id = 'd0000000-0000-4000-8000-000000000001';
+  if (select count(*) from public.watchlist where user_id = 'd0000000-0000-4000-8000-000000000001') <> 10 then
+    raise exception 'FAIL: theo can''t see the watchlist of someone he follows back';
+  end if;
+  perform set_config('request.jwt.claims',
+    '{"sub":"d0000000-0000-4000-8000-000000000001","role":"authenticated"}', true);
   if (select count(*) from public.watchlist where user_id = 'd0000000-0000-4000-8000-000000000002') <> 2 then
-    raise exception 'FAIL: can''t see a mutual friend''s watchlist';
-  end if;
-  if not public.are_mutual_friends('d0000000-0000-4000-8000-000000000002') then
-    raise exception 'FAIL: are_mutual_friends says no to a mutual friend';
+    raise exception 'FAIL: can''t see the watchlist of someone you follow each other with';
   end if;
   if exists (select 1 from public.watchlist where user_id = 'd0000000-0000-4000-8000-000000000003') then
-    raise exception 'FAIL: a one-way friend''s watchlist showed up alongside a mutual one';
+    raise exception 'FAIL: a pending request''s watchlist showed up alongside a mutual one';
   end if;
   -- theo watches the Copper Ladle, which maya took off her own list.
   if exists (select 1 from public.watchlist_reviews()
               where restaurant_id = 'a0000000-0000-4000-8000-000000000001') then
-    raise exception 'FAIL: watchlist_reviews includes a friend''s places';
+    raise exception 'FAIL: watchlist_reviews includes someone else''s places';
   end if;
   delete from public.watchlist where user_id = 'd0000000-0000-4000-8000-000000000002';
   get diagnostics n = row_count;
-  if n <> 0 then raise exception 'FAIL: removed a place from a mutual friend''s watchlist'; end if;
-  delete from public.friendships where friend_id = 'd0000000-0000-4000-8000-000000000002';
+  if n <> 0 then raise exception 'FAIL: removed a place from someone else''s watchlist'; end if;
+  -- maya removes theo as a follower: no longer both ways.
+  delete from public.follows where follower_id = 'd0000000-0000-4000-8000-000000000002'
+                               and followee_id = 'd0000000-0000-4000-8000-000000000001';
+  get diagnostics n = row_count;
+  if n <> 1 then raise exception 'FAIL: couldn''t remove a follower'; end if;
   if exists (select 1 from public.watchlist where user_id = 'd0000000-0000-4000-8000-000000000002') then
-    raise exception 'FAIL: still saw the watchlist after removing the friend';
+    raise exception 'FAIL: still saw the watchlist after removing the follower';
   end if;
-  if public.are_mutual_friends('d0000000-0000-4000-8000-000000000002') then
-    raise exception 'FAIL: are_mutual_friends still says yes after removing the friend';
+  -- Declining: priya can turn down maya's request by deleting it.
+  perform set_config('request.jwt.claims',
+    '{"sub":"d0000000-0000-4000-8000-000000000003","role":"authenticated"}', true);
+  delete from public.follows where follower_id = 'd0000000-0000-4000-8000-000000000001';
+  get diagnostics n = row_count;
+  if n <> 1 then raise exception 'FAIL: couldn''t decline a request'; end if;
+  perform set_config('request.jwt.claims',
+    '{"sub":"d0000000-0000-4000-8000-000000000001","role":"authenticated"}', true);
+  raise notice 'PASS: only people who follow each other see each other''s watchlists, read only';
+
+  -- Counts on profiles: anyone's, accepted follows only. Now theo follows priya, and maya follows
+  -- theo; maya's new request to priya is pending, so it isn't counted.
+  insert into public.follows (followee_id) values ('d0000000-0000-4000-8000-000000000003');
+  if (select (followers, following) from public.follow_counts('d0000000-0000-4000-8000-000000000002')) <> (1, 1) then
+    raise exception 'FAIL: follow_counts wrong for theo';
   end if;
-  raise notice 'PASS: only mutual friends see each other''s watchlists, read only';
+  if (select (followers, following) from public.follow_counts('d0000000-0000-4000-8000-000000000003')) <> (1, 0) then
+    raise exception 'FAIL: follow_counts counted a pending request';
+  end if;
+  if (select (followers, following) from public.follow_counts('d0000000-0000-4000-8000-000000000001')) <> (0, 1) then
+    raise exception 'FAIL: follow_counts wrong for yourself';
+  end if;
+  raise notice 'PASS: follow counts for anyone, accepted follows only';
 end $$;
 
 -- The weekly Top 10: readable through weekly_top_rated() only.
@@ -588,9 +666,9 @@ begin
   exception when insufficient_privilege then raise notice 'PASS: anon can''t read restaurant_stats';
   end;
   begin
-    perform 1 from public.friendships limit 1;
-    raise exception 'FAIL: anon can read friendships';
-  exception when insufficient_privilege then raise notice 'PASS: anon can''t read friendships';
+    perform 1 from public.follows limit 1;
+    raise exception 'FAIL: anon can read follows';
+  exception when insufficient_privilege then raise notice 'PASS: anon can''t read follows';
   end;
   begin
     perform 1 from public.watchlist limit 1;
@@ -603,14 +681,19 @@ begin
   exception when insufficient_privilege then raise notice 'PASS: anon can''t read watchlist reviews';
   end;
   begin
-    perform private.is_mutual_friend('d0000000-0000-4000-8000-000000000002');
-    raise exception 'FAIL: anon can ask who has added whom';
-  exception when insufficient_privilege then raise notice 'PASS: anon can''t ask who has added whom';
+    perform private.is_mutual_follow('d0000000-0000-4000-8000-000000000002');
+    raise exception 'FAIL: anon can ask who follows whom';
+  exception when insufficient_privilege then raise notice 'PASS: anon can''t ask who follows whom';
   end;
   begin
-    perform public.are_mutual_friends('d0000000-0000-4000-8000-000000000002');
-    raise exception 'FAIL: anon can call are_mutual_friends';
-  exception when insufficient_privilege then raise notice 'PASS: anon can''t call are_mutual_friends';
+    perform 1 from public.following_reviews() limit 1;
+    raise exception 'FAIL: anon can call following_reviews';
+  exception when insufficient_privilege then raise notice 'PASS: anon can''t call following_reviews';
+  end;
+  begin
+    perform 1 from public.follow_counts('d0000000-0000-4000-8000-000000000002');
+    raise exception 'FAIL: anon can call follow_counts';
+  exception when insufficient_privilege then raise notice 'PASS: anon can''t call follow_counts';
   end;
   begin
     perform 1 from public.weekly_top_rated(10) limit 1;

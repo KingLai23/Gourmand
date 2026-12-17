@@ -13,6 +13,8 @@ type Props = {
   avatarChoice?: string | null;
   subtitle?: string;
   onPress?: () => void;
+  /** Hold: more about this person (also the screen reader's "More" action). */
+  onLongPress?: () => void;
   /** Shown on the right, e.g. an Add button. Without one, a chevron shows when tappable. */
   accessory?: ReactNode;
 };
@@ -22,7 +24,7 @@ type Props = {
  * person and the accessory are two separate buttons, so screen readers can reach both (one
  * button around both would hide the accessory).
  */
-export function PersonRow({ username, avatarUrl, avatarChoice, subtitle, onPress, accessory }: Props) {
+export function PersonRow({ username, avatarUrl, avatarChoice, subtitle, onPress, onLongPress, accessory }: Props) {
   const { colors } = useTheme();
   const [pressed, setPressed] = useState(false);
   return (
@@ -33,12 +35,15 @@ export function PersonRow({ username, avatarUrl, avatarChoice, subtitle, onPress
       ]}>
       <Pressable
         onPress={onPress}
+        onLongPress={onLongPress}
         onPressIn={() => setPressed(true)}
         onPressOut={() => setPressed(false)}
         disabled={!onPress}
         accessibilityRole={onPress ? 'button' : undefined}
         accessibilityLabel={subtitle ? `${username}, ${subtitle}` : username}
-        accessibilityHint={onPress ? 'Opens their profile' : undefined}
+        accessibilityHint={onPress ? (onLongPress ? 'Opens their profile. Hold for more.' : 'Opens their profile') : undefined}
+        accessibilityActions={onLongPress ? [{ name: 'longpress', label: 'More' }] : undefined}
+        onAccessibilityAction={(e) => e.nativeEvent.actionName === 'longpress' && onLongPress?.()}
         style={styles.person}>
         <Avatar uri={avatarUrl} choice={avatarChoice} name={username} size={44} />
         <View style={styles.text}>

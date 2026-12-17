@@ -13,8 +13,8 @@ type Props = {
   placeholder: string;
   shownCount: number;
   totalCount: number;
-  /** How many of the reviews are by friends; the Friends chip shows only when this is above 0. */
-  friendReviewCount?: number;
+  /** How many of the reviews are by people you follow; the Following chip shows only when this is above 0. */
+  followingReviewCount?: number;
 };
 
 /** Search box, filter chips and sort for a list of reviews. */
@@ -24,7 +24,7 @@ export function ReviewFilterControls({
   placeholder,
   shownCount,
   totalCount,
-  friendReviewCount = 0,
+  followingReviewCount = 0,
 }: Props) {
   return (
     <View style={styles.controls}>
@@ -39,12 +39,12 @@ export function ReviewFilterControls({
         keyboardShouldPersistTaps="handled"
         style={styles.bleed}
         contentContainerStyle={styles.chips}>
-        {friendReviewCount > 0 && (
+        {followingReviewCount > 0 && (
           <FilterChip
-            label={`Friends (${friendReviewCount})`}
+            label={`Following (${followingReviewCount})`}
             icon="people-outline"
-            selected={filters.friendsOnly}
-            onPress={() => onChange({ friendsOnly: !filters.friendsOnly })}
+            selected={filters.followingOnly}
+            onPress={() => onChange({ followingOnly: !filters.followingOnly })}
           />
         )}
         <FilterChip

@@ -8,7 +8,7 @@ export type Restaurant = PublicSchema['Tables']['restaurants']['Row'];
 export type Review = PublicSchema['Tables']['reviews']['Row'];
 export type RestaurantStats = PublicSchema['Views']['restaurant_stats']['Row'];
 export type ReviewedCity = PublicSchema['Views']['reviewed_cities']['Row'];
-export type Friendship = PublicSchema['Tables']['friendships']['Row'];
+export type Follow = PublicSchema['Tables']['follows']['Row'];
 type WeeklyTopRatedRow = PublicSchema['Functions']['weekly_top_rated']['Returns'][number];
 /**
  * One place in this week's chart (`weekly_top_rated()`). The type generator marks every column of

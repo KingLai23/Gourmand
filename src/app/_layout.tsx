@@ -92,7 +92,7 @@ function ThemedNavigation() {
           <Stack.Screen name="restaurant-map/[id]" options={{ title: '' }} />
           <Stack.Screen name="user/[id]" options={{ title: '' }} />
           <Stack.Screen name="settings" options={{ title: '' }} />
-          <Stack.Screen name="add-friend" options={{ title: 'Add friend', presentation: 'modal' }} />
+          <Stack.Screen name="find-people" options={{ title: 'Find people', presentation: 'modal' }} />
           <Stack.Screen
             name="watchlist/add"
             options={{ title: 'Add to watchlist', presentation: 'modal' }}

@@ -6,12 +6,12 @@ An app for logging, rating and sharing the restaurants you eat at, scored from 0
 
 - **Sign in with Google.** Each user gets a profile with a username they can change.
 - **Reviews:** an overall score plus food, service and atmosphere (0.0–10.0, one decimal), up to 500 characters of text, the visit date, and up to 4 photos (camera or library). One review per person per restaurant; edit or delete it any time.
-- **Home:** Top Rated posters, then the latest reviews of the places on your watchlist, from everyone and from your friends (each a row that scrolls sideways), and search. The **+** button writes a review.
+- **Home:** Top Rated posters, then the latest reviews of the places on your watchlist, from everyone and from the people you follow (each a row that scrolls sideways), and search. The **+** button writes a review.
 - **Restaurant pages:** average scores, the spread of ratings, everyone's reviews and photos, and a link to Maps.
 - **Restaurants tab:** every reviewed place, sorted by rating, with filters for name, city, minimum scores, number of reviews and "reviewed by me", plus other sort orders.
 - **You:** your stats (reviews, average score, top city), your watchlist and all your reviews.
-- **Watchlist:** up to 10 restaurants you want to try. Add them from You (search or the map, as when picking a place for a review) or with **Watch** on a restaurant page; to remove one, hold it on You, or tap it again (or its ✕) when adding. Their reviews, yours included, show on Home. Only you and your mutual friends (people you've added who have added you back) can see your watchlist; it shows on your profile for them.
-- **Friends:** everyone you've added. Find people by username with **Add friend**, or tap a reviewer's name or picture on any review to open their profile and add them there. Adding is one way, like following: no requests to accept, and your list is private to you.
+- **Watchlist:** up to 10 restaurants you want to try. Add them from You (search or the map, as when picking a place for a review) or with **Watch** on a restaurant page; to remove one, hold it on You, or tap it again (or its ✕) when adding. Their reviews, yours included, show on Home. Only you and the people you follow each other with can see your watchlist; it shows on your profile for them.
+- **Followers:** ask to follow someone and they accept or decline, and the same the other way. The Followers tab has requests to follow you (Accept / ✕), the people you follow (each says whether they follow you back, with your unanswered requests under them) and the people who follow you (Follow back). Find people by username with **Find people**, or tap a reviewer's name or picture to open their profile and follow them there. Only the two people can see a follow.
 - **Settings** (the gear at the top of You): light / dark / system appearance, any accent color, and sign out.
 
 ## Run the app
@@ -99,7 +99,7 @@ The function limits how many Google calls each user, and all users together, can
 - Signed-in users can read every profile, restaurant and review.
 - Users can only change their own username, their own profile picture (one of the app's 14, or back to their Google photo; nothing can be uploaded) and their own reviews, and can't move a review to another restaurant.
 - Users can only upload photos to, and delete photos from, their own folder, and a review can only list its author's photos.
-- Users can only change their own watchlist, which holds at most 10 places. They can see their own and their mutual friends' (people who have added each other); a one-way add shows nothing.
+- Users can only change their own watchlist, which holds at most 10 places. They can see their own and those of people they follow each other with; a one-way follow or a pending request shows nothing.
 - Nobody can add restaurants directly from the app, and the server only saves places Google lists as food or drink places.
 - Nobody can read or change the saved weekly charts directly; the app reads this week's chart through `weekly_top_rated()`.
 - Nobody can read or change the Google Places call counts; only the `places` function uses them.
@@ -120,7 +120,7 @@ npm run update:preview -- "What changed"   # send code-only changes to installed
 ## Project layout
 
 ```
-src/app/          Screens (Expo Router): (tabs)/ Home, Restaurants, You (profile.tsx), Friends; settings.tsx
+src/app/          Screens (Expo Router): (tabs)/ Home, Restaurants, You (profile.tsx), Followers; settings.tsx
 src/components/   Shared UI
 src/theme/        Light/dark tokens, accent color, ThemeProvider
 src/api/          Data hooks (React Query): reviews, restaurants, profiles, places

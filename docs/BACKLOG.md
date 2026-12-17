@@ -51,7 +51,7 @@ Already correct, no action needed:
 - Row-level security is on for every table, and signed-out users can read nothing.
 - The views run with the caller's permissions (`security_invoker`). The one `security definer`
   function sets a fixed `search_path`.
-- Friends lists are private.
+- Follows and follow requests are private to the two people.
 - Users can't post as someone else, edit or delete others' reviews, move a review to another
   restaurant, or attach someone else's photos.
 - Photo uploads must use the app's file names, be at most 2 MB, and stay under 60 per user per day
@@ -93,7 +93,7 @@ Already correct, no action needed:
 - **3.3** Rating colours (`ratingColor`, from `RATING_BANDS`) are used as text without
   `ensureContrast` in `RatingInput`. Amber and light green on the light theme's
   background are well below 4.5:1. (S)
-- **3.5** The "Reviewed by me" and "Reviewed by friends" filters put every matching restaurant id into one `.in('id', …)` query
+- **3.5** The "Reviewed by me" and "Reviewed by people you follow" filters put every matching restaurant id into one `.in('id', …)` query
   and repeats it for every page and count. Past a few hundred reviews the URL gets too long and the
   request fails. Use a join or an RPC instead. (M)
 

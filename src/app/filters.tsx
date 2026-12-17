@@ -26,7 +26,7 @@ const SCORES: { key: ScoreKey; label: string }[] = [
 const REVIEW_COUNTS = ['1', '2', '3', '5'] as const;
 const REVIEWED_BY: { value: ReviewedBy; label: string }[] = [
   { value: 'anyone', label: 'Anyone' },
-  { value: 'friends', label: 'Friends' },
+  { value: 'following', label: 'Following' },
   { value: 'me', label: 'Me' },
 ];
 

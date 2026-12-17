@@ -1,4 +1,4 @@
-import { byLatestActivity, matchFriends, summarizeFriendReviews } from './friendActivity';
+import { byLatestActivity, matchUsername, summarizeActivity } from './followActivity';
 
 const row = (user_id: string, created_at: string, name = 'Pai', overall = 8.4) => ({
   user_id,
@@ -7,9 +7,9 @@ const row = (user_id: string, created_at: string, name = 'Pai', overall = 8.4) =
   restaurant: { id: `${name}-id`, name },
 });
 
-describe('summarizeFriendReviews', () => {
-  it('counts each friend’s reviews and keeps their newest', () => {
-    const map = summarizeFriendReviews([
+describe('summarizeActivity', () => {
+  it('counts each person’s reviews and keeps their newest', () => {
+    const map = summarizeActivity([
       row('ana', '2026-12-10T10:00:00Z', 'Pai'),
       row('ana', '2026-12-15T10:00:00Z', 'Banh Mi Boys', 7.1),
       row('bo', '2026-12-01T10:00:00Z'),
@@ -23,27 +23,27 @@ describe('summarizeFriendReviews', () => {
   });
 
   it('still counts a review whose restaurant is missing', () => {
-    const map = summarizeFriendReviews([{ ...row('ana', '2026-12-10T10:00:00Z'), restaurant: null }]);
+    const map = summarizeActivity([{ ...row('ana', '2026-12-10T10:00:00Z'), restaurant: null }]);
     expect(map.get('ana')).toEqual({ count: 1, latest: null });
   });
 });
 
 describe('byLatestActivity', () => {
-  const friends = [{ id: 'ana' }, { id: 'bo' }, { id: 'cy' }, { id: 'di' }];
+  const people = [{ id: 'ana' }, { id: 'bo' }, { id: 'cy' }, { id: 'di' }];
   it('puts the most recently active first and the rest after, in their order', () => {
-    const activity = summarizeFriendReviews([row('cy', '2026-12-15T10:00:00Z'), row('bo', '2026-12-01T10:00:00Z')]);
-    expect(byLatestActivity(friends, activity).map((f) => f.id)).toEqual(['cy', 'bo', 'ana', 'di']);
+    const activity = summarizeActivity([row('cy', '2026-12-15T10:00:00Z'), row('bo', '2026-12-01T10:00:00Z')]);
+    expect(byLatestActivity(people, activity).map((f) => f.id)).toEqual(['cy', 'bo', 'ana', 'di']);
   });
 
   it('keeps the list as it is until activity loads', () => {
-    expect(byLatestActivity(friends, undefined)).toBe(friends);
+    expect(byLatestActivity(people, undefined)).toBe(people);
   });
 });
 
-describe('matchFriends', () => {
+describe('matchUsername', () => {
   it('matches part of a username, ignoring case and spaces', () => {
-    const friends = [{ username: 'AnaEats' }, { username: 'bo' }];
-    expect(matchFriends(friends, ' eat ')).toEqual([{ username: 'AnaEats' }]);
-    expect(matchFriends(friends, '')).toBe(friends);
+    const people = [{ username: 'AnaEats' }, { username: 'bo' }];
+    expect(matchUsername(people, ' eat ')).toEqual([{ username: 'AnaEats' }]);
+    expect(matchUsername(people, '')).toBe(people);
   });
 });

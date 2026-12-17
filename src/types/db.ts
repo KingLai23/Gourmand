@@ -14,34 +14,40 @@ export type Database = {
   }
   public: {
     Tables: {
-      friendships: {
+      follows: {
         Row: {
+          accepted_at: string | null
           created_at: string
-          friend_id: string
-          user_id: string
+          followee_id: string
+          follower_id: string
+          status: string
         }
         ComputedFields: never
         Insert: {
+          accepted_at?: string | null
           created_at?: string
-          friend_id: string
-          user_id?: string
+          followee_id: string
+          follower_id?: string
+          status?: string
         }
         Update: {
+          accepted_at?: string | null
           created_at?: string
-          friend_id?: string
-          user_id?: string
+          followee_id?: string
+          follower_id?: string
+          status?: string
         }
         Relationships: [
           {
-            foreignKeyName: "friendships_friend_id_fkey"
-            columns: ["friend_id"]
+            foreignKeyName: "follows_followee_id_fkey"
+            columns: ["followee_id"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "friendships_user_id_fkey"
-            columns: ["user_id"]
+            foreignKeyName: "follows_follower_id_fkey"
+            columns: ["follower_id"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
@@ -342,10 +348,16 @@ export type Database = {
       }
     }
     Functions: {
-      are_mutual_friends: { Args: { other: string }; Returns: boolean }
       avatar_url_ok: { Args: { url: string }; Returns: boolean }
       chart_week_start: { Args: { moment: string }; Returns: string }
-      friend_reviews: {
+      follow_counts: {
+        Args: { person: string }
+        Returns: {
+          followers: number
+          following: number
+        }[]
+      }
+      following_reviews: {
         Args: Record<PropertyKey, never>
         Returns: {
           atmosphere: number

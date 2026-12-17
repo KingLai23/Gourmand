@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
-import { useIsFriend, useIsMutualFriend } from '@/api/friends';
+import { useRelationship } from '@/api/follows';
 import {
   WATCHLIST_LIMIT,
   useRemoveFromWatchlist,
@@ -20,6 +20,7 @@ import { WatchlistSkeleton } from '@/components/Skeleton';
 import { useDialog } from '@/hooks/useDialog';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts, radius, spacing } from '@/theme/tokens';
+import { isMutual } from '@/utils/follows';
 import { formatRating } from '@/utils/rating';
 
 const TILE_WIDTH = 128;
@@ -147,41 +148,56 @@ export function WatchlistShelf() {
   );
 }
 
+/** Why someone's watchlist is hidden from you, when one of you follows the other; null otherwise. */
+function lockedReason(rel: ReturnType<typeof useRelationship>, username: string): string | null {
+  if (!rel) return null;
+  if (rel.outgoing === 'accepted') return `Shows once ${username} follows you back`;
+  if (rel.incoming === 'accepted') {
+    return rel.outgoing === 'pending'
+      ? `Shows once ${username} accepts your request`
+      : `Follow ${username} back to see their watchlist`;
+  }
+  return null;
+}
+
 /**
- * A mutual friend's watchlist on their profile, view only: tap a place to open it. An empty one
- * says so in a compact row. For anyone who isn't a mutual friend (and while loading, or on an
- * error) it shows nothing at all.
+ * The watchlist of someone you follow each other with, on their profile, view only: tap a place to
+ * open it. An empty one says so in a compact row. When only one of you follows the other, a locked
+ * row says what would show it; for anyone else (and while loading, or on an error) nothing at all.
  */
-export function FriendWatchlist({ userId, username }: { userId: string; username: string }) {
+export function PersonWatchlist({ userId, username }: { userId: string; username: string }) {
   const { colors } = useTheme();
-  const watchlist = useUserWatchlist(userId);
-  const mutual = useIsMutualFriend(userId);
-  const isFriend = useIsFriend(userId);
+  const rel = useRelationship(userId);
+  const mutual = rel ? isMutual(rel) : false;
+  const watchlist = useUserWatchlist(userId, mutual);
   const places = watchlist.data ?? [];
 
-  if (places.length === 0) {
-    // You've added them, they haven't added you: say why there's no list rather than hide it silently.
-    if (isFriend === true && mutual.data === false) {
-      return (
-        <View style={styles.section}>
-          <AppText variant="heading" accessibilityRole="header">
-            Watchlist
-          </AppText>
-          <View style={[styles.empty, { borderColor: colors.border }]}>
-            <View style={[styles.emptyIcon, { backgroundColor: colors.surfaceRaised }]}>
-              <Ionicons name="lock-closed-outline" size={16} color={colors.textSecondary} />
-            </View>
-            <View style={styles.emptyText}>
-              <AppText variant="label">Shows once {username} adds you back</AppText>
-              <AppText variant="caption" color="textSecondary">
-                Friends who’ve added each other see each other’s watchlist.
-              </AppText>
-            </View>
+  if (!mutual) {
+    const reason = lockedReason(rel, username);
+    if (!reason) return null;
+    // Say why there's no list rather than hide it silently.
+    return (
+      <View style={styles.section}>
+        <AppText variant="heading" accessibilityRole="header">
+          Watchlist
+        </AppText>
+        <View style={[styles.empty, { borderColor: colors.border }]}>
+          <View style={[styles.emptyIcon, { backgroundColor: colors.surfaceRaised }]}>
+            <Ionicons name="lock-closed-outline" size={16} color={colors.textSecondary} />
+          </View>
+          <View style={styles.emptyText}>
+            <AppText variant="label">{reason}</AppText>
+            <AppText variant="caption" color="textSecondary">
+              People who follow each other see each other’s watchlist.
+            </AppText>
           </View>
         </View>
-      );
-    }
-    if (!watchlist.isSuccess || mutual.data !== true) return null;
+      </View>
+    );
+  }
+
+  if (places.length === 0) {
+    if (!watchlist.isSuccess) return null;
     return (
       <View style={styles.section}>
         <AppText variant="heading" accessibilityRole="header">
@@ -213,7 +229,7 @@ export function FriendWatchlist({ userId, username }: { userId: string; username
         </AppText>
       </View>
       <AppText variant="caption" color="textSecondary">
-        Places {username} wants to try. You see each other’s because you’ve added each other.
+        Places {username} wants to try. You see each other’s because you follow each other.
       </AppText>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.row}>
         {places.map((p) => (

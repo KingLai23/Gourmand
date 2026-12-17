@@ -25,7 +25,7 @@ type Props = {
   /** Metres from the chosen point ("Nearest"). */
   distance?: number | null;
   /** Whether you've reviewed it, and which of the people you follow have. */
-  people?: { mine: boolean; friends: ReviewAuthor[] } | null;
+  people?: { mine: boolean; following: ReviewAuthor[] } | null;
   /** On your watchlist: a bookmark on the photo, as on map pins. */
   watched?: boolean;
 };
@@ -50,8 +50,8 @@ export function RestaurantCard({ restaurant: r, onPress, metric, rank, distance,
   const score = metric ? r[metric.column] : r.avg_overall;
   const place = r.city ?? r.address;
   const away = distance != null ? formatDistance(distance) : null;
-  const friendNames = people?.friends.map((f) => f.username) ?? [];
-  const peopleText = reviewersLine(!!people?.mine, friendNames);
+  const followingNames = people?.following.map((f) => f.username) ?? [];
+  const peopleText = reviewersLine(!!people?.mine, followingNames);
 
   // The row is one button, which hides its parts from screen readers, so it says everything itself.
   const spoken = [
@@ -62,7 +62,7 @@ export function RestaurantCard({ restaurant: r, onPress, metric, rank, distance,
       : 'No rating',
     away ? `${away} away` : null,
     reviewsLabel(r.review_count),
-    reviewersSpoken(!!people?.mine, friendNames),
+    reviewersSpoken(!!people?.mine, followingNames),
     watched ? 'On your watchlist' : null,
   ]
     .filter(Boolean)
@@ -109,9 +109,9 @@ export function RestaurantCard({ restaurant: r, onPress, metric, rank, distance,
         </AppText>
         {peopleText && (
           <View style={styles.people}>
-            {people!.friends.length > 0 ? (
+            {people!.following.length > 0 ? (
               <View style={styles.avatars}>
-                {people!.friends.slice(0, MAX_AVATARS).map((f, i) => (
+                {people!.following.slice(0, MAX_AVATARS).map((f, i) => (
                   <View
                     key={f.username}
                     style={[styles.avatarRing, { borderColor: colors.surface, marginLeft: i ? -6 : 0, zIndex: MAX_AVATARS - i }]}>

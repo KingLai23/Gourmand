@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { router, Stack } from 'expo-router';
+import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,6 +7,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { WATCHLIST_LIMIT, useAddToWatchlist, useRemoveFromWatchlist, useWatchlist } from '@/api/watchlist';
 import { AppText } from '@/components/AppText';
+import { DoneHeaderButton } from '@/components/DoneHeaderButton';
 import { PlacesAutocomplete } from '@/components/PlacesAutocomplete';
 import { useDialog } from '@/hooks/useDialog';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -83,15 +84,7 @@ export default function AddToWatchlistScreen() {
   return (
     <SafeAreaView edges={['bottom']} style={[styles.flex, { backgroundColor: colors.background }]}>
       {/* You can add several places, so the way out is Done, not a swipe nobody sees. */}
-      <Stack.Screen
-        options={{
-          headerRight: () => (
-            <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button">
-              <AppText style={[styles.done, { color: colors.accentText }]}>Done</AppText>
-            </Pressable>
-          ),
-        }}
-      />
+      <DoneHeaderButton />
       <ScrollView
         contentContainerStyle={styles.content}
         contentInsetAdjustmentBehavior="automatic"
@@ -216,7 +209,6 @@ export default function AddToWatchlistScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  done: { fontFamily: fonts.semibold, fontSize: 17, lineHeight: 22 },
   content: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl },
   intro: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   count: {

@@ -35,8 +35,8 @@ function invalidateAfterChange(queryClient: QueryClient) {
 
 /**
  * One person's watchlist, most recently added first. Row-level security returns your own list and
- * the lists of mutual friends (people you've added who have added you back); anyone else's comes
- * back empty. Filtering by user_id keeps a list to its owner now that friends' rows are readable.
+ * the lists of people you follow each other with; anyone else's comes back empty. Filtering by
+ * user_id keeps a list to its owner now that other people's rows can be readable.
  */
 async function fetchWatchlist(userId: string): Promise<WatchedPlace[]> {
   const { data, error } = await supabase
@@ -79,14 +79,14 @@ export function useWatchlist() {
 }
 
 /**
- * Someone else's watchlist: their places if you're mutual friends, otherwise empty (the database
- * decides; the app can't tell "not mutual" from "nothing on it", by design).
+ * Someone else's watchlist: their places if you follow each other, otherwise empty (the database
+ * decides). Pass `enabled: false` to skip asking when you already know you don't.
  */
-export function useUserWatchlist(userId: string | undefined) {
+export function useUserWatchlist(userId: string | undefined, enabled = true) {
   const { session } = useAuth();
   return useQuery({
     queryKey: watchlistKeys.list(userId),
-    enabled: !!userId && !!session,
+    enabled: enabled && !!userId && !!session,
     queryFn: () => fetchWatchlist(userId!),
   });
 }

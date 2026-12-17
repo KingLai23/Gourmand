@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import {
   ActivityIndicator,
   Linking,
@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
-import { useFriends } from '@/api/friends';
+import { useFollowingIds } from '@/api/follows';
 import { useRestaurant, useRestaurantStats } from '@/api/restaurants';
 import { RESTAURANT_REVIEWS_LIMIT, useRestaurantOverallScores, useRestaurantReviews } from '@/api/reviews';
 import {
@@ -58,8 +58,7 @@ export default function RestaurantDetailScreen() {
   const stats = useRestaurantStats(id);
   const reviews = useRestaurantReviews(id);
   const overallScores = useRestaurantOverallScores(id);
-  const friends = useFriends();
-  const friendIds = useMemo(() => new Set((friends.data ?? []).map((f) => f.id)), [friends.data]);
+  const followingIds = useFollowingIds();
   const [filters, setFilters] = useState<RestaurantReviewFilters>(DEFAULT_REVIEW_FILTERS);
   const update = (patch: Partial<RestaurantReviewFilters>) => setFilters((f) => ({ ...f, ...patch }));
   const [refreshing, setRefreshing] = useState(false);
@@ -112,10 +111,10 @@ export default function RestaurantDetailScreen() {
   const all = reviews.data ?? [];
   const mine = all.find((r) => r.user_id === myId) ?? null;
   // Your review first (when it passes the filters), then the rest in the chosen order.
-  const shown = filterRestaurantReviews(all, filters, { myId, friendIds });
+  const shown = filterRestaurantReviews(all, filters, { myId, followingIds });
   const filtering = isFiltering(filters);
-  // Friends who reviewed this place, other than you: the Friends chip only shows when there are some.
-  const friendReviewCount = all.filter((r) => friendIds.has(r.user_id)).length;
+  // People you follow who reviewed this place: the Following chip only shows when there are some.
+  const followingReviewCount = all.filter((r) => followingIds.has(r.user_id)).length;
   const s = stats.data;
   const reviewCount = s?.review_count ?? all.length;
   // Every review photo, newest review first (reviews arrive newest first). Until the reviews arrive,
@@ -274,7 +273,7 @@ export default function RestaurantDetailScreen() {
               placeholder="Search reviews or people"
               shownCount={shown.length}
               totalCount={all.length}
-              friendReviewCount={friendReviewCount}
+              followingReviewCount={followingReviewCount}
             />
           )}
           {filtering && all.length > 0 && shown.length === 0 && (

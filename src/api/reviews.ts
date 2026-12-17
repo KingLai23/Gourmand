@@ -119,16 +119,16 @@ export function useRecentReviews(limit = 10) {
   });
 }
 
-/** The latest reviews by the signed-in user's friends, for Home's "From your friends". */
-export function useFriendReviews(limit = 10) {
+/** The latest reviews by the people the signed-in user follows, for Home's "From people you follow". */
+export function useFollowingReviews(limit = 10) {
   const { session } = useAuth();
   const userId = session?.user.id;
   return useQuery({
-    queryKey: [...reviewKeys.all, 'friends', userId, limit] as const,
+    queryKey: [...reviewKeys.all, 'following', userId, limit] as const,
     enabled: !!userId,
     queryFn: async (): Promise<FeedReview[]> => {
       const { data, error } = await supabase
-        .rpc('friend_reviews')
+        .rpc('following_reviews')
         .select('*, author:profiles(username, avatar_url, avatar_choice), restaurant:restaurants(id, name, city)')
         .order('created_at', { ascending: false })
         .limit(limit);

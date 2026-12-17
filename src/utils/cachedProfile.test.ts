@@ -3,23 +3,32 @@ import { findCachedProfile } from './cachedProfile';
 const ID = 'u1';
 
 describe('findCachedProfile', () => {
-  it('finds a person in the friends list or search results', () => {
-    const friends = [
-      { id: 'u0', username: 'other', avatar_url: null, avatar_choice: null, friendsSince: '2026-12-01' },
+  it('finds a person in search results', () => {
+    const results = [
+      { id: 'u0', username: 'other', avatar_url: null, avatar_choice: null },
       {
         id: ID,
         username: 'KingLai23',
         avatar_url: 'https://lh3.googleusercontent.com/a/x',
         avatar_choice: 'dumpling',
-        friendsSince: '2026-12-02',
       },
     ];
-    expect(findCachedProfile(friends, ID)).toEqual({
+    expect(findCachedProfile(results, ID)).toEqual({
       id: ID,
       username: 'KingLai23',
       avatar_url: 'https://lh3.googleusercontent.com/a/x',
       avatar_choice: 'dumpling',
     });
+  });
+
+  it('finds either person in a follow', () => {
+    const person = (id: string) => ({ id, username: `name-${id}`, avatar_url: null, avatar_choice: null });
+    const follows = [
+      { follower_id: 'u0', followee_id: 'me', status: 'accepted', follower: person('u0'), followee: person('me') },
+      { follower_id: 'me', followee_id: ID, status: 'pending', follower: person('me'), followee: person(ID) },
+    ];
+    expect(findCachedProfile(follows, ID)?.username).toBe(`name-${ID}`);
+    expect(findCachedProfile(follows, 'u0')?.username).toBe('name-u0');
   });
 
   it('finds the author of a review, in a list or in infinite pages', () => {

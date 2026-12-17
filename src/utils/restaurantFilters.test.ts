@@ -113,10 +113,10 @@ describe('ranks', () => {
   });
 });
 
-describe('friends filter', () => {
+describe('following filter', () => {
   it('becomes a removable chip and part of the plan', () => {
-    const f = { ...DEFAULT_FILTERS, reviewedBy: 'friends' as const };
-    expect(activeFilterChips(f).map((c) => c.label)).toEqual(['Reviewed by friends']);
-    expect(buildQueryPlan(f).reviewedBy).toBe('friends');
+    const f = { ...DEFAULT_FILTERS, reviewedBy: 'following' as const };
+    expect(activeFilterChips(f).map((c) => c.label)).toEqual(['Reviewed by people you follow']);
+    expect(buildQueryPlan(f).reviewedBy).toBe('following');
   });
 });

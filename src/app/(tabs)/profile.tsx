@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
+import { useFollowCounts } from '@/api/follows';
 import { profileKeys, useMyProfile } from '@/api/profiles';
 import { reviewKeys, useMyReviews } from '@/api/reviews';
 import { useWatchlist, watchlistKeys } from '@/api/watchlist';
@@ -50,6 +51,7 @@ export default function ProfileScreen() {
   const myProfile = useMyProfile();
   const { isLoading } = myProfile;
   const profile = myProfile.data ?? undefined;
+  const followCounts = useFollowCounts(profile?.id);
   const reviews = useMyReviews();
   const [filters, setFilters] = useState<RestaurantReviewFilters>(DEFAULT_REVIEW_FILTERS);
   const [refreshing, setRefreshing] = useState(false);
@@ -141,6 +143,10 @@ export default function ProfileScreen() {
               joined={profile?.created_at}
               name={profile ? <UsernameEditor username={profile.username} /> : undefined}
               onEditPicture={() => setPicking(true)}
+              follows={{
+                counts: followCounts,
+                onOpen: (list) => router.navigate({ pathname: '/followers', params: { list } }),
+              }}
             />
           ) : (
             <LoadError title="Couldn’t load your profile" onRetry={() => myProfile.refetch()} />

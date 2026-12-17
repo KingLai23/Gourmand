@@ -15,21 +15,23 @@ function isPublicProfile(value: unknown): value is PublicProfile {
 }
 
 /**
- * Finds user `id`'s name and picture in data another query already loaded: the friends list, user
- * search results, or reviews, whose `author` carries them next to the review's `user_id`. The
- * profile page shows them as placeholder data, so it appears at once.
+ * Finds user `id`'s name and picture in data another query already loaded: user search results,
+ * follows (whose `follower` and `followee` are profiles), or reviews, whose `author` carries them
+ * next to the review's `user_id`. The profile page shows them as placeholder data, so it appears
+ * at once.
  */
 export function findCachedProfile(data: unknown, id: string): PublicProfile | undefined {
+  const asProfile = (row: PublicProfile): PublicProfile => ({
+    id: row.id,
+    username: row.username,
+    avatar_url: row.avatar_url,
+    avatar_choice: row.avatar_choice ?? null,
+  });
   for (const row of asRows(data)) {
-    if (isPublicProfile(row) && row.id === id) {
-      return {
-        id: row.id,
-        username: row.username,
-        avatar_url: row.avatar_url,
-        avatar_choice: row.avatar_choice ?? null,
-      };
-    }
+    if (isPublicProfile(row) && row.id === id) return asProfile(row);
     if (typeof row !== 'object' || row === null) continue;
+    const { follower, followee } = row as { follower?: unknown; followee?: unknown };
+    for (const p of [follower, followee]) if (isPublicProfile(p) && p.id === id) return asProfile(p);
     const { user_id: userId, author } = row as { user_id?: unknown; author?: unknown };
     if (userId === id && typeof author === 'object' && author !== null) {
       const {

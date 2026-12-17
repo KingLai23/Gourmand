@@ -298,7 +298,7 @@ export default function RestaurantsScreen() {
                 watched={!!item.id && watchedIds.has(item.id)}
                 people={
                   item.id && people.data
-                    ? { mine: people.data.mine.has(item.id), friends: people.data.friends.get(item.id) ?? [] }
+                    ? { mine: people.data.mine.has(item.id), following: people.data.following.get(item.id) ?? [] }
                     : null
                 }
                 onPress={() => item.id && router.push(`/restaurant/${item.id}`)}

@@ -23,7 +23,7 @@ const reviews = [
   r('c', 'theo', 4.5, '2026-12-02', { body: 'Slow service' }),
   r('d', 'sam', 8.0, '2026-12-04', { photos: 1, username: 'samantha' }),
 ];
-const ctx = { myId: 'me', friendIds: new Set(['priya', 'theo']) };
+const ctx = { myId: 'me', followingIds: new Set(['priya', 'theo']) };
 const ids = (list: { id: string }[]) => list.map((x) => x.id);
 
 describe('filterRestaurantReviews', () => {
@@ -44,15 +44,15 @@ describe('filterRestaurantReviews', () => {
         filterRestaurantReviews(
           reviews,
           { ...DEFAULT_REVIEW_FILTERS, sort: 'lowest' },
-          { friendIds: new Set() },
+          { followingIds: new Set() },
         ),
       ),
     ).toEqual(['c', 'a', 'd', 'b']);
   });
 
-  it('filters to friends, photos and high scores', () => {
+  it('filters to people you follow, photos and high scores', () => {
     expect(
-      ids(filterRestaurantReviews(reviews, { ...DEFAULT_REVIEW_FILTERS, friendsOnly: true }, ctx)),
+      ids(filterRestaurantReviews(reviews, { ...DEFAULT_REVIEW_FILTERS, followingOnly: true }, ctx)),
     ).toEqual(['b', 'c']);
     expect(
       ids(filterRestaurantReviews(reviews, { ...DEFAULT_REVIEW_FILTERS, withPhotos: true }, ctx)),

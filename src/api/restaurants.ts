@@ -120,21 +120,21 @@ async function myRestaurantIds(userId: string): Promise<string[]> {
   return data.map((r) => r.restaurant_id);
 }
 
-/** Ids of restaurants the people you follow have reviewed (for "Reviewed by friends"). */
-async function friendRestaurantIds(): Promise<string[]> {
-  const { data, error } = await supabase.rpc('friend_reviews').select('restaurant_id').limit(5000);
+/** Ids of restaurants the people you follow have reviewed (for "Reviewed by people you follow"). */
+async function followingRestaurantIds(): Promise<string[]> {
+  const { data, error } = await supabase.rpc('following_reviews').select('restaurant_id').limit(5000);
   if (error) throw error;
   return data.map((r) => r.restaurant_id);
 }
 
 /**
- * The "reviewed by me / by friends" restriction as a list of ids, or null for anyone. Fetched
+ * The "reviewed by me / by people you follow" restriction as a list of ids, or null for anyone. Fetched
  * before the main query is built: Supabase queries run as soon as they're awaited.
  */
 async function onlyIds(plan: QueryPlan, userId: string | undefined): Promise<string[] | null> {
   if (plan.reviewedBy === 'anyone') return null;
   if (!userId) throw new Error('Please sign in again.');
-  const ids = [...new Set(plan.reviewedBy === 'me' ? await myRestaurantIds(userId) : await friendRestaurantIds())];
+  const ids = [...new Set(plan.reviewedBy === 'me' ? await myRestaurantIds(userId) : await followingRestaurantIds())];
   // A made-up id keeps the query valid (and empty) when there's nothing to match yet.
   return ids.length ? ids : ['00000000-0000-0000-0000-000000000000'];
 }
@@ -275,11 +275,11 @@ export function useNearestRestaurants(filters: RestaurantFilters, point: LatLng 
 }
 
 /** Who you know has reviewed each place: you, and the people you follow (newest review first). */
-export type PlacePeople = { mine: Set<string>; friends: Map<string, ReviewAuthor[]> };
+export type PlacePeople = { mine: Set<string>; following: Map<string, ReviewAuthor[]> };
 
 /**
  * For the people line on restaurant rows. One request for everything rather than one per page:
- * a friends list's reviews are a small set. Under restaurantKeys, so a new review refreshes it.
+ * the reviews of the people you follow are a small set. Under restaurantKeys, so a new review refreshes it.
  */
 export function usePlacePeople() {
   const { session } = useAuth();
@@ -288,24 +288,24 @@ export function usePlacePeople() {
     queryKey: [...restaurantKeys.all, 'people', userId] as const,
     enabled: !!userId,
     queryFn: async (): Promise<PlacePeople> => {
-      const [mine, friendReviews] = await Promise.all([
+      const [mine, followingReviews] = await Promise.all([
         myRestaurantIds(userId!),
         supabase
-          .rpc('friend_reviews')
+          .rpc('following_reviews')
           .select('restaurant_id, user_id, author:profiles(username, avatar_url, avatar_choice)')
           .order('created_at', { ascending: false })
           .limit(5000),
       ]);
-      if (friendReviews.error) throw friendReviews.error;
-      const friends = new Map<string, ReviewAuthor[]>();
-      for (const r of friendReviews.data) {
+      if (followingReviews.error) throw followingReviews.error;
+      const following = new Map<string, ReviewAuthor[]>();
+      for (const r of followingReviews.data) {
         if (!r.author) continue;
-        const list = friends.get(r.restaurant_id) ?? [];
+        const list = following.get(r.restaurant_id) ?? [];
         // One review per person per place, but a username could repeat if data is ever odd.
         if (!list.some((a) => a.username === r.author!.username)) list.push(r.author);
-        friends.set(r.restaurant_id, list);
+        following.set(r.restaurant_id, list);
       }
-      return { mine: new Set(mine), friends };
+      return { mine: new Set(mine), following };
     },
   });
 }

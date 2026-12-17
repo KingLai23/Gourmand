@@ -162,7 +162,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   flex: { flex: 1 },
   shrink: { flexShrink: 1 },
-  name: { fontFamily: fonts.bold, fontSize: 21, lineHeight: 27, letterSpacing: -0.2 },
+  // No Android font padding, so the profile header's column keeps to the picture's height.
+  name: { fontFamily: fonts.bold, fontSize: 21, lineHeight: 27, letterSpacing: -0.2, includeFontPadding: false },
   // 26 round, like the picture's pencil badge; the hit slop takes it to 44.
   editBadge: { width: 26, height: 26, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   backdrop: {

@@ -31,7 +31,7 @@ export const SORT_OPTIONS: { value: SortKey; label: string; short: string; icon:
 ];
 
 /** Whose reviews count: anyone's, the people you follow, or your own. */
-export type ReviewedBy = 'anyone' | 'friends' | 'me';
+export type ReviewedBy = 'anyone' | 'following' | 'me';
 
 export type RestaurantFilters = {
   /** Name contains (the search box on the tab). */
@@ -127,7 +127,7 @@ export function activeFilterChips(f: RestaurantFilters): FilterChip[] {
     chips.push({ key: 'minAtmosphere', label: `Atmosphere ${formatRating(f.minAtmosphere)}+` });
   }
   if (f.minReviews > 1) chips.push({ key: 'minReviews', label: `${f.minReviews}+ reviews` });
-  if (f.reviewedBy === 'friends') chips.push({ key: 'reviewedBy', label: 'Reviewed by friends' });
+  if (f.reviewedBy === 'following') chips.push({ key: 'reviewedBy', label: 'Reviewed by people you follow' });
   if (f.reviewedBy === 'me') chips.push({ key: 'reviewedBy', label: 'Reviewed by me' });
   return chips;
 }

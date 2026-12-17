@@ -3,24 +3,26 @@ import { Redirect, Stack, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
-import { friendKeys, useAddFriend, useFriends, useIsFriend, useRemoveFriend } from '@/api/friends';
+import { followKeys, useConnections, useFollow, useFollowCounts, useRelationship, useUnfollow } from '@/api/follows';
 import { profileKeys, useProfile } from '@/api/profiles';
 import { reviewKeys, useUserReviews } from '@/api/reviews';
 import { watchlistKeys } from '@/api/watchlist';
+import { ActionSheet } from '@/components/ActionSheet';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
+import { RequestActions } from '@/components/FollowActions';
 import { LoadError } from '@/components/LoadError';
-import { ProfileHeader } from '@/components/ProfileHeader';
+import { ProfileHeader, ProfileTag } from '@/components/ProfileHeader';
 import { ProfileStats } from '@/components/ProfileStats';
 import { ReviewCard } from '@/components/ReviewCard';
 import { ReviewFilterControls } from '@/components/ReviewFilterControls';
 import { ReviewListSkeleton } from '@/components/Skeleton';
-import { FriendWatchlist } from '@/components/WatchlistShelf';
+import { PersonWatchlist } from '@/components/WatchlistShelf';
 import { useDialog } from '@/hooks/useDialog';
 import { useAuth } from '@/lib/auth';
 import { useTheme } from '@/theme/ThemeProvider';
-import { spacing } from '@/theme/tokens';
+import { radius, spacing } from '@/theme/tokens';
 import { profileStats, searchMyReviews } from '@/utils/profileStats';
 import {
   DEFAULT_REVIEW_FILTERS,
@@ -31,8 +33,8 @@ import {
 } from '@/utils/reviewFilters';
 
 /**
- * Someone else's profile: who they are, their stats, their watchlist if you've added each other,
- * their reviews, and adding them as a friend.
+ * Someone else's profile: who they are, their stats, their watchlist if you follow each other,
+ * their reviews, and following them (or answering their request to follow you).
  */
 export default function UserProfileScreen() {
   const { colors } = useTheme();
@@ -41,6 +43,7 @@ export default function UserProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const profile = useProfile(id, { placeholderFromCache: true });
   const reviews = useUserReviews(id);
+  const followCounts = useFollowCounts(id);
   const [filters, setFilters] = useState<RestaurantReviewFilters>(DEFAULT_REVIEW_FILTERS);
   const [refreshing, setRefreshing] = useState(false);
   // Their name moves into the top bar once the header has scrolled under it.
@@ -55,13 +58,13 @@ export default function UserProfileScreen() {
     await Promise.all([
       queryClient.refetchQueries({ queryKey: profileKeys.me(id), type: 'active' }),
       queryClient.refetchQueries({ queryKey: [...reviewKeys.all, 'user', id], type: 'active' }),
-      queryClient.refetchQueries({ queryKey: friendKeys.all, type: 'active' }),
+      queryClient.refetchQueries({ queryKey: followKeys.all, type: 'active' }),
       queryClient.refetchQueries({ queryKey: watchlistKeys.list(id), type: 'active' }),
     ]);
     setRefreshing(false);
   };
 
-  // Shown at once from the friends list, a search or a review card when it's there; otherwise the
+  // Shown at once from the follows, a search or a review card when it's there; otherwise the
   // header is a grey stand-in until the profile arrives.
   const person = profile.data ?? undefined;
   if (!person && !profile.isPending) {
@@ -111,14 +114,19 @@ export default function UserProfileScreen() {
           person={person}
           // Until the full profile arrives the date is unknown (a cached stand-in has none).
           joined={profile.isPlaceholderData ? '' : person?.created_at}
-          action={person ? <FriendButton userId={person.id} username={person.username} /> : undefined}
+          tags={person ? <RelationshipTag userId={person.id} /> : undefined}
+          // Their lists are private, so the counts aren't links.
+          follows={{ counts: followCounts }}
+          action={person ? <FollowButton userId={person.id} username={person.username} /> : undefined}
         />
       </View>
 
+      {person && <RequestBanner userId={person.id} username={person.username} />}
+
       <ProfileStats stats={stats} loading={reviews.isLoading} />
 
-      {/* Only mutual friends' lists come back; otherwise this shows nothing, or why. */}
-      {person && <FriendWatchlist userId={person.id} username={person.username} />}
+      {/* Only shown when you follow each other; otherwise nothing, or why. */}
+      {person && <PersonWatchlist userId={person.id} username={person.username} />}
 
       <View style={styles.section}>
         <AppText variant="heading" accessibilityRole="header">
@@ -176,72 +184,128 @@ export default function UserProfileScreen() {
   );
 }
 
-/** "Add friend", or "Friends" (tap to remove, after a confirm). */
-function FriendButton({ userId, username }: { userId: string; username: string }) {
-  const friends = useFriends(); // the same cached query useIsFriend reads
-  const isFriend = useIsFriend(userId);
-  const add = useAddFriend();
-  const remove = useRemoveFriend();
+/**
+ * Whether they follow you, beside "Regular since": a fact about the two of you, so it sits with the
+ * other facts rather than hanging off the button. Following each other is named outright, because
+ * it's what shows you each other's watchlists.
+ */
+function RelationshipTag({ userId }: { userId: string }) {
+  const rel = useRelationship(userId);
+  if (rel?.incoming !== 'accepted') return null;
+  return rel.outgoing === 'accepted' ? (
+    <ProfileTag icon="swap-horizontal" label="You follow each other" accent />
+  ) : (
+    <ProfileTag icon="people-outline" label="Follows you" accent />
+  );
+}
+
+/**
+ * "Follow" (or "Follow back"), then "Requested" until they accept, then "Following". The last two
+ * carry a chevron and open a sheet to take the request back or unfollow, so a tap never undoes a
+ * follow by itself, and the button says it does more than show a state.
+ */
+function FollowButton({ userId, username }: { userId: string; username: string }) {
+  const connections = useConnections(); // the same cached query useRelationship reads
+  const rel = useRelationship(userId);
+  const follow = useFollow();
+  const unfollow = useUnfollow();
   const [dialog, showDialog] = useDialog();
+  const [sheetOpen, setSheetOpen] = useState(false);
 
   const onError = (e: Error) => showDialog({ title: 'Something went wrong', message: e.message });
 
-  // Without the friends list we can't tell which button to show. Offer a retry rather than
-  // spinning forever, or an "Add friend" that may fail because they're already a friend.
-  if (isFriend === undefined && friends.isError) {
+  // Without the follows we can't tell which button to show. Offer a retry rather than spinning
+  // forever, or a "Follow" that may already be wrong.
+  if (rel === undefined && connections.isError) {
     return (
       <Button
         label="Try again"
         icon="refresh"
         variant="secondary"
         compact
-        loading={friends.isFetching}
-        onPress={() => friends.refetch()}
+        loading={connections.isFetching}
+        onPress={() => connections.refetch()}
       />
     );
   }
 
-  if (isFriend) {
+  if (rel?.outgoing === 'accepted' || rel?.outgoing === 'pending') {
+    const following = rel.outgoing === 'accepted';
     return (
       <>
         <Button
-          label="Friends"
-          icon="checkmark"
+          label={following ? 'Following' : 'Requested'}
+          icon={following ? 'checkmark' : 'time-outline'}
+          trailingIcon="chevron-down"
+          accessibilityHint={following ? 'Opens a menu to unfollow' : 'Opens a menu to take back your request'}
           variant="secondary"
           compact
-          loading={remove.isPending}
-          onPress={() =>
-            showDialog({
-              title: `Remove ${username} from your friends?`,
-              message: 'Their reviews will no longer show on Home.',
-              cancelLabel: 'Cancel',
-              confirmLabel: 'Remove',
-              destructive: true,
-              onConfirm: () => remove.mutate(userId, { onError }),
-            })
+          loading={unfollow.isPending}
+          onPress={() => setSheetOpen(true)}
+        />
+        <ActionSheet
+          visible={sheetOpen}
+          title={following ? `You follow ${username}` : `You asked to follow ${username}`}
+          message={
+            following
+              ? 'If you unfollow, their reviews leave your Home. To follow again, you’d ask again.'
+              : 'They haven’t answered yet. If you take it back, you can ask again later.'
           }
+          options={[
+            following
+              ? { label: 'Unfollow', icon: 'person-remove-outline', onPress: () => unfollow.mutate(userId, { onError }) }
+              : { label: 'Take back request', icon: 'close-circle-outline', onPress: () => unfollow.mutate(userId, { onError }) },
+          ]}
+          onClose={() => setSheetOpen(false)}
         />
         {dialog}
       </>
     );
   }
+
   return (
     <>
       <Button
-        label="Add friend"
+        label={rel?.incoming === 'accepted' ? 'Follow back' : 'Follow'}
         icon="person-add-outline"
         compact
-        loading={add.isPending || isFriend === undefined}
-        onPress={() => add.mutate(userId, { onError })}
+        loading={follow.isPending || rel === undefined}
+        onPress={() => follow.mutate(userId, { onError })}
       />
       {dialog}
     </>
   );
 }
 
+/** When they've asked to follow you: accept or decline, right on their profile. */
+function RequestBanner({ userId, username }: { userId: string; username: string }) {
+  const { colors } = useTheme();
+  const rel = useRelationship(userId);
+  if (rel?.incoming !== 'pending') return null;
+  return (
+    <View style={[styles.banner, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+      <View style={styles.bannerText}>
+        <AppText variant="label">{username} wants to follow you</AppText>
+        <AppText variant="caption" color="textSecondary">
+          They’ll see your reviews on Home. If you follow each other, you see each other’s watchlist.
+        </AppText>
+      </View>
+      <RequestActions userId={userId} username={username} />
+    </View>
+  );
+}
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 },
   content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl },
   section: { gap: spacing.md, marginTop: spacing.sm },
+  banner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.md,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+  },
+  bannerText: { flex: 1, gap: 2 },
 });

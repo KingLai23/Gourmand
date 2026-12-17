@@ -36,7 +36,7 @@ const icons: Record<string, [TabIcon, TabIcon]> = {
     { name: 'person-circle-outline', height: 0.84 },
     { name: 'person-circle', height: 0.82 },
   ],
-  friends: [
+  followers: [
     { name: 'people-outline', height: 0.691 },
     { name: 'people', height: 0.688 },
   ],
@@ -152,7 +152,7 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: B
   if (keyboardOpen) return null;
 
   const items = state.routes.map((route, index) => {
-    const { title } = descriptors[route.key].options;
+    const { title, tabBarBadge: badge, tabBarAccessibilityLabel } = descriptors[route.key].options;
     const label = typeof title === 'string' ? title : route.name;
     const focused = state.index === index;
     const [idle, active] = icons[route.name] ?? FALLBACK_ICONS;
@@ -172,7 +172,7 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: B
         key={route.key}
         accessibilityRole="tab"
         accessibilityState={{ selected: focused }}
-        accessibilityLabel={label}
+        accessibilityLabel={tabBarAccessibilityLabel ?? label}
         onPress={onPress}
         onLongPress={() => emitter.emit({ type: 'tabLongPress', target: route.key })}
         style={[styles.item, { width: slotWidth }]}>
@@ -182,6 +182,14 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: B
             size={Math.round((ICON_HEIGHT / icon.height) * 2) / 2}
             color={focused ? colors.accentText : colors.textMuted}
           />
+          {/* A count (such as follow requests) on the icon's top right, ringed in the tray's colour. */}
+          {badge != null && (
+            <View style={[styles.badge, { backgroundColor: colors.accent, borderColor: colors.tabBar }]}>
+              <AppText maxFontSizeMultiplier={1.2} style={[styles.badgeText, { color: colors.onAccent }]}>
+                {typeof badge === 'number' && badge > 9 ? '9+' : badge}
+              </AppText>
+            </View>
+          )}
         </View>
         <AppText
           numberOfLines={1}
@@ -371,6 +379,20 @@ const styles = StyleSheet.create({
   // The whole tab is the touch target; the capsule is only the marker.
   item: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
   iconSlot: { height: ICON_SLOT, alignItems: 'center', justifyContent: 'center' },
+  badge: {
+    position: 'absolute',
+    top: -5,
+    left: '50%',
+    marginLeft: 4,
+    minWidth: 17,
+    height: 17,
+    paddingHorizontal: 4,
+    borderRadius: 9,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeText: { fontFamily: fonts.bold, fontSize: 10, lineHeight: 12 },
   stickerLayer: { position: 'absolute', width: STICKER_OUTER, height: STICKER_OUTER },
   // A light shadow, so it lifts off the tray without a dark halo.
   stickerRing: {

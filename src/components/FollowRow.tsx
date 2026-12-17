@@ -4,32 +4,38 @@ import { AppText } from '@/components/AppText';
 import { Avatar } from '@/components/Avatar';
 import { RatingBadge } from '@/components/RatingBadge';
 import { useTheme } from '@/theme/ThemeProvider';
-import { spacing, radius } from '@/theme/tokens';
+import { fonts, radius, spacing } from '@/theme/tokens';
 import { formatAgo } from '@/utils/date';
-import type { FriendActivity } from '@/utils/friendActivity';
+import type { ReviewActivity } from '@/utils/followActivity';
 import { formatRating, ratingLabel } from '@/utils/rating';
 
 type Props = {
   username: string;
   avatarUrl: string | null;
   avatarChoice?: string | null;
+  /** Whether they follow you back. */
+  followsYou: boolean;
   /** Undefined while it loads (the row keeps its height); null-latest when they haven't reviewed. */
-  activity: FriendActivity | undefined;
+  activity: ReviewActivity | undefined;
   onPress: () => void;
-  /** Hold: open or remove, like a watchlist place. */
+  /** Hold: view or unfollow, like a watchlist place. */
   onLongPress: () => void;
 };
 
 const reviewsLabel = (n: number) => `${n} ${n === 1 ? 'review' : 'reviews'}`;
 
-/** A friend on the Friends tab: who they are and what they last ate, with the score they gave. */
-export function FriendRow({ username, avatarUrl, avatarChoice, activity, onPress, onLongPress }: Props) {
+/**
+ * Someone you follow, on the Followers tab: who they are, whether they follow you back, and what
+ * they last ate, with the score they gave.
+ */
+export function FollowRow({ username, avatarUrl, avatarChoice, followsYou, activity, onPress, onLongPress }: Props) {
   const { colors } = useTheme();
   const latest = activity?.latest;
   const when = latest ? formatAgo(latest.createdAt) : null;
 
   const spoken = [
     username,
+    followsYou ? 'Follows you' : 'Doesn’t follow you back',
     latest
       ? `Latest review: ${latest.restaurantName}, rated ${formatRating(latest.score)} out of 10, ${ratingLabel(latest.score)}, ${when}`
       : activity
@@ -55,9 +61,23 @@ export function FriendRow({ username, avatarUrl, avatarChoice, activity, onPress
       ]}>
       <Avatar uri={avatarUrl} choice={avatarChoice} name={username} size={48} />
       <View style={styles.text}>
-        <AppText variant="subheading" numberOfLines={1}>
-          {username}
-        </AppText>
+        <View style={styles.nameLine}>
+          <AppText variant="subheading" numberOfLines={1} style={styles.name}>
+            {username}
+          </AppText>
+          {/* Follows you back: a filled tag. Not: a quiet outline, so the two read apart at a glance. */}
+          <View
+            style={[
+              styles.tag,
+              followsYou
+                ? { backgroundColor: colors.surfaceRaised, borderColor: colors.surfaceRaised }
+                : { borderColor: colors.border },
+            ]}>
+            <AppText style={[styles.tagText, { color: followsYou ? colors.accentText : colors.textMuted }]}>
+              {followsYou ? 'Follows you' : 'Not following you'}
+            </AppText>
+          </View>
+        </View>
         {latest ? (
           <>
             <View style={styles.latest}>
@@ -91,6 +111,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   text: { flex: 1, gap: 3 },
+  nameLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  name: { flexShrink: 1 },
+  tag: { paddingHorizontal: 7, paddingVertical: 1, borderRadius: radius.pill, borderWidth: 1 },
+  tagText: { fontFamily: fonts.semibold, fontSize: 11, lineHeight: 15 },
   latest: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   place: { flexShrink: 1 },
 });

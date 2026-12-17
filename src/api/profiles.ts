@@ -20,7 +20,7 @@ export function useMyProfile() {
 }
 
 /**
- * Anyone's profile. With `placeholderFromCache`, the name and picture show at once from the friends
+ * Anyone's profile. With `placeholderFromCache`, the name and picture show at once from the follows
  * list, a search or a review card while the profile loads. `created_at` is empty until then (check
  * `isPlaceholderData`), so only screens that handle that should ask for it.
  */

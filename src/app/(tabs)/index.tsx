@@ -13,8 +13,8 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { restaurantKeys, useMapRestaurants, useRestaurantSearch, useWeeklyChart } from '@/api/restaurants';
-import { friendKeys, useFriends } from '@/api/friends';
-import { reviewKeys, useFriendReviews, useRecentReviews, type FeedReview } from '@/api/reviews';
+import { followKeys, useConnections } from '@/api/follows';
+import { reviewKeys, useFollowingReviews, useRecentReviews, type FeedReview } from '@/api/reviews';
 import { useWatchlist, useWatchlistReviews, watchlistKeys } from '@/api/watchlist';
 import { AppText } from '@/components/AppText';
 import { useTabBarInset } from '@/components/FloatingTabBar';
@@ -67,7 +67,7 @@ export default function HomeScreen() {
     await Promise.all([
       queryClient.refetchQueries({ queryKey: restaurantKeys.all, type: 'active' }),
       queryClient.refetchQueries({ queryKey: reviewKeys.all, type: 'active' }),
-      queryClient.refetchQueries({ queryKey: friendKeys.all, type: 'active' }),
+      queryClient.refetchQueries({ queryKey: followKeys.all, type: 'active' }),
       queryClient.refetchQueries({ queryKey: watchlistKeys.all, type: 'active' }),
     ]);
     setRefreshing(false);
@@ -141,9 +141,10 @@ function HomeMap({ query, bottomInset }: { query: string; bottomInset: number })
 function Discover({ onRetryAll }: { onRetryAll: () => void }) {
   const chart = useWeeklyChart();
   const recent = useRecentReviews(10);
-  const friendReviews = useFriendReviews(10);
-  const friends = useFriends();
-  const hasFriends = (friends.data?.length ?? 0) > 0;
+  const followingReviews = useFollowingReviews(10);
+  const connections = useConnections();
+  const followsAnyone = (connections.data?.following.length ?? 0) > 0;
+  const waiting = connections.data?.sent.length ?? 0;
 
   // Offline, or the server is down: one message for the page, not one in every section.
   if (chart.isError && recent.isError) return <LoadError onRetry={onRetryAll} />;
@@ -181,48 +182,52 @@ function Discover({ onRetryAll }: { onRetryAll: () => void }) {
 
       <WatchlistReviews />
 
-      {/* Friends first: their opinions are the point of the app. Everyone's reviews follow. */}
+      {/* People you follow first: their opinions are the point of the app. Everyone's reviews follow. */}
       <Section
-        title="From your friends"
+        title="From people you follow"
         action={
-          hasFriends
+          followsAnyone
             ? {
-                label: 'Friends',
-                accessibilityLabel: 'Open Friends',
-                onPress: () => router.navigate('/friends'),
+                label: 'Following',
+                accessibilityLabel: 'Open Followers',
+                onPress: () => router.navigate('/followers'),
               }
             : undefined
         }>
-        {friendReviews.isLoading || friends.isLoading ? (
+        {followingReviews.isLoading || connections.isLoading ? (
           <ReviewRowSkeleton />
-        ) : friendReviews.error || friends.error ? (
-          // A failed friends list would otherwise read as having no friends.
+        ) : followingReviews.error || connections.error ? (
+          // A failed list would otherwise read as following nobody.
           <LoadError
             onRetry={() => {
-              friends.refetch();
-              friendReviews.refetch();
+              connections.refetch();
+              followingReviews.refetch();
             }}
           />
-        ) : !hasFriends ? (
-          <EmptyState
-            icon="people-outline"
-            title="See what your friends think"
-            message="Add friends to see their latest reviews here."
-            action={
-              <Button
-                label="Find friends"
-                icon="person-add-outline"
-                onPress={() => router.push('/add-friend')}
-              />
-            }
-          />
-        ) : !friendReviews.data?.length ? (
+        ) : !followsAnyone ? (
+          waiting > 0 ? (
+            <EmptyState
+              icon="hourglass-outline"
+              title={waiting === 1 ? 'Your follow request is waiting' : `Your ${waiting} follow requests are waiting`}
+              message="Once someone accepts, their latest reviews show here."
+            />
+          ) : (
+            <EmptyState
+              icon="people-outline"
+              title="See what people you trust think"
+              message="Follow people to see their latest reviews here."
+              action={
+                <Button label="Find people" icon="person-add-outline" onPress={() => router.push('/find-people')} />
+              }
+            />
+          )
+        ) : !followingReviews.data?.length ? (
           <EmptyState
             icon="chatbubble-ellipses-outline"
-            title="Your friends haven’t posted any reviews yet"
+            title="The people you follow haven’t posted any reviews yet"
           />
         ) : (
-          <ReviewRow reviews={friendReviews.data} />
+          <ReviewRow reviews={followingReviews.data} />
         )}
       </Section>
 
