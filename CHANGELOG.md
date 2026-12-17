@@ -43,6 +43,18 @@ Where a change can go live:
     could apply the previous colour) and explains an invalid code. The version moves to the
     footer, "Settings" appears in the top bar once you scroll, the Light/Dark/System buttons are
     easier to tap, and the score legend's meanings wrap instead of being cut off.
+- **Not on phones yet: You and friend profile polish** (`main` at `5668469`). JavaScript only,
+  but like the entries above it reaches phones with the next app build. Not checked on a phone.
+  - You and friend profiles share one header: picture, name and a "Regular since" pill. A friend's
+    name appears in the top bar once you scroll.
+  - A friend profile that can't load (offline) says so, with Try again and Go back, instead of
+    "Couldn't find this person" with a database message. On You, a failed load has Try again.
+  - Grey placeholders instead of spinners while the header, reviews and watchlist load. Failed
+    reviews and watchlist loads have a Try again button.
+  - You no longer shows your email (it's in Settings) or a "+ New" button beside My reviews (the
+    tab bar's Review does that).
+  - If you've added someone who hasn't added you back, their profile says their watchlist shows
+    once they do. A friend with no reviews: "When {name} reviews a place, it shows up here."
 
 ## 2026-12-16
 
