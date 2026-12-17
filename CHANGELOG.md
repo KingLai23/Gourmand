@@ -13,6 +13,15 @@ Where a change can go live:
 
 ## 2026-12-17
 
+- **Not on phones yet: Friends tab polish** (`main` at `5eb9afd`). JavaScript only and no database change
+  (activity comes from the existing `friend_reviews()` function); it reaches phones with the next
+  app build. Not checked on a phone.
+  - Friends are sorted by who reviewed most recently, and each row shows their latest place with
+    its score sticker, how long ago, and how many reviews they've written. Hold a friend to view
+    their profile or remove them. From 8 friends there's a search box.
+  - Add friend: tap someone to see their profile before adding; Add no longer flips back to "Add"
+    for a moment after a tap, is easier to hit, and screen readers can reach it. iOS has Cancel.
+  - Both screens load with placeholder rows and fail with Try again; a failed refresh says so.
 - **Not on phones yet: Restaurants tab polish** (`main` at `1fe163d`). JavaScript only and no database
   change (the Friends filter uses the existing `friend_reviews()` function), but like the entries
   below it reaches phones with the next app build. Not checked on a phone.
