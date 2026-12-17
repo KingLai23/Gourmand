@@ -13,6 +13,19 @@ Where a change can go live:
 
 ## 2026-12-17
 
+- **Not on phones yet: Restaurants tab polish** (`main` at `1fe163d`). JavaScript only and no database
+  change (the Friends filter uses the existing `friend_reviews()` function), but like the entries
+  below it reaches phones with the next app build. Not checked on a phone.
+  - On score sorts the list is a chart: each place has its number, with ties sharing one. Scores
+    are bigger, tilted stickers. Rows show which friends have been (or that you have), carry a
+    bookmark for places on your watchlist, and drop the arrow. Screen readers now hear the score.
+  - The sort is a pill beside the count ("24 restaurants", now exact) that opens a Sort sheet. New
+    sort: Nearest, from your location or an area you type, within 50 km. The Filters sheet loses
+    its sort and gains "Reviewed by: Friends"; its minimum scores show as stickers (the old
+    coloured text was too faint), "No matches" can't be applied, and iOS has Cancel.
+  - The header scrolls away with the list. Active filters are one sideways row of chips. Loading
+    shows placeholder rows; a failed next page or refresh says so with Try again; a search with
+    no results says only reviewed places are listed and offers Clear search.
 - **Not on phones yet: writing a review from the tab bar, and Home polish** (`main` at `ef664bc`).
   The code is JavaScript only, but it sits on top of the watchlist changes, which need a new app
   build (`npm run build:android`) because of `expo-blur`. So it reaches phones with that build, not
