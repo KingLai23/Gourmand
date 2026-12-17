@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useMemo } from 'react';
 
 import { reviewKeys, type FeedReview } from '@/api/reviews';
 import { useAuth } from '@/lib/auth';
@@ -88,6 +89,21 @@ export function useUserWatchlist(userId: string | undefined) {
     enabled: !!userId && !!session,
     queryFn: () => fetchWatchlist(userId!),
   });
+}
+
+/**
+ * Every id a watched place goes by, for marking it wherever it shows up: Gourmand's restaurant id
+ * and, when it has one, its Google place id (what maps know unreviewed places by).
+ */
+export function useWatchedIds(): Set<string> {
+  const { data } = useWatchlist();
+  return useMemo(
+    () =>
+      new Set(
+        (data ?? []).flatMap(({ restaurant: r }) => (r.google_place_id ? [r.id, r.google_place_id] : [r.id])),
+      ),
+    [data],
+  );
 }
 
 /** Whether a restaurant is on the signed-in user's watchlist (undefined while loading). */

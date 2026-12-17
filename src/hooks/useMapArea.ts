@@ -21,9 +21,13 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener);
 }
 
-export function setMapArea(area: MapArea | null) {
+/**
+ * Moves every map to `area`. A typed place joins the recent areas; pass `remember: false` when the
+ * app picks the place itself (Explore nearby), so recents stay what the user typed.
+ */
+export function setMapArea(area: MapArea | null, { remember = true }: { remember?: boolean } = {}) {
   current = area;
-  if (area?.kind === 'place') {
+  if (remember && area?.kind === 'place') {
     recents = [area, ...recents.filter((r) => r.label !== area.label)].slice(0, MAX_RECENTS);
     AsyncStorage.setItem(RECENTS_KEY, JSON.stringify(recents)).catch(() => {});
   }

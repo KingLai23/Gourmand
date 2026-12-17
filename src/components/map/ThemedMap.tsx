@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from 'react';
+import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import MapView, { type EdgePadding, type MapStyleElement } from 'react-native-maps';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -6,6 +6,30 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTheme } from '@/theme/ThemeProvider';
 import { lightColors, radius } from '@/theme/tokens';
 import type { Region } from '@/utils/geo';
+import type { MapSize } from '@/utils/pinGroups';
+
+/**
+ * What layers drawn on a map (`PinLayer`) need from it: what it shows, how big it is, a way to
+ * move it, and word of taps on the map itself. Provided by every `ThemedMap`.
+ */
+export type MapViewport = {
+  /** The visible region, from the initial one until the map first settles. */
+  region: Region;
+  /** The map's size on screen; null until it is laid out. */
+  size: MapSize | null;
+  animateToRegion: (region: Region, durationMs: number) => void;
+  /** Calls `listener` on each tap on the map (not on a pin). Returns the unsubscribe. */
+  onMapPress: (listener: () => void) => () => void;
+};
+
+const MapViewportContext = createContext<MapViewport | null>(null);
+
+/** The map a layer sits on. Only for components rendered inside a `ThemedMap`. */
+export function useMapViewport(): MapViewport {
+  const viewport = useContext(MapViewportContext);
+  if (!viewport) throw new Error('useMapViewport must be used inside a ThemedMap');
+  return viewport;
+}
 
 /**
  * Google's own business pins would compete with ours, so they're hidden (Android uses Google Maps;
@@ -205,14 +229,49 @@ export function ThemedMap({
   accessibilityLabel,
 }: Props) {
   const { colors, scheme } = useTheme();
+  const [region, setRegion] = useState(initialRegion);
+  const [size, setSize] = useState<MapSize | null>(null);
+  const pressListeners = useRef(new Set<() => void>());
+
+  // The caller's ref and our own both point at the MapView.
+  const map = useRef<MapView | null>(null);
+  const setMap = useCallback(
+    (instance: MapView | null) => {
+      map.current = instance;
+      if (typeof ref === 'function') ref(instance);
+      else if (ref) ref.current = instance;
+    },
+    [ref],
+  );
+
+  const animateToRegion = useCallback((r: Region, durationMs: number) => map.current?.animateToRegion(r, durationMs), []);
+  const onMapPress = useCallback((listener: () => void) => {
+    pressListeners.current.add(listener);
+    return () => {
+      pressListeners.current.delete(listener);
+    };
+  }, []);
+  const viewport = useMemo<MapViewport>(
+    () => ({ region, size, animateToRegion, onMapPress }),
+    [region, size, animateToRegion, onMapPress],
+  );
+
   return (
-    <View style={[styles.wrap, { backgroundColor: colors.surfaceRaised }, style]}>
+    <View
+      style={[styles.wrap, { backgroundColor: colors.surfaceRaised }, style]}
+      onLayout={(e) => setSize({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })}>
       <MapView
-        ref={ref}
+        ref={setMap}
         style={StyleSheet.absoluteFill}
         initialRegion={initialRegion}
-        onRegionChangeComplete={onRegionChangeComplete}
-        onPress={onPress}
+        onRegionChangeComplete={(r) => {
+          setRegion(r);
+          onRegionChangeComplete?.(r);
+        }}
+        onPress={() => {
+          pressListeners.current.forEach((listener) => listener());
+          onPress?.();
+        }}
         mapPadding={padding}
         showsUserLocation
         showsMyLocationButton={false}
@@ -225,7 +284,7 @@ export function ThemedMap({
         userInterfaceStyle={scheme}
         customMapStyle={scheme === 'dark' ? DARK_STYLE : LIGHT_STYLE}
         accessibilityLabel={accessibilityLabel}>
-        {children}
+        <MapViewportContext.Provider value={viewport}>{children}</MapViewportContext.Provider>
       </MapView>
       {overlay}
       {onLocate && (

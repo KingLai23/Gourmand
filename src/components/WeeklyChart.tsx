@@ -6,10 +6,10 @@ import { AppText } from '@/components/AppText';
 import { RatingBadge } from '@/components/RatingBadge';
 import { PhotoCover } from '@/components/PhotoCover';
 import { useTheme } from '@/theme/ThemeProvider';
-import { darkColors, fonts, palette, radius, spacing } from '@/theme/tokens';
+import { fonts, palette, radius, spacing } from '@/theme/tokens';
 import type { ChartEntry } from '@/types/models';
 import { chartMovement, chartWeekRange, leaderNote, movementPhrase, type Movement } from '@/utils/chart';
-import { deepen, ensureContrast } from '@/utils/color';
+import { deepen, ensureContrast, mixColors } from '@/utils/color';
 import { formatRating } from '@/utils/rating';
 
 type Props = {
@@ -142,10 +142,15 @@ function Spotlight({
   onOpenMap: (entry: ChartEntry) => void;
 }) {
   const { colors, scheme } = useTheme();
-  // Ink-dark in light mode, like a spotlight on the page; a raised surface at night.
-  const card = scheme === 'dark' ? colors.surfaceRaised : colors.text;
-  const ink = darkColors.text;
-  const inkSoft = darkColors.textSecondary;
+  // At night a raised surface, clearly lighter than the black page. By day a raised cream got lost
+  // among the page and its beige cards, and the old ink-dark block was the one near-black surface on
+  // the cream page; instead the card takes a light tint of the accent, with an accent edge, so it
+  // belongs with the Top 10 tile and the "1" chip. Text stays at least 13:1 (details 6.5:1) for
+  // every preset accent.
+  const card = scheme === 'dark' ? colors.surfaceRaised : mixColors(colors.surface, colors.accent, 0.12);
+  const edge = scheme === 'dark' ? card : mixColors(colors.surface, colors.accent, 0.35);
+  const ink = colors.text;
+  const inkSoft = colors.textSecondary;
   const note = leaderNote(entry);
   const count = entry.review_count;
   const where = [entry.city, `${count} ${count === 1 ? 'review' : 'reviews'}`].filter(Boolean).join(' · ');
@@ -153,7 +158,7 @@ function Spotlight({
   const hasMap = entry.lat != null && entry.lng != null;
 
   return (
-    <View style={[styles.spotlight, { backgroundColor: card }]}>
+    <View style={[styles.spotlight, { backgroundColor: card, borderColor: edge }]}>
       <Pressable
         onPress={() => onOpen(entry)}
         accessibilityRole="button"
@@ -204,7 +209,7 @@ function Spotlight({
             style={({ pressed }) => [
               styles.spotButton,
               styles.outlineButton,
-              { borderColor: darkColors.textMuted },
+              { borderColor: colors.textMuted },
               pressed && styles.pressed,
             ]}>
             <Ionicons name="map-outline" size={15} color={ink} />
@@ -320,7 +325,7 @@ const styles = StyleSheet.create({
   },
   titles: { flex: 1, gap: 1 },
 
-  spotlight: { borderRadius: radius.lg, overflow: 'hidden' },
+  spotlight: { borderRadius: radius.lg, borderWidth: 1.5, overflow: 'hidden' },
   spotlightCover: { width: '100%', height: SPOTLIGHT_COVER_HEIGHT },
   spotlightBadge: { position: 'absolute', right: 14, top: SPOTLIGHT_COVER_HEIGHT - 20 },
   spotlightBody: { paddingHorizontal: spacing.lg, paddingTop: 14, gap: 10 },

@@ -37,7 +37,7 @@ import { useDialog } from '@/hooks/useDialog';
 import { useOpenProfile } from '@/hooks/useOpenProfile';
 import { useAuth } from '@/lib/auth';
 import { useTheme } from '@/theme/ThemeProvider';
-import { spacing } from '@/theme/tokens';
+import { spacing, typography } from '@/theme/tokens';
 import { mapsUrl } from '@/utils/maps';
 import {
   DEFAULT_REVIEW_FILTERS,
@@ -166,11 +166,21 @@ export default function RestaurantDetailScreen() {
                 accessibilityLabel={`${place.address}. ${hasPosition ? 'Show on map' : 'Open in Maps'}`}
                 accessibilityHint="Long press to copy the address"
                 style={({ pressed }) => [styles.addressLink, { opacity: pressed ? 0.6 : 1 }]}>
-                <Ionicons name={hasPosition ? 'map-outline' : 'location-outline'} size={16} color={colors.accentText} />
+                <Ionicons
+                  name={hasPosition ? 'map-outline' : 'location-outline'}
+                  size={18}
+                  color={colors.accentText}
+                  style={styles.addressIcon}
+                />
                 <AppText color="textSecondary" style={styles.flex}>
                   {place.address}
                 </AppText>
-                <Ionicons name={hasPosition ? 'chevron-forward' : 'open-outline'} size={14} color={colors.textMuted} />
+                <Ionicons
+                  name={hasPosition ? 'chevron-forward' : 'open-outline'}
+                  size={14}
+                  color={colors.textMuted}
+                  style={styles.addressChevron}
+                />
               </Pressable>
               <Pressable
                 onPress={() => copy(place.address!, 'Address copied')}
@@ -395,7 +405,18 @@ const styles = StyleSheet.create({
   content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl },
   header: { gap: spacing.xs },
   addressRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  addressLink: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 44 },
+  // Top-aligned so the map icon sits on the address's first line, however many lines it takes; the
+  // padding keeps one line at the 44 pt touch height.
+  addressLink: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+    minHeight: 44,
+    paddingVertical: (44 - typography.body.lineHeight) / 2,
+  },
+  addressIcon: { marginTop: (typography.body.lineHeight - 18) / 2 },
+  addressChevron: { alignSelf: 'center' },
   copyButton: {
     width: 38,
     height: 38,

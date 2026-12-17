@@ -10,11 +10,12 @@ import {
   useSelectPlace,
   type NearbyPlace,
 } from '@/api/places';
+import { useWatchedIds } from '@/api/watchlist';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { AreaChips } from '@/components/map/AreaChips';
 import { MapToggleButton } from '@/components/map/MapToggleButton';
-import { ScoreMarker } from '@/components/map/ScoreMarker';
+import { PinLayer, type LayerPin } from '@/components/map/PinLayer';
 import { ThemedMap } from '@/components/map/ThemedMap';
 import { SearchBar } from '@/components/SearchBar';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
@@ -105,6 +106,7 @@ export function PlacesAutocomplete({
     [typing, debounced, places, search.data, center],
   );
   const scores = useScoresForPlaces(places.map((p) => p.placeId));
+  const watched = useWatchedIds();
   const select = useSelectPlace();
 
   // With no area yet, find the user (asking once for location) as soon as the map opens or a search
@@ -256,24 +258,26 @@ export function PlacesAutocomplete({
               )}
             </>
           }>
-          {places.map((p) => {
-            const stats = scores.data?.get(p.placeId);
-            return (
-              <ScoreMarker
-                key={p.placeId}
-                point={p}
-                score={stats?.avg_overall ?? null}
-                selected={p.placeId === candidateId}
-                label={p.placeId === candidateId ? p.name : undefined}
-                accessibilityLabel={
+          <PinLayer
+            pins={places.map((p): LayerPin => {
+              const stats = scores.data?.get(p.placeId);
+              const onList = watched.has(p.placeId) ? ', on your watchlist' : '';
+              return {
+                key: p.placeId,
+                lat: p.lat,
+                lng: p.lng,
+                score: stats?.avg_overall ?? null,
+                selected: p.placeId === candidateId,
+                label: p.placeId === candidateId ? p.name : undefined,
+                watched: watched.has(p.placeId),
+                accessibilityLabel:
                   stats?.avg_overall != null
-                    ? `${p.name}, rated ${stats.avg_overall.toFixed(1)} on Gourmand`
-                    : `${p.name}, not reviewed on Gourmand yet`
-                }
-                onPress={() => setCandidateId(p.placeId)}
-              />
-            );
-          })}
+                    ? `${p.name}, rated ${stats.avg_overall.toFixed(1)} on Gourmand${onList}`
+                    : `${p.name}, not reviewed on Gourmand yet${onList}`,
+                onPress: () => setCandidateId(p.placeId),
+              };
+            })}
+          />
         </ThemedMap>
       )}
 

@@ -95,10 +95,20 @@ tapped. Pins from every search this phone still holds stay on the map (`useFound
 The pill under the top row shows the search's state: searching, failed with a retry, or the daily
 limit reached (`isLimitError`, an HTTP 429).
 
+Every map is built the same way: `ThemedMap` is the only component that creates a map, and it
+shares what it shows (region, size, a way to move it, taps on the map) through `useMapViewport`.
+Screens describe their pins (`LayerPin`: position, score, selected, name tag, watched, what a tap
+does) and hand them to `PinLayer`, which draws them with the same behaviour everywhere: the Home and
+Restaurants maps (`RestaurantsMap`), the restaurant map (`restaurant-map/[id]`) and the review
+picker (`PlacesAutocomplete`). Whether a place is watched comes from `useWatchedIds`.
+
 Pins that would sit within 40 screen points of each other are drawn as one group
 (`groupPins` in `src/utils/pinGroups.ts`, recomputed whenever the map stops moving), led by the
 best-scored member. Tapping a group zooms to fit it; a group whose places are all within 25 m
-(`isStacked`) fans out round its spot instead (`fanOut`), and stays open until the zoom changes.
+(`isStacked`) fans out round its spot instead (`fanOut`), and stays open until the zoom changes or
+the map is tapped. Pins a selected pin would cover (`coveredBy`) are drawn as dots in place.
+The restaurant map's "Explore nearby" sets the map area to the place (without adding it to recent
+areas), switches Restaurants to its map, and `router.dismissTo('/restaurants')`.
 
 ## Database (`supabase/migrations/`)
 

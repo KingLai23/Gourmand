@@ -79,3 +79,25 @@ export function fanOut(center: LatLng, count: number, region: Region, size: MapS
     };
   });
 }
+
+/**
+ * Keys of the pins within `gap` screen points of any of `anchors` (the selected pins): pins a
+ * selected sticker would cover, which the map shrinks to dots in place rather than move or hide.
+ */
+export function coveredBy(
+  pins: MapPin[],
+  anchors: LatLng[],
+  region: Region,
+  size: MapSize,
+  gap = PIN_GROUP_GAP,
+): Set<string> {
+  const spots = anchors.map((a) => toScreen(a, region, size));
+  return new Set(
+    pins
+      .filter((p) => {
+        const { x, y } = toScreen(p, region, size);
+        return spots.some((s) => Math.hypot(s.x - x, s.y - y) < gap);
+      })
+      .map((p) => p.key),
+  );
+}

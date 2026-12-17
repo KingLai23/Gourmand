@@ -1,5 +1,5 @@
 import { regionAround } from './geo';
-import { fanOut, groupPins, isStacked, type MapPin } from './pinGroups';
+import { coveredBy, fanOut, groupPins, isStacked, type MapPin } from './pinGroups';
 
 const center = { lat: 43.7677, lng: -79.4141 }; // North York Centre
 const region = regionAround(center, 1); // about 1 km top to bottom
@@ -51,5 +51,16 @@ describe('isStacked and fanOut', () => {
     expect(spots[0].lat).toBeGreaterThan(center.lat);
     expect(spots[0].lng).toBeCloseTo(center.lng, 6);
     expect(spots[2].lat).toBeLessThan(center.lat);
+  });
+});
+
+describe('coveredBy', () => {
+  it('finds the pins under a selected one, and only those', () => {
+    const pins = [pin('near', 30 * M), pin('far', 300 * M)]; // ~12 and ~120 screen points away
+    expect(coveredBy(pins, [center], region, size)).toEqual(new Set(['near']));
+  });
+
+  it('covers nothing without a selected pin', () => {
+    expect(coveredBy([pin('near', 30 * M)], [], region, size).size).toBe(0);
   });
 });

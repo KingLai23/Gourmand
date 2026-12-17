@@ -53,6 +53,8 @@ type Props = {
   label?: string;
   /** On the user's watchlist: a bookmark ribbon in the corner. */
   watched?: boolean;
+  /** Covered by a selected pin: drawn as a small dot in place, still tappable. */
+  dot?: boolean;
   accessibilityLabel: string;
   onPress: () => void;
 };
@@ -83,13 +85,45 @@ export function ScoreMarker({
   selected = false,
   label,
   watched = false,
+  dot = false,
   accessibilityLabel,
   onPress,
 }: Props) {
   const { colors } = useTheme();
   const tracking = useTrackedLook(
-    `${selected}|${score}|${label}|${watched}|${colors.surface}|${colors.accent}|${colors.accentText}`,
+    `${selected}|${score}|${label}|${watched}|${dot}|${colors.surface}|${colors.accent}|${colors.accentText}`,
   );
+  const press = (e: { stopPropagation: () => void }) => {
+    e.stopPropagation();
+    Haptics.selectionAsync().catch(() => {});
+    onPress();
+  };
+
+  if (dot) {
+    // Under the selected sticker: the place keeps its spot and band colour, as a dot, until the map
+    // zooms in enough to show it in full. The transparent box keeps a fair touch target.
+    return (
+      <Marker
+        coordinate={{ latitude: point.lat, longitude: point.lng }}
+        anchor={{ x: 0.5, y: 0.5 }}
+        tracksViewChanges={tracking}
+        zIndex={score != null ? score / 10 : 0}
+        onPress={press}
+        accessibilityLabel={accessibilityLabel}>
+        <View style={styles.dotBox}>
+          <View
+            style={[
+              styles.dot,
+              {
+                backgroundColor: score != null ? ratingColor(score) : colors.surface,
+                borderColor: watched ? colors.accentText : score != null ? colors.surface : colors.textMuted,
+              },
+            ]}
+          />
+        </View>
+      </Marker>
+    );
+  }
 
   const scored = score != null;
   const fill = scored ? ratingColor(score) : selected ? colors.accent : colors.surface;
@@ -106,11 +140,7 @@ export function ScoreMarker({
       tracksViewChanges={tracking}
       // Selected on top, then watched places, then by score, so a neighbour can't cover either.
       zIndex={selected ? 40 : (watched ? 11 : 0) + (scored ? Math.round(score * 10) / 10 : 0)}
-      onPress={(e) => {
-        e.stopPropagation();
-        Haptics.selectionAsync().catch(() => {});
-        onPress();
-      }}
+      onPress={press}
       accessibilityLabel={accessibilityLabel}>
       <View style={styles.wrap}>
         {/* The sticker and its tail, with the ribbon on the sticker's corner whatever the name tag's width. */}
@@ -229,6 +259,8 @@ export function GroupMarker({ point, count, best, watched = false, accessibility
 
 const styles = StyleSheet.create({
   wrap: { alignItems: 'center', paddingBottom: 1 },
+  dotBox: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
+  dot: { width: 12, height: 12, borderRadius: 6, borderWidth: 2 },
   sticker: { alignItems: 'center' },
   badge: {
     minWidth: 24,
