@@ -29,8 +29,6 @@ import type { FollowPerson } from '@/utils/follows';
 
 type ListName = 'following' | 'followers';
 
-/** From this many people in a list, a search box filters it (review lists get one from 6). */
-const SEARCH_FROM = 8;
 
 const openFindPeople = (q?: string) => router.push(q ? { pathname: '/find-people', params: { q } } : '/find-people');
 const openProfile = (p: { id: string }) => router.push(`/user/${p.id}`);
@@ -87,10 +85,11 @@ export default function FollowersScreen() {
   const requests = c?.requests ?? [];
   const sent = c?.sent ?? [];
   const current = list === 'following' ? following : followers;
-  const searchable = current.length >= SEARCH_FROM;
+  // Either list can be searched whenever it has anyone in it (user request 2026-12-17; it used to
+  // wait for 8). On Following, the search narrows your waiting requests too.
+  const searchable = current.length > 0;
   const shown = searchable ? matchUsername(current, query) : current;
-  // How many of the people you follow follow you back, and how many of your followers you follow.
-  const mutual = (c?.following ?? []).filter((p) => c?.byId.get(p.id)?.incoming === 'accepted').length;
+  const sentShown = list === 'following' && searchable ? matchUsername(sent, query) : sent;
 
   // Hold the placeholders until the activity is in too, so rows don't grow a line after showing.
   const loading = connections.isLoading || (following.length > 0 && activity.isLoading);
@@ -193,13 +192,6 @@ export default function FollowersScreen() {
           }}
         />
       )}
-      {current.length > 0 && (
-        <AppText variant="caption" color="textMuted">
-          {list === 'following'
-            ? `${mutual === following.length ? (mutual === 1 ? 'Follows you back' : 'All follow you back') : `${mutual} of ${following.length} follow you back`} · most recently active first`
-            : `${mutual === followers.length ? (mutual === 1 ? 'You follow them back' : 'You follow them all back') : `You follow ${mutual} of ${followers.length} back`} · A–Z`}
-        </AppText>
-      )}
       {searchable && (
         <SearchBar
           value={query}
@@ -212,12 +204,12 @@ export default function FollowersScreen() {
 
   // Your requests still waiting, under the people you follow.
   const footer =
-    list === 'following' && sent.length > 0 && !loading ? (
+    list === 'following' && sentShown.length > 0 && !loading ? (
       <View style={[styles.block, styles.footer]}>
         <AppText variant="subheading" accessibilityRole="header">
           Waiting for them to accept
         </AppText>
-        {sent.map((p) => (
+        {sentShown.map((p) => (
           <PersonRow
             key={p.id}
             username={p.username}
@@ -252,8 +244,16 @@ export default function FollowersScreen() {
   ) : current.length > 0 ? (
     <EmptyState
       icon="search-outline"
-      title={`No one called “${query.trim()}”`}
-      message="Look for them among everyone on Gourmand."
+      title={
+        list === 'following'
+          ? `You don’t follow anyone called “${query.trim()}”`
+          : `No follower called “${query.trim()}”`
+      }
+      message={
+        sentShown.length
+          ? 'Your request is waiting below. Or look for them among everyone on Gourmand.'
+          : 'Look for them among everyone on Gourmand.'
+      }
       action={
         <Button label="Search everyone" icon="search" variant="secondary" onPress={() => openFindPeople(query.trim())} />
       }
