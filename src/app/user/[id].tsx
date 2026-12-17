@@ -23,6 +23,7 @@ import { profileStats, searchMyReviews } from '@/utils/profileStats';
 import {
   DEFAULT_REVIEW_FILTERS,
   applyReviewFilters,
+  REVIEW_FILTERS_FROM,
   isFiltering,
   type RestaurantReviewFilters,
 } from '@/utils/reviewFilters';
@@ -122,7 +123,7 @@ export default function UserProfileScreen() {
           Reviews
         </AppText>
 
-        {all.length > 1 && (
+        {all.length >= REVIEW_FILTERS_FROM && (
           <ReviewFilterControls
             filters={filters}
             onChange={(patch) => setFilters((f) => ({ ...f, ...patch }))}

@@ -20,6 +20,7 @@ import { AppText } from '@/components/AppText';
 import { useTabBarInset } from '@/components/FloatingTabBar';
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
+import { LoadError } from '@/components/LoadError';
 import { AreaChips } from '@/components/map/AreaChips';
 import { MapToggleButton } from '@/components/map/MapToggleButton';
 import { RestaurantsMap } from '@/components/map/RestaurantsMap';
@@ -388,17 +389,6 @@ function SearchResults({ query }: { query: string }) {
         <RestaurantCard key={r.id ?? i} restaurant={r} onPress={() => openRestaurant(r)} />
       ))}
     </View>
-  );
-}
-
-function LoadError({ onRetry }: { onRetry: () => void }) {
-  return (
-    <EmptyState
-      icon="cloud-offline-outline"
-      title="Couldn’t load this"
-      message="Check your connection and try again."
-      action={<Button label="Try again" variant="secondary" onPress={onRetry} />}
-    />
   );
 }
 

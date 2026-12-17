@@ -3,18 +3,35 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { AppText } from '@/components/AppText';
+import { PhotoCover } from '@/components/PhotoCover';
 import { PhotoViewer } from '@/components/PhotoViewer';
 import { ReviewPhoto } from '@/components/ReviewPhoto';
 import { radius, spacing } from '@/theme/tokens';
 
+const PHOTO_HEIGHT = 220;
+// Shorter without a photo: the monogram is a placeholder, not a picture to look at.
+const MONOGRAM_HEIGHT = 140;
+
 /**
- * Big photo at the top of a restaurant page: the newest review photo. Tapping it opens every
- * photo from this restaurant's reviews. Renders nothing when nobody has posted a photo.
+ * The top of a restaurant page: the newest review photo, which opens every photo from this
+ * restaurant's reviews. With no photo it shows the place's monogram tile, like every card in the
+ * app does, so the page never starts bare. A photo that won't load becomes the monogram at the
+ * photo's height, so nothing below moves.
  */
-export function RestaurantHero({ paths }: { paths: string[] }) {
+export function RestaurantHero({ paths, name }: { paths: string[]; name: string }) {
   const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState(false);
-  if (paths.length === 0 || failed) return null;
+
+  if (paths.length === 0 || failed) {
+    return (
+      <PhotoCover
+        path={null}
+        name={name}
+        letterSize={56}
+        style={[styles.image, { height: failed ? PHOTO_HEIGHT : MONOGRAM_HEIGHT }]}
+      />
+    );
+  }
 
   return (
     <>
@@ -37,7 +54,7 @@ export function RestaurantHero({ paths }: { paths: string[] }) {
 }
 
 const styles = StyleSheet.create({
-  image: { width: '100%', height: 220, borderRadius: radius.lg },
+  image: { width: '100%', height: PHOTO_HEIGHT, borderRadius: radius.lg, overflow: 'hidden' },
   count: {
     position: 'absolute',
     right: spacing.sm,

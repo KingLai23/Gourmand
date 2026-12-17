@@ -70,6 +70,37 @@ export function ReviewRowSkeleton() {
   );
 }
 
+/** Full review cards, stacked (a restaurant page): avatar, name and date, the three bars, text. */
+export function ReviewListSkeleton() {
+  const { colors } = useTheme();
+  return (
+    <Pulse label="Loading reviews" style={styles.list}>
+      {[0, 1].map((i) => (
+        <View key={i} style={[styles.fullCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <View style={styles.fullHeader}>
+            <Bone width={40} height={40} round={20} />
+            <View style={styles.fullHeaderText}>
+              <Bone width="45%" height={15} />
+              <Bone width="30%" height={11} />
+            </View>
+            <Bone width={46} height={28} round={10} />
+          </View>
+          <View style={[styles.bars, styles.fullBars]}>
+            {[0, 1, 2].map((b) => (
+              <View key={b} style={styles.bar}>
+                <Bone width="70%" height={11} />
+                <Bone width="100%" height={5} round={radius.pill} />
+              </View>
+            ))}
+          </View>
+          <Bone width="90%" height={12} />
+          <Bone width="60%" height={12} />
+        </View>
+      ))}
+    </Pulse>
+  );
+}
+
 /** The Top 10: the spotlight card, then the start of the row of smaller cards. */
 export function ChartSkeleton() {
   const { colors } = useTheme();
@@ -111,6 +142,11 @@ const styles = StyleSheet.create({
   reviewBody: { paddingHorizontal: spacing.md + 2, gap: 7 },
   bars: { flexDirection: 'row', gap: spacing.md, paddingHorizontal: spacing.md + 2, marginTop: 4 },
   bar: { flex: 1, gap: 6 },
+  list: { gap: spacing.md },
+  fullCard: { gap: spacing.sm + 2, padding: spacing.md + 2, borderRadius: radius.lg, borderWidth: 1 },
+  fullHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  fullHeaderText: { flex: 1, gap: 6 },
+  fullBars: { paddingHorizontal: 0, marginTop: 0 },
   chart: { gap: spacing.md },
   spotlight: { borderRadius: radius.lg, borderWidth: 1, overflow: 'hidden', height: 348 },
   spotlightBody: { padding: spacing.lg, gap: 10 },

@@ -26,7 +26,8 @@ export function RatingBreakdown({ overall, food, service, atmosphere, reviewCoun
     <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
       <View style={styles.top}>
         <View style={styles.overall}>
-          <RatingBadge value={overall} size="lg" style={styles.centered} />
+          {/* With its band name ("Solid pick"), like the Top 10's number one. */}
+          <RatingBadge value={overall} size="lg" showLabel style={styles.centered} />
           <AppText variant="caption" color="textMuted">
             {reviewCount} {reviewCount === 1 ? 'review' : 'reviews'}
           </AppText>

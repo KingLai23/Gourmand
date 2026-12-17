@@ -37,8 +37,10 @@ export function useRestaurant(id: string | undefined) {
       // created_at isn't in the stats view and the page doesn't show it; the real row replaces this.
       return { id: row.id, name, address, city, lat, lng, google_place_id, created_at: row.created_at ?? '' };
     },
-    queryFn: async (): Promise<Restaurant> => {
-      const { data, error } = await supabase.from('restaurants').select('*').eq('id', id!).single();
+    // Null when no such restaurant exists. That's an answer, not a failure, so it isn't retried
+    // and the page can tell "not found" apart from "couldn't load" (offline, server down).
+    queryFn: async (): Promise<Restaurant | null> => {
+      const { data, error } = await supabase.from('restaurants').select('*').eq('id', id!).maybeSingle();
       if (error) throw error;
       return data;
     },

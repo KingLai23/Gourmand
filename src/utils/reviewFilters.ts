@@ -23,6 +23,13 @@ export const DEFAULT_REVIEW_FILTERS: RestaurantReviewFilters = {
 /** Score the "8+" chip filters on. */
 export const HIGH_SCORE = 8;
 
+/**
+ * Search, filter chips and sort only help once there's a list to search, so lists of reviews show
+ * them from this many reviews (restaurant pages, You, other people's profiles). Below it, just the
+ * reviews.
+ */
+export const REVIEW_FILTERS_FROM = 6;
+
 type FilterableReview = {
   user_id: string;
   overall: number;

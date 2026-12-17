@@ -17,7 +17,12 @@ export default function AccentPickerScreen() {
   const [wheelValue, setWheelValue] = useState(accent);
   const [picked, setPicked] = useState(accent);
   const [hexText, setHexText] = useState(accent);
-  const hexValid = normalizeHex(hexText) !== null;
+  const [hexFocused, setHexFocused] = useState(false);
+  // The field always holds the latest choice: the wheel writes its colour there, and so does typing.
+  const typedHex = normalizeHex(hexText);
+  const hexValid = typedHex !== null;
+  // Say what's wrong once a whole code is typed, or the field is left, not at every keystroke.
+  const showHexError = !hexValid && (hexText.trim().length >= 7 || !hexFocused);
   // The wheel sizes itself from its width (it's square), so give it a definite pixel width.
   const { width: screenWidth } = useWindowDimensions();
   const wheelSize = Math.min(screenWidth - spacing.lg * 2, 340);
@@ -65,27 +70,39 @@ export default function AccentPickerScreen() {
             value={hexText}
             onChangeText={setHexText}
             onSubmitEditing={applyTypedHex}
-            onBlur={applyTypedHex}
+            onFocus={() => setHexFocused(true)}
+            onBlur={() => {
+              setHexFocused(false);
+              applyTypedHex();
+            }}
             autoCapitalize="characters"
             autoCorrect={false}
             maxLength={7}
             accessibilityLabel="Hex color code"
+            accessibilityHint={showHexError ? 'Not a valid code. Use one like #D33C24.' : undefined}
             style={[
               styles.hexInput,
               {
                 color: colors.text,
                 backgroundColor: colors.surface,
-                borderColor: hexValid ? colors.border : colors.danger,
+                borderColor: showHexError ? colors.danger : colors.border,
               },
             ]}
           />
         </View>
+        {showHexError && (
+          <AppText variant="caption" color="danger" accessibilityLiveRegion="polite">
+            That isn’t a color code. Use one like #D33C24.
+          </AppText>
+        )}
 
         <Button
           label="Use this color"
           icon="checkmark"
+          disabled={!hexValid}
           onPress={() => {
-            setAccent(picked);
+            // What's in the field, even if it was typed and never confirmed with return.
+            setAccent(typedHex ?? picked);
             router.back();
           }}
         />

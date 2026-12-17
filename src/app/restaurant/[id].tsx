@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { router, useLocalSearchParams } from 'expo-router';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -26,10 +26,12 @@ import {
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
+import { LoadError } from '@/components/LoadError';
 import { RatingBreakdown } from '@/components/RatingBreakdown';
 import { ReviewCard } from '@/components/ReviewCard';
 import { RestaurantHero } from '@/components/RestaurantHero';
 import { ReviewFilterControls } from '@/components/ReviewFilterControls';
+import { ReviewListSkeleton } from '@/components/Skeleton';
 import { useCopyText } from '@/hooks/useCopyText';
 import { useDialog } from '@/hooks/useDialog';
 import { useOpenProfile } from '@/hooks/useOpenProfile';
@@ -39,6 +41,7 @@ import { spacing } from '@/theme/tokens';
 import { mapsUrl } from '@/utils/maps';
 import {
   DEFAULT_REVIEW_FILTERS,
+  REVIEW_FILTERS_FROM,
   filterRestaurantReviews,
   isFiltering,
   type RestaurantReviewFilters,
@@ -61,6 +64,10 @@ export default function RestaurantDetailScreen() {
   const update = (patch: Partial<RestaurantReviewFilters>) => setFilters((f) => ({ ...f, ...patch }));
   const [refreshing, setRefreshing] = useState(false);
   const { copied, copy } = useCopyText();
+  // The name moves into the header once the big name has scrolled under it.
+  const [nameEnd, setNameEnd] = useState<number | null>(null); // the name's bottom, within its block
+  const [headerY, setHeaderY] = useState(0);
+  const [showTitle, setShowTitle] = useState(false);
 
   const refresh = async () => {
     setRefreshing(true);
@@ -76,6 +83,19 @@ export default function RestaurantDetailScreen() {
     );
   }
 
+  // Couldn't ask (offline, server down) is not the same as "there's no such place".
+  if (restaurant.isError) {
+    return (
+      <View style={[styles.center, { backgroundColor: colors.background }]}>
+        <LoadError
+          title="Couldn’t load this place"
+          onRetry={() => restaurant.refetch()}
+          secondary={{ label: 'Go back', onPress: () => router.back() }}
+        />
+      </View>
+    );
+  }
+
   const place = restaurant.data;
   if (!place) {
     return (
@@ -83,7 +103,6 @@ export default function RestaurantDetailScreen() {
         <EmptyState
           icon="alert-circle-outline"
           title="Restaurant not found"
-          message={restaurant.error?.message}
           action={<Button label="Go back" variant="secondary" onPress={() => router.back()} />}
         />
       </View>
@@ -99,8 +118,13 @@ export default function RestaurantDetailScreen() {
   const friendReviewCount = all.filter((r) => friendIds.has(r.user_id)).length;
   const s = stats.data;
   const reviewCount = s?.review_count ?? all.length;
-  // Every review photo, newest review first (reviews arrive newest first).
+  // Every review photo, newest review first (reviews arrive newest first). Until the reviews arrive,
+  // the cover from the averages (already known from the list you tapped) holds the photo's place,
+  // so the top doesn't jump from the monogram to the photo.
   const photos = all.flatMap((r) => r.photo_paths);
+  const heroPaths = photos.length > 0 ? photos : s?.cover_photo_path ? [s.cover_photo_path] : [];
+  // Loaded, and nobody has reviewed it: the empty message offers the review instead of the button row.
+  const noReviews = !reviews.isLoading && !reviews.error && all.length === 0;
 
   // Gourmand's own map when the place has a position; otherwise the phone's maps app can still search the address.
   const hasPosition = place.lat != null && place.lng != null;
@@ -112,15 +136,25 @@ export default function RestaurantDetailScreen() {
         });
 
   return (
-    // The page itself shows the name, so the header stays blank (just the back button).
+    // The page shows the name, so the header is blank (just the back button) until it scrolls away.
       <ScrollView
         style={{ backgroundColor: colors.background }}
         contentContainerStyle={styles.content}
         contentInsetAdjustmentBehavior="automatic"
+        scrollEventThrottle={16}
+        onScroll={(e) => {
+          const past = nameEnd != null && e.nativeEvent.contentOffset.y > headerY + nameEnd;
+          if (past !== showTitle) setShowTitle(past);
+        }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accentText} />}>
-        <RestaurantHero paths={photos} />
-        <View style={styles.header}>
-          <AppText variant="title" style={styles.name}>
+        <Stack.Screen options={{ title: showTitle ? place.name : '' }} />
+        <RestaurantHero paths={heroPaths} name={place.name} />
+        <View style={styles.header} onLayout={(e) => setHeaderY(e.nativeEvent.layout.y)}>
+          <AppText
+            variant="title"
+            accessibilityRole="header"
+            style={styles.name}
+            onLayout={(e) => setNameEnd(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
             {place.name}
           </AppText>
           {place.address && (
@@ -160,7 +194,15 @@ export default function RestaurantDetailScreen() {
           )}
         </View>
 
-        {s && reviewCount > 0 && (
+        {stats.isError ? (
+          <LoadError
+            title="Couldn’t load the scores"
+            onRetry={() => {
+              stats.refetch();
+              overallScores.refetch();
+            }}
+          />
+        ) : s && reviewCount > 0 ? (
           <RatingBreakdown
             overall={s.avg_overall}
             food={s.avg_food}
@@ -170,26 +212,28 @@ export default function RestaurantDetailScreen() {
             // Every review's score; the listed (newest) reviews stand in until those arrive.
             overallScores={overallScores.data ?? all.map((r) => r.overall)}
           />
-        )}
+        ) : null}
 
         <View style={styles.actions}>
-          <View style={styles.flex}>
-            {mine ? (
-              <Button
-                label="Edit my review"
-                icon="create-outline"
-                variant="secondary"
-                onPress={() => router.push(`/review/${mine.id}/edit`)}
-              />
-            ) : (
-              <Button
-                label="Review this place"
-                icon="add"
-                disabled={reviews.isLoading}
-                onPress={() => router.push({ pathname: '/review/new', params: { restaurantId: place.id } })}
-              />
-            )}
-          </View>
+          {!noReviews && (
+            <View style={styles.flex}>
+              {mine ? (
+                <Button
+                  label="Edit my review"
+                  icon="create-outline"
+                  variant="secondary"
+                  onPress={() => router.push(`/review/${mine.id}/edit`)}
+                />
+              ) : (
+                <Button
+                  label="Review this place"
+                  icon="add"
+                  disabled={reviews.isLoading}
+                  onPress={() => router.push({ pathname: '/review/new', params: { restaurantId: place.id } })}
+                />
+              )}
+            </View>
+          )}
           <WatchButton restaurantId={place.id} name={place.name} />
         </View>
 
@@ -197,20 +241,23 @@ export default function RestaurantDetailScreen() {
           <AppText variant="heading" accessibilityRole="header">
             Reviews
           </AppText>
-          {reviews.isLoading && <ActivityIndicator color={colors.accentText} />}
-          {reviews.error && (
-            <AppText color="danger" variant="caption">
-              Couldn’t load reviews. Pull down to try again.
-            </AppText>
-          )}
-          {!reviews.isLoading && !reviews.error && all.length === 0 && (
+          {reviews.isLoading && <ReviewListSkeleton />}
+          {reviews.error && <LoadError title="Couldn’t load the reviews" onRetry={() => reviews.refetch()} />}
+          {noReviews && (
             <EmptyState
               icon="chatbubbles-outline"
               title="No reviews yet"
               message="Be the first to rate this place."
+              action={
+                <Button
+                  label="Write the first review"
+                  icon="add"
+                  onPress={() => router.push({ pathname: '/review/new', params: { restaurantId: place.id } })}
+                />
+              }
             />
           )}
-          {all.length > 1 && (
+          {all.length >= REVIEW_FILTERS_FROM && (
             <ReviewFilterControls
               filters={filters}
               onChange={update}

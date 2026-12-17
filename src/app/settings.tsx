@@ -1,5 +1,5 @@
 import Constants from 'expo-constants';
-import { router } from 'expo-router';
+import { Stack, router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -41,6 +41,14 @@ export default function SettingsScreen() {
   const gridWidth = Math.min(width, 600) - spacing.lg * 2;
   const swatchWidth = Math.floor((gridWidth - spacing.xs * (SWATCHES_PER_ROW - 1)) / SWATCHES_PER_ROW);
   const version = Constants.expoConfig?.version;
+  // "Settings" moves into the top bar once the big title has scrolled under it.
+  const [introY, setIntroY] = useState(0);
+  const [titleEnd, setTitleEnd] = useState<number | null>(null);
+  const [showTitle, setShowTitle] = useState(false);
+  const onScrollY = (y: number) => {
+    const past = titleEnd != null && y > introY + titleEnd;
+    if (past !== showTitle) setShowTitle(past);
+  };
 
   const [dialog, showDialog] = useDialog();
   const confirmSignOut = () =>
@@ -62,20 +70,15 @@ export default function SettingsScreen() {
 
   return (
     // Under the stack header, so only the bottom edge needs the safe area.
-    <Screen scroll edges={['bottom']} contentStyle={styles.content}>
-      <View style={styles.intro}>
-        <View style={styles.titleRow}>
-          <AppText variant="title" accessibilityRole="header">
-            Settings
-          </AppText>
-          {version ? (
-            <View style={[styles.version, { backgroundColor: colors.surfaceRaised }]}>
-              <AppText variant="overline" color="textSecondary">
-                v{version}
-              </AppText>
-            </View>
-          ) : null}
-        </View>
+    <Screen scroll edges={['bottom']} contentStyle={styles.content} onScrollY={onScrollY}>
+      <Stack.Screen options={{ title: showTitle ? 'Settings' : '' }} />
+      <View style={styles.intro} onLayout={(e) => setIntroY(e.nativeEvent.layout.y)}>
+        <AppText
+          variant="title"
+          accessibilityRole="header"
+          onLayout={(e) => setTitleEnd(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
+          Settings
+        </AppText>
         <AppText color="textSecondary">Make it taste like you.</AppText>
       </View>
 
@@ -185,8 +188,9 @@ export default function SettingsScreen() {
         </View>
       </Section>
 
+      {/* The version sits down here, out of the title's way. */}
       <AppText variant="caption" color="textMuted" style={styles.footer}>
-        gourmand. — made with extra garlic sauce
+        gourmand. — made with extra garlic sauce{version ? ` · v${version}` : ''}
       </AppText>
       {dialog}
     </Screen>
@@ -196,9 +200,7 @@ export default function SettingsScreen() {
 const styles = StyleSheet.create({
   content: { gap: spacing.xl + 4 },
   intro: { gap: spacing.xs, marginBottom: -spacing.sm },
-  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
   flex: { flex: 1 },
-  version: { paddingHorizontal: spacing.md, paddingVertical: 6, borderRadius: radius.pill },
   card: { borderRadius: radius.xl, borderWidth: 1, padding: spacing.lg },
   current: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
   currentDot: { width: 44, height: 44, borderRadius: radius.pill, borderBottomWidth: 4 },

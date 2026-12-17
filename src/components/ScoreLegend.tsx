@@ -36,7 +36,7 @@ export function ScoreLegend() {
               <AppText style={styles.name} numberOfLines={1}>
                 {band.name}
               </AppText>
-              <AppText variant="caption" color="textMuted" numberOfLines={1} style={styles.meaning}>
+              <AppText variant="caption" color="textMuted" style={styles.meaning}>
                 {band.meaning}
               </AppText>
             </View>
@@ -49,7 +49,8 @@ export function ScoreLegend() {
 
 const styles = StyleSheet.create({
   card: { borderRadius: radius.xl, borderWidth: 1, paddingHorizontal: spacing.lg },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 48 },
+  // Meanings may wrap with larger text, so rows grow from 48 with a little room above and below.
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 48, paddingVertical: 6 },
   chip: {
     width: 46,
     alignItems: 'center',

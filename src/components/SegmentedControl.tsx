@@ -32,6 +32,8 @@ export function SegmentedControl<T extends string>({ options, value, onChange }:
             accessibilityState={{ selected }}
             accessibilityLabel={opt.label}
             onPress={() => onChange(opt.value)}
+            // 34 tall to stay compact; the touch area reaches 44.
+            hitSlop={{ top: 5, bottom: 5 }}
             style={[styles.segment, selected && { backgroundColor: colors.accent }]}>
             {opt.icon && <Ionicons name={opt.icon} size={14} color={fg} />}
             <AppText style={[styles.label, { color: fg }]}>{opt.label}</AppText>

@@ -37,6 +37,7 @@ import { profileStats, searchMyReviews } from '@/utils/profileStats';
 import {
   DEFAULT_REVIEW_FILTERS,
   applyReviewFilters,
+  REVIEW_FILTERS_FROM,
   isFiltering,
   type RestaurantReviewFilters,
 } from '@/utils/reviewFilters';
@@ -204,7 +205,7 @@ export default function ProfileScreen() {
               <Button label="New" icon="add" compact onPress={() => router.push('/review/new')} />
             </View>
 
-            {mine.length > 1 && (
+            {mine.length >= REVIEW_FILTERS_FROM && (
               <ReviewFilterControls
                 filters={filters}
                 onChange={(patch) => setFilters((f) => ({ ...f, ...patch }))}

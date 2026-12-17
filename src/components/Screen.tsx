@@ -14,10 +14,12 @@ type Props = {
   /** Safe-area edges to pad. Tab screens pad the top only; the tab bar handles the bottom. */
   edges?: Edge[];
   contentStyle?: ViewStyle;
+  /** Called with the scroll position as a scrolling screen moves. */
+  onScrollY?: (y: number) => void;
 };
 
 /** Themed full-screen container with safe-area padding. */
-export function Screen({ children, scroll = false, edges = ['top'], contentStyle }: Props) {
+export function Screen({ children, scroll = false, edges = ['top'], contentStyle, onScrollY }: Props) {
   const { colors } = useTheme();
   // On a tab, tapping that tab again scrolls back to the top. Elsewhere it never fires.
   const scrollRef = useRef<ScrollViewInstance>(null);
@@ -27,7 +29,10 @@ export function Screen({ children, scroll = false, edges = ['top'], contentStyle
     <ScrollFade scrollY={fade.scrollY}>
       <ScrollView
         ref={scrollRef}
-        onScroll={fade.onScroll}
+        onScroll={(e) => {
+          fade.onScroll(e);
+          onScrollY?.(e.nativeEvent.contentOffset.y);
+        }}
         scrollEventThrottle={16}
         contentContainerStyle={[styles.content, contentStyle]}
         keyboardShouldPersistTaps="handled"
