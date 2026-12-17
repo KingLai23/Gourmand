@@ -9,7 +9,8 @@ import { ActionSheet } from '@/components/ActionSheet';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
-import { FollowAction, RequestActions } from '@/components/FollowActions';
+import { FollowAction } from '@/components/FollowActions';
+import { asked, FollowRequests } from '@/components/FollowRequests';
 import { FollowRow } from '@/components/FollowRow';
 import { useTabBarInset } from '@/components/FloatingTabBar';
 import { LoadError } from '@/components/LoadError';
@@ -22,8 +23,7 @@ import { PersonListSkeleton } from '@/components/Skeleton';
 import { TopBar } from '@/components/TopBar';
 import { useDialog } from '@/hooks/useDialog';
 import { useTheme } from '@/theme/ThemeProvider';
-import { fonts, radius, spacing } from '@/theme/tokens';
-import { formatAgo } from '@/utils/date';
+import { spacing } from '@/theme/tokens';
 import { byLatestActivity, matchUsername } from '@/utils/followActivity';
 import type { FollowPerson } from '@/utils/follows';
 
@@ -34,10 +34,6 @@ const openFindPeople = (q?: string) => router.push(q ? { pathname: '/find-people
 const openProfile = (p: { id: string }) => router.push(`/user/${p.id}`);
 
 /** "Asked today", "Asked 3 days ago", "Asked Dec 2". */
-function asked(since: string) {
-  const ago = formatAgo(since);
-  return `Asked ${ago === 'Today' || ago === 'Yesterday' ? ago.toLowerCase() : ago}`;
-}
 
 /**
  * The Followers tab: requests to follow you (accept or decline), then two lists. Following: the
@@ -155,29 +151,7 @@ export default function FollowersScreen() {
         </View>
       )}
 
-      {requests.length > 0 && (
-        <View style={styles.block}>
-          <View style={styles.blockTitle}>
-            <AppText variant="heading" accessibilityRole="header">
-              Follow requests
-            </AppText>
-            <View style={[styles.count, { backgroundColor: colors.accent }]}>
-              <AppText style={[styles.countText, { color: colors.onAccent }]}>{requests.length}</AppText>
-            </View>
-          </View>
-          {requests.map((p) => (
-            <PersonRow
-              key={p.id}
-              username={p.username}
-              avatarUrl={p.avatar_url}
-              avatarChoice={p.avatar_choice}
-              subtitle={asked(p.since)}
-              onPress={() => openProfile(p)}
-              accessory={<RequestActions userId={p.id} username={p.username} />}
-            />
-          ))}
-        </View>
-      )}
+      {requests.length > 0 && <FollowRequests requests={requests} onOpenProfile={openProfile} />}
 
       {c && !nobody && (
         <SegmentedControl<ListName>
@@ -355,8 +329,5 @@ const styles = StyleSheet.create({
   note: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   noteText: { flex: 1 },
   block: { gap: spacing.sm },
-  blockTitle: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  count: { minWidth: 22, height: 22, paddingHorizontal: 6, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
-  countText: { fontFamily: fonts.bold, fontSize: 12, lineHeight: 16 },
   footer: { marginTop: spacing.lg },
 });
