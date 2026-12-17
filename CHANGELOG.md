@@ -30,6 +30,19 @@ Where a change can go live:
     See all is an accent-coloured link like the other sections'.
   - Search bars and the buttons beside them are 44 pt tall, the watchlist's place chips are
     taller, and both search bars say "Search restaurants".
+- **Not on phones yet: restaurant page and Settings polish** (`main` at `eccf50c`). JavaScript only,
+  but like the entry above it reaches phones with the next app build. Not checked on a phone.
+  - Restaurant page: a place that couldn't load (offline) says so, with Try again and Go back,
+    instead of "Restaurant not found" with a database message. A place with no photo shows its
+    letter tile at the top. The name appears in the top bar once you scroll. The big score shows
+    its band name ("Solid pick"). Reviews load with placeholder cards, failures have Try again,
+    and a place with no reviews offers "Write the first review".
+  - Review lists on restaurant pages, You and other people's profiles show the search, chips and
+    sort only from 6 reviews.
+  - Settings: on the colour wheel, "Use this color" applies the hex code you typed (before, it
+    could apply the previous colour) and explains an invalid code. The version moves to the
+    footer, "Settings" appears in the top bar once you scroll, the Light/Dark/System buttons are
+    easier to tap, and the score legend's meanings wrap instead of being cut off.
 
 ## 2026-12-16
 
