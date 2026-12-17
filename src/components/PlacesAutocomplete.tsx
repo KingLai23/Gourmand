@@ -13,6 +13,7 @@ import {
 import { useWatchedIds } from '@/api/watchlist';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
+import { RatingBadge } from '@/components/RatingBadge';
 import { AreaChips } from '@/components/map/AreaChips';
 import { MapToggleButton } from '@/components/map/MapToggleButton';
 import { PinLayer, type LayerPin } from '@/components/map/PinLayer';
@@ -26,6 +27,7 @@ import { fonts, radius, spacing } from '@/theme/tokens';
 import type { Restaurant } from '@/types/models';
 import { distanceMeters, formatDistance, movedFar, regionAround, type LatLng, type Region } from '@/utils/geo';
 import { combinePlaceResults } from '@/utils/placeMatch';
+import { formatRating } from '@/utils/rating';
 import { uuidv4 } from '@/utils/uuid';
 
 type Props = {
@@ -52,6 +54,13 @@ type Props = {
   markedBusy?: boolean;
   /** Picking is off (a full watchlist); the reason shows elsewhere on the screen. */
   pickingDisabled?: boolean;
+  /**
+   * Picking is off for a lasting reason (a full watchlist): places you could pick are dimmed and
+   * the map card's button says this ("List full") instead of `actionLabel`.
+   */
+  unavailableLabel?: string;
+  /** A place the screen is busy with (adding or removing it): its row shows a spinner. */
+  busyPlaceId?: string | null;
   /** Open with the map showing. Off by default: the picker opens on the search, and the Map
    *  toggle opens the map (user decision 2026-12-15, for reviews and the watchlist alike). */
   mapOpen?: boolean;
@@ -79,6 +88,8 @@ export function PlacesAutocomplete({
   markedHint,
   markedBusy = false,
   pickingDisabled = false,
+  unavailableLabel,
+  busyPlaceId = null,
   mapOpen = false,
 }: Props) {
   const { colors } = useTheme();
@@ -106,6 +117,10 @@ export function PlacesAutocomplete({
     [typing, debounced, places, search.data, center],
   );
   const scores = useScoresForPlaces(places.map((p) => p.placeId));
+  // Search results include places beyond the nearby ones, so their scores are looked up too.
+  const resultScores = useScoresForPlaces(results.map((r) => r.placeId));
+  const scoreFor = (placeId: string) =>
+    scores.data?.get(placeId)?.avg_overall ?? resultScores.data?.get(placeId)?.avg_overall ?? null;
   const watched = useWatchedIds();
   const select = useSelectPlace();
 
@@ -195,10 +210,16 @@ export function PlacesAutocomplete({
   // A marked place is either tappable (to take it off) or inert.
   const markedBlocked = !onMarkedPress || select.isPending || markedBusy;
   const pressPlace = (placeId: string) => (isMarked(placeId) ? onMarkedPress?.(placeId) : choose(placeId));
-  const rowState = (placeId: string) =>
-    isMarked(placeId)
+  // The tapped row shows the wait itself (looking the place up, then the screen's own step).
+  const isPending = (placeId: string) =>
+    (select.isPending && select.variables?.placeId === placeId) || busyPlaceId === placeId;
+  const rowState = (placeId: string) => ({
+    score: scoreFor(placeId),
+    pending: isPending(placeId),
+    ...(isMarked(placeId)
       ? { markedLabel, markedHint: onMarkedPress ? markedHint : undefined, disabled: markedBlocked }
-      : { disabled: blocked };
+      : { disabled: blocked, dimmed: !!unavailableLabel, unavailableLabel }),
+  });
   const showSearchHere = !!center && !!region && movedFar(center, region);
   const distanceTo = (p: NearbyPlace) => (center ? formatDistance(distanceMeters(center, p)) : null);
 
@@ -293,7 +314,7 @@ export function PlacesAutocomplete({
       {candidate && !typing && (
         <View style={[styles.candidate, { backgroundColor: colors.surface, borderColor: colors.accent }]}>
           <View style={styles.flex}>
-            <AppText variant="label" numberOfLines={1}>
+            <AppText variant="subheading" numberOfLines={1}>
               {candidate.name}
             </AppText>
             <AppText variant="caption" color="textSecondary" numberOfLines={1}>
@@ -309,9 +330,9 @@ export function PlacesAutocomplete({
             />
           ) : (
             <Button
-              label={actionLabel}
+              label={unavailableLabel ?? actionLabel}
               compact
-              loading={select.isPending}
+              loading={isPending(candidate.placeId)}
               disabled={pickingDisabled}
               onPress={() => choose(candidate.placeId)}
             />
@@ -319,7 +340,7 @@ export function PlacesAutocomplete({
         </View>
       )}
 
-      {(search.isFetching || select.isPending) && <ActivityIndicator color={colors.accentText} />}
+      {search.isFetching && <ActivityIndicator color={colors.accentText} />}
 
       {message && (
         <AppText variant="caption" color="danger" accessibilityRole="alert">
@@ -398,59 +419,83 @@ function PlaceRow({
   name,
   detail,
   trailing,
+  score,
   markedLabel,
   markedHint,
+  unavailableLabel,
   first = false,
   highlighted = false,
+  pending = false,
+  dimmed = false,
   disabled,
   onPress,
 }: {
   name: string;
   detail: string | null;
   trailing?: string | null;
+  /** The place's Gourmand score, when someone has reviewed it. */
+  score?: number | null;
   /** Already taken (on your watchlist): says so in place of the distance. */
   markedLabel?: string;
   /** What tapping a taken place does, for screen readers. */
   markedHint?: string;
+  /** Why it can't be picked right now (a full watchlist), for screen readers. */
+  unavailableLabel?: string;
   first?: boolean;
   highlighted?: boolean;
+  /** This place is being picked, added or removed. */
+  pending?: boolean;
+  /** Can't be picked for a lasting reason: shown faded. */
+  dimmed?: boolean;
   disabled?: boolean;
   onPress: () => void;
 }) {
   const { colors } = useTheme();
+  const spoken = [
+    name,
+    detail,
+    score != null ? `rated ${formatRating(score)} on Gourmand` : null,
+    markedLabel ?? trailing,
+    dimmed ? unavailableLabel : null,
+  ];
   return (
     <Pressable
       disabled={disabled}
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityState={{ disabled: !!disabled }}
-      accessibilityLabel={[name, detail, markedLabel ?? trailing].filter(Boolean).join(', ')}
+      accessibilityState={{ disabled: !!disabled, busy: pending }}
+      accessibilityLabel={spoken.filter(Boolean).join(', ')}
       accessibilityHint={markedHint}
       style={({ pressed }) => [
         styles.result,
         !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
         { backgroundColor: pressed ? colors.surfaceRaised : highlighted ? colors.background : 'transparent' },
       ]}>
-      <Ionicons
-        name={highlighted ? 'checkmark-circle' : 'location-outline'}
-        size={18}
-        color={highlighted ? colors.accentText : colors.textMuted}
-      />
-      <View style={styles.flex}>
-        <AppText variant="label" numberOfLines={1}>
-          {name}
-        </AppText>
-        {detail && (
-          <AppText variant="caption" color="textSecondary" numberOfLines={1}>
-            {detail}
+      <View style={[styles.resultBody, dimmed && styles.dimmed]}>
+        <Ionicons
+          name={highlighted ? 'checkmark-circle' : 'location-outline'}
+          size={18}
+          color={highlighted ? colors.accentText : colors.textMuted}
+        />
+        <View style={styles.flex}>
+          <AppText variant="subheading" numberOfLines={1}>
+            {name}
           </AppText>
-        )}
+          {detail && (
+            <AppText variant="caption" color="textSecondary" numberOfLines={1}>
+              {detail}
+            </AppText>
+          )}
+        </View>
+        {score != null && <RatingBadge value={score} size="sm" />}
       </View>
-      {markedLabel ? (
+      {pending ? (
+        <ActivityIndicator size="small" color={colors.accentText} style={styles.trailingSlot} />
+      ) : markedLabel ? (
         <MarkedTag label={markedLabel} />
       ) : (
         trailing && (
-          <AppText variant="caption" color="textMuted">
+          <AppText variant="caption" color="textMuted" style={dimmed && styles.dimmed}>
             {trailing}
           </AppText>
         )
@@ -558,6 +603,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,
   },
+  resultBody: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  // Faded, not hidden: you can still see a place is there when your watchlist is full.
+  dimmed: { opacity: 0.45 },
+  trailingSlot: { minWidth: 24 },
   attribution: { textAlign: 'right' },
   marked: {
     flexDirection: 'row',

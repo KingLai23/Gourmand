@@ -35,7 +35,7 @@ live in `ThemeProvider` backed by AsyncStorage.
 | `filters` (modal) | City, minimum scores, review count, reviewed by (anyone / friends / me); the sort is on the tab | `useRestaurantCount`, `useReviewedCities` | `SegmentedControl`, Slider, `RatingBadge` |
 | `accent-picker` (modal) | Colour wheel + hex | none | `reanimated-color-picker` |
 | `add-friend` (modal) | Username search (`q` starts it); a result opens the profile, Add adds | `useUserSearch`, `useAddFriend` | `SearchBar`, `PersonRow`, `LoadError`, `Skeleton` |
-| `watchlist/add` (modal) | Add places to your watchlist: the review form's search and map; stays open to add several and lists them, each with ✕; tapping a place already on the list takes it off; says when it's full | `useWatchlist`, `useAddToWatchlist`, `useRemoveFromWatchlist` | `PlacesAutocomplete` |
+| `watchlist/add` (modal) | Add places to your watchlist: the review form's search and map; stays open to add several and lists them, each with ✕; tapping a place already on the list takes it off; says when it's full (places faded, "List full"); rows show Gourmand scores; Done closes it | `useWatchlist`, `useAddToWatchlist`, `useRemoveFromWatchlist` | `PlacesAutocomplete` |
 | `sign-in` | Wordmark, tagline, Google button | `useAuth` | `Button` |
 | `auth/callback` | Finishes the OAuth code exchange when Android delivers it as a deep link | `exchangeAuthCode` | none |
 
