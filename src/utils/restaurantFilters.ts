@@ -1,3 +1,6 @@
+import type Ionicons from '@expo/vector-icons/Ionicons';
+import type { ComponentProps } from 'react';
+
 import { formatRating } from '@/utils/rating';
 import { containsPattern } from '@/utils/search';
 
@@ -7,20 +10,28 @@ export type SortKey =
   | 'food'
   | 'service'
   | 'atmosphere'
+  | 'nearest'
   | 'most_reviewed'
   | 'recent'
   | 'name';
 
-export const SORT_OPTIONS: { value: SortKey; label: string; short: string }[] = [
-  { value: 'rating_desc', label: 'Rating: highest first', short: 'highest rated first' },
-  { value: 'rating_asc', label: 'Rating: lowest first', short: 'lowest rated first' },
-  { value: 'food', label: 'Best food', short: 'best food first' },
-  { value: 'service', label: 'Best service', short: 'best service first' },
-  { value: 'atmosphere', label: 'Best atmosphere', short: 'best atmosphere first' },
-  { value: 'most_reviewed', label: 'Most reviewed', short: 'most reviewed first' },
-  { value: 'recent', label: 'Recently reviewed', short: 'recently reviewed first' },
-  { value: 'name', label: 'Name (A–Z)', short: 'A–Z' },
+type IconName = ComponentProps<typeof Ionicons>['name'];
+
+/** The sorts, in the order the Sort sheet lists them. `short` is the sort pill's label. */
+export const SORT_OPTIONS: { value: SortKey; label: string; short: string; icon: IconName }[] = [
+  { value: 'rating_desc', label: 'Top rated', short: 'Top rated', icon: 'trophy-outline' },
+  { value: 'food', label: 'Best food', short: 'Best food', icon: 'restaurant-outline' },
+  { value: 'service', label: 'Best service', short: 'Best service', icon: 'people-outline' },
+  { value: 'atmosphere', label: 'Best atmosphere', short: 'Best atmosphere', icon: 'wine-outline' },
+  { value: 'nearest', label: 'Nearest', short: 'Nearest', icon: 'navigate-outline' },
+  { value: 'most_reviewed', label: 'Most reviewed', short: 'Most reviewed', icon: 'chatbubbles-outline' },
+  { value: 'recent', label: 'Recently reviewed', short: 'Recent', icon: 'time-outline' },
+  { value: 'name', label: 'Name (A–Z)', short: 'A–Z', icon: 'text-outline' },
+  { value: 'rating_asc', label: 'Lowest rated', short: 'Lowest rated', icon: 'trending-down-outline' },
 ];
+
+/** Whose reviews count: anyone's, the people you follow, or your own. */
+export type ReviewedBy = 'anyone' | 'friends' | 'me';
 
 export type RestaurantFilters = {
   /** Name contains (the search box on the tab). */
@@ -33,7 +44,7 @@ export type RestaurantFilters = {
   minAtmosphere: number;
   /** Minimum number of reviews; 1 means "any" (every listed restaurant has at least one). */
   minReviews: number;
-  reviewedBy: 'anyone' | 'me';
+  reviewedBy: ReviewedBy;
   sort: SortKey;
 };
 
@@ -64,7 +75,8 @@ export type QueryPlan = {
   namePattern: string | null;
   city: string | null;
   atLeast: [StatsColumn, number][];
-  onlyMine: boolean;
+  /** Only places reviewed by these people ('anyone' = no restriction). */
+  reviewedBy: ReviewedBy;
   order: { column: StatsColumn; ascending: boolean }[];
 };
 
@@ -78,6 +90,9 @@ const ORDERS: Record<SortKey, QueryPlan['order']> = {
   food: [desc('avg_food'), desc('avg_overall'), asc('name'), asc('id')],
   service: [desc('avg_service'), desc('avg_overall'), asc('name'), asc('id')],
   atmosphere: [desc('avg_atmosphere'), desc('avg_overall'), asc('name'), asc('id')],
+  // Distance is worked out on the phone (useNearestRestaurants); this order only decides which
+  // places come back if more than fit.
+  nearest: [desc('avg_overall'), desc('review_count'), asc('name'), asc('id')],
   most_reviewed: [desc('review_count'), desc('avg_overall'), asc('name'), asc('id')],
   recent: [desc('last_reviewed_at'), asc('id')],
   name: [asc('name'), asc('id')],
@@ -94,7 +109,7 @@ export function buildQueryPlan(f: RestaurantFilters): QueryPlan {
     namePattern: containsPattern(f.name),
     city: f.city,
     atLeast,
-    onlyMine: f.reviewedBy === 'me',
+    reviewedBy: f.reviewedBy,
     order: ORDERS[f.sort],
   };
 }
@@ -112,6 +127,7 @@ export function activeFilterChips(f: RestaurantFilters): FilterChip[] {
     chips.push({ key: 'minAtmosphere', label: `Atmosphere ${formatRating(f.minAtmosphere)}+` });
   }
   if (f.minReviews > 1) chips.push({ key: 'minReviews', label: `${f.minReviews}+ reviews` });
+  if (f.reviewedBy === 'friends') chips.push({ key: 'reviewedBy', label: 'Reviewed by friends' });
   if (f.reviewedBy === 'me') chips.push({ key: 'reviewedBy', label: 'Reviewed by me' });
   return chips;
 }
@@ -121,9 +137,12 @@ export function clearFilter(f: RestaurantFilters, key: keyof RestaurantFilters):
   return { ...f, [key]: DEFAULT_FILTERS[key] };
 }
 
-/** Reset everything in the Filters sheet, keeping the name search. */
+/**
+ * Reset everything the Filters sheet sets (its Reset, the tab's Clear all and Clear filters). The
+ * name search and the sort have their own controls on the tab, so they stay.
+ */
 export function resetFilters(f: RestaurantFilters): RestaurantFilters {
-  return { ...DEFAULT_FILTERS, name: f.name };
+  return { ...DEFAULT_FILTERS, name: f.name, sort: f.sort };
 }
 
 export function sortShortLabel(sort: SortKey): string {
@@ -136,4 +155,22 @@ export function sortMetric(sort: SortKey): { column: 'avg_food' | 'avg_service' 
   if (sort === 'service') return { column: 'avg_service', label: 'Service' };
   if (sort === 'atmosphere') return { column: 'avg_atmosphere', label: 'Atmosphere' };
   return null;
+}
+
+/** Sorts that rank places by a score, so the list numbers them like a chart. */
+export function isRankedSort(sort: SortKey): boolean {
+  return sort === 'rating_desc' || sort === 'food' || sort === 'service' || sort === 'atmosphere';
+}
+
+/**
+ * Chart places for scores already sorted best first. Scores that look the same (one decimal)
+ * share a place, and the next place skips ahead: 8.9, 8.4, 8.4, 7.0 → 1, 2, 2, 4.
+ */
+export function competitionRanks(scores: (number | null | undefined)[]): number[] {
+  const shown = (v: number | null | undefined) => (v == null ? null : formatRating(v));
+  const ranks: number[] = [];
+  scores.forEach((v, i) => {
+    ranks.push(i > 0 && shown(v) === shown(scores[i - 1]) ? ranks[i - 1] : i + 1);
+  });
+  return ranks;
 }

@@ -1,6 +1,6 @@
 import type { ComponentProps } from 'react';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
@@ -14,6 +14,8 @@ export type ActionSheetOption = {
   label: string;
   icon: ComponentProps<typeof Ionicons>['name'];
   onPress: () => void;
+  /** For a choice of one (like a sort): true on the current one, which gets a check. */
+  selected?: boolean;
 };
 
 type Props = {
@@ -78,7 +80,11 @@ export function ActionSheet({ visible, title, message, options, cancelLabel = 'C
       onRequestClose={onClose} // Android back button
       onDismiss={runPending} // iOS: the modal is fully gone
     >
-      <View style={[styles.backdrop, { paddingBottom: insets.bottom + spacing.md }]}>
+      <View
+        style={[
+          styles.backdrop,
+          { paddingTop: insets.top + spacing.md, paddingBottom: insets.bottom + spacing.md },
+        ]}>
         <Pressable
           style={StyleSheet.absoluteFill}
           onPress={onClose}
@@ -103,21 +109,24 @@ export function ActionSheet({ visible, title, message, options, cancelLabel = 'C
             ) : null}
           </View>
 
-          <View style={styles.options}>
+          {/* Scrolls when there are more options than fit (a long sort list on a small phone). */}
+          <ScrollView style={styles.scroll} contentContainerStyle={styles.options} bounces={false}>
             {options.map((option) => (
               <Pressable
                 key={option.label}
                 onPress={() => choose(option)}
-                accessibilityRole="button"
+                accessibilityRole={option.selected === undefined ? 'button' : 'radio'}
+                accessibilityState={option.selected === undefined ? undefined : { selected: option.selected }}
                 accessibilityLabel={option.label}
                 style={({ pressed }) => [styles.option, pressed && { backgroundColor: chipColor }]}>
                 <View style={[styles.chip, { backgroundColor: chipColor }]}>
                   <Ionicons name={option.icon} size={20} color={iconColor} />
                 </View>
                 <AppText style={styles.optionLabel}>{option.label}</AppText>
+                {option.selected && <Ionicons name="checkmark" size={22} color={colors.accentText} />}
               </Pressable>
             ))}
-          </View>
+          </ScrollView>
 
           <Button label={cancelLabel} variant="secondary" onPress={onClose} />
         </Animated.View>
@@ -135,6 +144,7 @@ const styles = StyleSheet.create({
   },
   card: {
     width: '100%',
+    maxHeight: '100%',
     maxWidth: 480,
     alignSelf: 'center',
     gap: spacing.lg,
@@ -149,7 +159,8 @@ const styles = StyleSheet.create({
     elevation: 12,
   },
   text: { gap: spacing.xs },
-  options: { gap: spacing.xs, marginHorizontal: -spacing.sm },
+  scroll: { flexShrink: 1, marginHorizontal: -spacing.sm },
+  options: { gap: spacing.xs },
   option: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -159,5 +170,5 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
   },
   chip: { width: 40, height: 40, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
-  optionLabel: { fontFamily: fonts.semibold, fontSize: 16, lineHeight: 21 },
+  optionLabel: { flex: 1, fontFamily: fonts.semibold, fontSize: 16, lineHeight: 21 },
 });

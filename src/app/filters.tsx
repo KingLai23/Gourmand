@@ -1,20 +1,20 @@
 import Slider from '@react-native-community/slider';
-import { router } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { useRestaurantCount, useReviewedCities } from '@/api/restaurants';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
+import { RatingBadge } from '@/components/RatingBadge';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { setRestaurantFilters, useRestaurantFilters } from '@/hooks/useRestaurantFilters';
 import { useTheme } from '@/theme/ThemeProvider';
-import { radius, spacing } from '@/theme/tokens';
+import { fonts, radius, spacing } from '@/theme/tokens';
 import { formatRating, ratingColor } from '@/utils/rating';
-import { SORT_OPTIONS, resetFilters, type RestaurantFilters } from '@/utils/restaurantFilters';
+import { resetFilters, type RestaurantFilters, type ReviewedBy } from '@/utils/restaurantFilters';
 
 type ScoreKey = 'minOverall' | 'minFood' | 'minService' | 'minAtmosphere';
 const SCORES: { key: ScoreKey; label: string }[] = [
@@ -24,8 +24,16 @@ const SCORES: { key: ScoreKey; label: string }[] = [
   { key: 'minAtmosphere', label: 'Atmosphere' },
 ];
 const REVIEW_COUNTS = ['1', '2', '3', '5'] as const;
+const REVIEWED_BY: { value: ReviewedBy; label: string }[] = [
+  { value: 'anyone', label: 'Anyone' },
+  { value: 'friends', label: 'Friends' },
+  { value: 'me', label: 'Me' },
+];
 
-/** Sort & filter sheet for the Restaurants tab. Changes apply when you tap "Show …". */
+/**
+ * The Restaurants tab's filters. Changes apply when you tap "Show …". The sort has its own pill on
+ * the tab, so it isn't here.
+ */
 export default function FiltersScreen() {
   const { colors } = useTheme();
   const applied = useRestaurantFilters();
@@ -39,40 +47,36 @@ export default function FiltersScreen() {
     setDraft((d) => ({ ...d, [key]: value }));
 
   const apply = () => {
-    setRestaurantFilters(draft);
+    // The search and the sort live on the tab; keep whatever they are now.
+    setRestaurantFilters((f) => ({ ...draft, name: f.name, sort: f.sort }));
     router.back();
   };
 
   const n = count.data;
-  const showLabel =
-    n === undefined ? 'Show restaurants' : `Show ${n} ${n === 1 ? 'restaurant' : 'restaurants'}`;
+  // "Nearest" only lists places within reach, so the overall count would promise too many.
+  const showCount = n !== undefined && applied.sort !== 'nearest';
+  const noMatches = n === 0 && !count.isPlaceholderData;
+  const showLabel = noMatches
+    ? 'No matches'
+    : showCount
+      ? `Show ${n} ${n === 1 ? 'restaurant' : 'restaurants'}`
+      : 'Show restaurants';
 
   return (
     <SafeAreaView edges={['bottom']} style={[styles.flex, { backgroundColor: colors.background }]}>
+      {Platform.OS === 'ios' && (
+        // Swiping down also closes it, but nothing on screen said so.
+        <Stack.Screen
+          options={{
+            headerLeft: () => (
+              <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button">
+                <AppText style={[styles.cancel, { color: colors.accentText }]}>Cancel</AppText>
+              </Pressable>
+            ),
+          }}
+        />
+      )}
       <ScrollView contentContainerStyle={styles.content} contentInsetAdjustmentBehavior="automatic">
-        <Section title="Sort by">
-          <View style={[styles.group, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            {SORT_OPTIONS.map((o, i) => {
-              const selected = draft.sort === o.value;
-              return (
-                <Pressable
-                  key={o.value}
-                  onPress={() => set('sort', o.value)}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected }}
-                  style={({ pressed }) => [
-                    styles.option,
-                    i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-                    pressed && { backgroundColor: colors.surfaceRaised },
-                  ]}>
-                  <AppText>{o.label}</AppText>
-                  {selected && <Ionicons name="checkmark" size={20} color={colors.accentText} />}
-                </Pressable>
-              );
-            })}
-          </View>
-        </Section>
-
         <Section title="City">
           <View style={styles.chips}>
             <Chip label="Any city" selected={draft.city === null} onPress={() => set('city', null)} />
@@ -97,11 +101,16 @@ export default function FiltersScreen() {
                 <View key={key} style={styles.scoreRow}>
                   <View style={styles.scoreHeader}>
                     <AppText variant="label">{label}</AppText>
-                    <AppText
-                      variant="label"
-                      style={{ color: value > 0 ? ratingColor(value) : colors.textMuted }}>
-                      {value > 0 ? `${formatRating(value)}+` : 'Any'}
-                    </AppText>
+                    {/* The score as a sticker: band colors are too light for text on the page. */}
+                    {value > 0 ? (
+                      <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+                        <RatingBadge value={value} size="sm" />
+                      </View>
+                    ) : (
+                      <AppText variant="label" color="textMuted">
+                        Any
+                      </AppText>
+                    )}
                   </View>
                   <Slider
                     minimumValue={0}
@@ -113,6 +122,7 @@ export default function FiltersScreen() {
                     maximumTrackTintColor={colors.border}
                     thumbTintColor={value > 0 ? ratingColor(value) : colors.textMuted}
                     accessibilityLabel={`Minimum ${label} score`}
+                    accessibilityValue={{ text: value > 0 ? `${formatRating(value)} or more` : 'Any' }}
                   />
                 </View>
               );
@@ -129,14 +139,7 @@ export default function FiltersScreen() {
         </Section>
 
         <Section title="Reviewed by">
-          <SegmentedControl
-            options={[
-              { value: 'anyone', label: 'Anyone' },
-              { value: 'me', label: 'Me' },
-            ]}
-            value={draft.reviewedBy}
-            onChange={(v) => set('reviewedBy', v)}
-          />
+          <SegmentedControl options={REVIEWED_BY} value={draft.reviewedBy} onChange={(v) => set('reviewedBy', v)} />
         </Section>
       </ScrollView>
 
@@ -145,7 +148,7 @@ export default function FiltersScreen() {
           <Button label="Reset" variant="secondary" onPress={() => setDraft(resetFilters)} />
         </View>
         <View style={styles.footerMain}>
-          <Button label={showLabel} onPress={apply} />
+          <Button label={showLabel} onPress={apply} disabled={noMatches} />
         </View>
       </View>
     </SafeAreaView>
@@ -185,17 +188,11 @@ function Chip({ label, selected, onPress }: { label: string; selected: boolean; 
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  cancel: { fontFamily: fonts.medium, fontSize: 17, lineHeight: 22 },
   content: { padding: spacing.lg, gap: spacing.xl, paddingBottom: spacing.xxl },
   section: { gap: spacing.sm },
   group: { borderRadius: radius.lg, borderWidth: 1, overflow: 'hidden' },
   padded: { padding: spacing.md, gap: spacing.md },
-  option: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.md,
-    paddingVertical: 14,
-  },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   chip: {
     minHeight: 40,
@@ -206,7 +203,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   scoreRow: { gap: 2 },
-  scoreHeader: { flexDirection: 'row', justifyContent: 'space-between' },
+  // Tall enough for the sticker, so the row doesn't jump when "Any" becomes a score.
+  scoreHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 22 },
   footer: {
     flexDirection: 'row',
     gap: spacing.md,

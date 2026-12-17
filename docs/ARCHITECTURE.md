@@ -24,7 +24,7 @@ live in `ThemeProvider` backed by AsyncStorage.
 | Route | Shows | Data (hooks) | Main components |
 |---|---|---|---|
 | `(tabs)/index` Home | Wordmark, search, Map; weekly Top 10 (or a map of every reviewed place), From your watchlist (hidden while the list is empty), From your friends, Recently reviewed (hidden while empty); before any reviews exist, a first-review card in place of the chart | `useWeeklyChart`, `useWatchlist`, `useWatchlistReviews`, `useRecentReviews`, `useFriendReviews`, `useFriends`, `useRestaurantSearch` | `WeeklyChart`, `ReviewCard compact`, `Skeleton`, `RestaurantCard`, `Section`, `SearchBar` |
-| `(tabs)/restaurants` | Paged, filtered list of reviewed places | `useRestaurantList` (infinite, 25/page) | `RestaurantCard`, `SearchBar`, `FilterChip` |
+| `(tabs)/restaurants` | Paged, filtered list of reviewed places, ranked on score sorts, with who has been; sort pill and sheet; Nearest (within 50 km of the map area); map view | `useRestaurantList` (infinite, 25/page), `useNearestRestaurants`, `useRestaurantCount`, `usePlacePeople`, `useWatchlist` | `RestaurantCard`, `SearchBar`, `FilterChip`, `ActionSheet`, `AreaChips`, `LoadError`, `Skeleton` |
 | `(tabs)/profile` (You) | Avatar (tap to change), username, stats, watchlist (hold a place to remove it), my reviews | `useMyProfile`, `useMyReviews`, `useUpdateAvatarChoice`, `useWatchlist`, `useRemoveFromWatchlist` | `ProfileHeader`, `AvatarPicker`, `UsernameEditor`, `ProfileStats`, `WatchlistShelf`, `ReviewFilterControls`, `ReviewCard`, `LoadError` |
 | `(tabs)/friends` | Friends A–Z | `useFriends` | `PersonRow` |
 | `settings` (from the gear on You) | Appearance, accent colour, sign out | `useTheme`, `useAuth` | `SegmentedControl`, `ColorSwatch` |
@@ -32,7 +32,7 @@ live in `ThemeProvider` backed by AsyncStorage.
 | `user/[id]` | Someone's profile, their watchlist if you're mutual friends (view only, an empty one says so; a one-way friendship says why it's hidden; hidden otherwise), add/remove friend; name in the header once scrolled; offline vs not found | `useProfile`, `useUserReviews`, `useUserWatchlist`, `useIsMutualFriend`, `useIsFriend`, `useAddFriend`/`useRemoveFriend` | `ProfileHeader`, `ProfileStats`, `FriendWatchlist`, `ReviewCard`, `LoadError` |
 | `review/new` (modal) | Review form; warns if you already reviewed the place | `useRestaurant`, `useMyReviewFor`, `useCreateReview` | `ReviewForm` (`PlacesAutocomplete`, `RatingInput`, `PhotoPicker`, `VisitDatePicker`) |
 | `review/[id]/edit` (modal) | Edit or delete a review | `useReview`, `useUpdateReview`, `useDeleteReview` | `ReviewForm` |
-| `filters` (modal) | Sort, city, minimum scores, review count | `useRestaurantCount`, `useReviewedCities` | `SegmentedControl`, Slider |
+| `filters` (modal) | City, minimum scores, review count, reviewed by (anyone / friends / me); the sort is on the tab | `useRestaurantCount`, `useReviewedCities` | `SegmentedControl`, Slider, `RatingBadge` |
 | `accent-picker` (modal) | Colour wheel + hex | none | `reanimated-color-picker` |
 | `add-friend` (modal) | Username search | `useUserSearch`, `useAddFriend` | `SearchBar`, `PersonRow` |
 | `watchlist/add` (modal) | Add places to your watchlist: the review form's search and map; stays open to add several and lists them, each with ✕; tapping a place already on the list takes it off; says when it's full | `useWatchlist`, `useAddToWatchlist`, `useRemoveFromWatchlist` | `PlacesAutocomplete` |

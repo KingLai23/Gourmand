@@ -1,10 +1,12 @@
 import { keepPreviousData, useInfiniteQuery, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 
+import type { ReviewAuthor } from '@/api/reviews';
 import { RARELY_CHANGES } from '@/api/staleTimes';
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
 import type { ChartEntry, Restaurant, RestaurantStats, ReviewedCity } from '@/types/models';
 import { findCachedRestaurant, hasStats, type CachedRestaurant } from '@/utils/cachedRestaurant';
+import { distanceMeters, type LatLng } from '@/utils/geo';
 import { buildQueryPlan, type QueryPlan, type RestaurantFilters } from '@/utils/restaurantFilters';
 import { containsPattern } from '@/utils/search';
 
@@ -118,17 +120,27 @@ async function myRestaurantIds(userId: string): Promise<string[]> {
   return data.map((r) => r.restaurant_id);
 }
 
+/** Ids of restaurants the people you follow have reviewed (for "Reviewed by friends"). */
+async function friendRestaurantIds(): Promise<string[]> {
+  const { data, error } = await supabase.rpc('friend_reviews').select('restaurant_id').limit(5000);
+  if (error) throw error;
+  return data.map((r) => r.restaurant_id);
+}
+
 /**
- * The "reviewed by me" restriction as a list of ids, or null when not filtering by me. Fetched
+ * The "reviewed by me / by friends" restriction as a list of ids, or null for anyone. Fetched
  * before the main query is built: Supabase queries run as soon as they're awaited.
  */
 async function onlyIds(plan: QueryPlan, userId: string | undefined): Promise<string[] | null> {
-  if (!plan.onlyMine) return null;
+  if (plan.reviewedBy === 'anyone') return null;
   if (!userId) throw new Error('Please sign in again.');
-  const ids = await myRestaurantIds(userId);
-  // A made-up id keeps the query valid (and empty) when the user hasn't reviewed anything yet.
+  const ids = [...new Set(plan.reviewedBy === 'me' ? await myRestaurantIds(userId) : await friendRestaurantIds())];
+  // A made-up id keeps the query valid (and empty) when there's nothing to match yet.
   return ids.length ? ids : ['00000000-0000-0000-0000-000000000000'];
 }
+
+/** Part of a list's cache key: whose list it is, when the filter depends on who's asking. */
+const viewer = (plan: QueryPlan, userId: string | undefined) => (plan.reviewedBy === 'anyone' ? null : userId);
 
 /** restaurant_stats with the plan's conditions; `head` asks for just the count. */
 function statsQuery(plan: QueryPlan, ids: string[] | null, head = false) {
@@ -143,12 +155,13 @@ function statsQuery(plan: QueryPlan, ids: string[] | null, head = false) {
 }
 
 /** The Restaurants tab: filtered, sorted, loaded 25 at a time. */
-export function useRestaurantList(filters: RestaurantFilters) {
+export function useRestaurantList(filters: RestaurantFilters, enabled = true) {
   const { session } = useAuth();
   const userId = session?.user.id;
   const plan = buildQueryPlan(filters);
   return useInfiniteQuery({
-    queryKey: [...restaurantKeys.all, 'list', plan, plan.onlyMine ? userId : null] as const,
+    queryKey: [...restaurantKeys.all, 'list', plan, viewer(plan, userId)] as const,
+    enabled,
     initialPageParam: 0,
     placeholderData: keepPreviousData, // keep the old list visible while a new filter loads
     queryFn: async ({ pageParam }): Promise<RestaurantStats[]> => {
@@ -176,7 +189,7 @@ export function useMapRestaurants(filters: RestaurantFilters) {
   const userId = session?.user.id;
   const plan = buildQueryPlan(filters);
   return useQuery({
-    queryKey: [...restaurantKeys.all, 'map', plan, plan.onlyMine ? userId : null] as const,
+    queryKey: [...restaurantKeys.all, 'map', plan, viewer(plan, userId)] as const,
     placeholderData: keepPreviousData,
     queryFn: async (): Promise<RestaurantStats[]> => {
       let query = statsQuery(plan, await onlyIds(plan, userId))
@@ -191,12 +204,13 @@ export function useMapRestaurants(filters: RestaurantFilters) {
 }
 
 /** How many restaurants match (the Filters sheet's "Show N restaurants" button). */
-export function useRestaurantCount(filters: RestaurantFilters) {
+export function useRestaurantCount(filters: RestaurantFilters, enabled = true) {
   const { session } = useAuth();
   const userId = session?.user.id;
   const plan = buildQueryPlan(filters);
   return useQuery({
-    queryKey: [...restaurantKeys.all, 'count', plan, plan.onlyMine ? userId : null] as const,
+    queryKey: [...restaurantKeys.all, 'count', plan, viewer(plan, userId)] as const,
+    enabled,
     placeholderData: keepPreviousData,
     queryFn: async (): Promise<number> => {
       const { count, error } = await statsQuery(plan, await onlyIds(plan, userId), true);
@@ -215,6 +229,83 @@ export function useReviewedCities() {
       const { data, error } = await supabase.from('reviewed_cities').select('*').order('city');
       if (error) throw error;
       return data;
+    },
+  });
+}
+
+/** How far "Nearest" looks from the chosen point. */
+export const NEAREST_RADIUS_KM = 50;
+
+export type NearbyRestaurant = RestaurantStats & { distance: number };
+
+/**
+ * "Nearest": reviewed places within NEAREST_RADIUS_KM of a point, closest first, with the list's
+ * filters. The database can't sort by distance, so it returns the best rated places in a box
+ * around the point (up to MAP_LIMIT) and the phone sorts them.
+ */
+export function useNearestRestaurants(filters: RestaurantFilters, point: LatLng | null, enabled: boolean) {
+  const { session } = useAuth();
+  const userId = session?.user.id;
+  const plan = buildQueryPlan(filters);
+  const center = point ? { lat: Math.round(point.lat * 1e4) / 1e4, lng: Math.round(point.lng * 1e4) / 1e4 } : null;
+  return useQuery({
+    queryKey: [...restaurantKeys.all, 'nearest', plan, viewer(plan, userId), center] as const,
+    enabled: enabled && !!center,
+    placeholderData: keepPreviousData,
+    queryFn: async (): Promise<NearbyRestaurant[]> => {
+      const c = center!;
+      const dLat = NEAREST_RADIUS_KM / 111;
+      const dLng = NEAREST_RADIUS_KM / (111 * Math.max(0.2, Math.cos((c.lat * Math.PI) / 180)));
+      let query = statsQuery(plan, await onlyIds(plan, userId))
+        .gte('lat', c.lat - dLat)
+        .lte('lat', c.lat + dLat)
+        .gte('lng', c.lng - dLng)
+        .lte('lng', c.lng + dLng);
+      for (const o of plan.order) query = query.order(o.column, { ascending: o.ascending, nullsFirst: false });
+      const { data, error } = await query.limit(MAP_LIMIT);
+      if (error) throw error;
+      return data
+        .flatMap((r) =>
+          r.lat != null && r.lng != null ? [{ ...r, distance: distanceMeters(c, { lat: r.lat, lng: r.lng }) }] : [],
+        )
+        .filter((r) => r.distance <= NEAREST_RADIUS_KM * 1000)
+        .sort((a, b) => a.distance - b.distance);
+    },
+  });
+}
+
+/** Who you know has reviewed each place: you, and the people you follow (newest review first). */
+export type PlacePeople = { mine: Set<string>; friends: Map<string, ReviewAuthor[]> };
+
+/**
+ * For the people line on restaurant rows. One request for everything rather than one per page:
+ * a friends list's reviews are a small set. Under restaurantKeys, so a new review refreshes it.
+ */
+export function usePlacePeople() {
+  const { session } = useAuth();
+  const userId = session?.user.id;
+  return useQuery({
+    queryKey: [...restaurantKeys.all, 'people', userId] as const,
+    enabled: !!userId,
+    queryFn: async (): Promise<PlacePeople> => {
+      const [mine, friendReviews] = await Promise.all([
+        myRestaurantIds(userId!),
+        supabase
+          .rpc('friend_reviews')
+          .select('restaurant_id, user_id, author:profiles(username, avatar_url, avatar_choice)')
+          .order('created_at', { ascending: false })
+          .limit(5000),
+      ]);
+      if (friendReviews.error) throw friendReviews.error;
+      const friends = new Map<string, ReviewAuthor[]>();
+      for (const r of friendReviews.data) {
+        if (!r.author) continue;
+        const list = friends.get(r.restaurant_id) ?? [];
+        // One review per person per place, but a username could repeat if data is ever odd.
+        if (!list.some((a) => a.username === r.author!.username)) list.push(r.author);
+        friends.set(r.restaurant_id, list);
+      }
+      return { mine: new Set(mine), friends };
     },
   });
 }

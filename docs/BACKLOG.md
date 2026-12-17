@@ -91,9 +91,9 @@ Already correct, no action needed:
 ## 3. Bugs
 
 - **3.3** Rating colours (`ratingColor`, from `RATING_BANDS`) are used as text without
-  `ensureContrast` in `RatingInput` and `filters.tsx`. Amber and light green on the light theme's
+  `ensureContrast` in `RatingInput`. Amber and light green on the light theme's
   background are well below 4.5:1. (S)
-- **3.5** The "Reviewed by me" filter puts every reviewed restaurant id into one `.in('id', …)` query
+- **3.5** The "Reviewed by me" and "Reviewed by friends" filters put every matching restaurant id into one `.in('id', …)` query
   and repeats it for every page and count. Past a few hundred reviews the URL gets too long and the
   request fails. Use a join or an RPC instead. (M)
 

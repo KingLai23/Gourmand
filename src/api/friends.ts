@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 
+import { restaurantKeys } from '@/api/restaurants';
 import { reviewKeys } from '@/api/reviews';
 import { RARELY_CHANGES } from '@/api/staleTimes';
 import { watchlistKeys } from '@/api/watchlist';
@@ -26,6 +27,8 @@ function invalidateAfterChange(queryClient: QueryClient) {
   queryClient.invalidateQueries({ queryKey: [...reviewKeys.all, 'friends'] });
   // Adding someone back (or removing them) decides whether you see each other's watchlists.
   queryClient.invalidateQueries({ queryKey: watchlistKeys.all });
+  // Restaurant rows name the friends who've been, and can be filtered to them.
+  queryClient.invalidateQueries({ queryKey: restaurantKeys.all });
 }
 
 /** Sort people by username, ignoring case. */

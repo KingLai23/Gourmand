@@ -10,28 +10,35 @@ type Props = {
   selected: boolean;
   onPress: () => void;
   icon?: keyof typeof Ionicons.glyphMap;
+  /**
+   * A filter that's on and comes off with a tap (the Restaurants tab's active filters): a ✕ after
+   * the label, and it reads as "Remove filter …".
+   */
+  removable?: boolean;
 };
 
 /** An on/off filter, like "With photos". */
-export function FilterChip({ label, selected, onPress, icon }: Props) {
+export function FilterChip({ label, selected, onPress, icon, removable }: Props) {
   const { colors } = useTheme();
   const fg = selected ? colors.onAccent : colors.text;
   return (
     <Pressable
       onPress={onPress}
-      accessibilityRole="checkbox"
-      accessibilityState={{ checked: selected }}
-      accessibilityLabel={label}
+      accessibilityRole={removable ? 'button' : 'checkbox'}
+      accessibilityState={removable ? undefined : { checked: selected }}
+      accessibilityLabel={removable ? `Remove filter ${label}` : label}
       hitSlop={{ top: 4, bottom: 4 }}
       style={({ pressed }) => [
         styles.chip,
         {
           backgroundColor: selected ? colors.accent : pressed ? colors.surfaceRaised : colors.surface,
           borderColor: selected ? colors.accent : colors.border,
+          opacity: selected && pressed ? 0.85 : 1,
         },
       ]}>
       {icon && <Ionicons name={icon} size={14} color={selected ? fg : colors.accentText} />}
       <AppText style={[styles.label, { color: fg }]}>{label}</AppText>
+      {removable && <Ionicons name="close" size={14} color={fg} />}
     </Pressable>
   );
 }

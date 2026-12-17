@@ -27,7 +27,7 @@ Phones, one-handed, often in dim restaurants or on the street. Expo Go during de
 - Tabs: Home, Restaurants, You, Friends, with a "+" Review sticker in the middle of the tab bar that opens the review form (not a tab). Settings opens from the gear at the top of You (user decision 2026-12-15), not from the tab bar.
 - Home: this week's Top 10 (a weekly chart with movement since last week, the number one in a spotlight), From your watchlist, From your friends, Recently reviewed (friends first, user decision 2026-12-17); search; a map of reviewed places. The "+" Review sticker in the middle of the tab bar writes a review from any tab (user decision 2026-12-17), so Home has no "+" of its own.
 - Maps (Home, Restaurants, and picking the restaurant for a review) can centre on your location or an address you type.
-- Restaurants: every place with at least one review, sorted by rating, with filters.
+- Restaurants: every place with at least one review, sorted by rating (or by food, service, atmosphere, distance, reviews, recency, name), with filters, including only places your friends or you have reviewed (user decision 2026-12-17).
 - Friends are one-way (like following); friends lists are private.
 - A watchlist of up to 10 places you want to try, on You; their reviews, yours included (user decision 2026-12-15), show on Home. A watchlist is visible only to its owner and their mutual friends (user decision 2026-12-15), on the owner's profile, view only.
 - One review per person per restaurant; everyone signed in sees all reviews.

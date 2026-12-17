@@ -101,6 +101,26 @@ export function ReviewListSkeleton() {
   );
 }
 
+/** The Restaurants list: rows the size of RestaurantCard (cover, name, place, score sticker). */
+export function RestaurantListSkeleton({ ranked }: { ranked?: boolean }) {
+  const { colors } = useTheme();
+  return (
+    <Pulse label="Loading restaurants" style={styles.placeList}>
+      {[0, 1, 2, 3, 4, 5].map((i) => (
+        <View key={i} style={[styles.placeRow, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          {ranked && <Bone width={18} height={18} />}
+          <Bone width={56} height={56} round={radius.md} />
+          <View style={styles.fullHeaderText}>
+            <Bone width="60%" height={15} />
+            <Bone width="40%" height={11} />
+          </View>
+          <Bone width={44} height={28} round={10} />
+        </View>
+      ))}
+    </Pulse>
+  );
+}
+
 /** The watchlist's row of small place cards. */
 export function WatchlistSkeleton() {
   return (
@@ -164,6 +184,17 @@ const styles = StyleSheet.create({
   fullHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   fullHeaderText: { flex: 1, gap: 6 },
   fullBars: { paddingHorizontal: 0, marginTop: 0 },
+  placeList: { gap: spacing.sm },
+  placeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingVertical: spacing.md,
+    paddingLeft: spacing.md,
+    paddingRight: spacing.lg,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+  },
   chart: { gap: spacing.md },
   spotlight: { borderRadius: radius.lg, borderWidth: 1, overflow: 'hidden', height: 348 },
   spotlightBody: { padding: spacing.lg, gap: 10 },
