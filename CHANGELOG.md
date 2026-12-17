@@ -14,7 +14,7 @@ Where a change can go live:
 ## 2026-12-17
 
 - **Database live, app not on phones yet: follows replace friends** (user request 2026-12-17;
-  `main` at `1496b0a`). JavaScript only on the app side; it reaches phones with the next app
+  `main` at `e2e2273`). JavaScript only on the app side; it reaches phones with the next app
   update. Not checked on a phone.
   **Database:** migration `20261217000000_follows` applied on 2026-12-17. Before that, it ran with
   the demo data and the smoke test in a rolled-back transaction (all checks passed); after it, the
@@ -32,9 +32,11 @@ Where a change can go live:
     The tab shows how many requests are waiting.
   - Profiles: Follow / Requested / Following, a "Follows you" tag, and Accept / Decline when they've
     asked to follow you. Add friend is now Find people.
-  - Polish: the Following / Followers switch shows each count in its own pill, with a line saying
-    how many follow you back; a sent request is taken back with the same round ✕ as Decline; Find
+  - Polish: the Following / Followers switch shows each count in its own pill; a sent request is taken back with the same round ✕ as Decline; Find
     people closes with Done at the top right (it had Cancel, though nothing is left to cancel).
+  - Both lists can be searched by username whenever they have anyone in them (it used to wait
+    for 8 people); on Following the search also narrows your waiting requests (user request
+    2026-12-17).
   - Profile header: beside the picture only the name, the follower and following counts and
     "Regular since", made smaller so they're exactly the picture's height (user requests
     2026-12-17). The follow button and "Follows you" / "You follow each other" sit in a row under
