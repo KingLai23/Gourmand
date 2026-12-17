@@ -13,6 +13,15 @@ Where a change can go live:
 
 ## 2026-12-17
 
+- **Not on phones yet: sliding switches and top fades** (user requests 2026-12-17; `main` at
+  `f2b9aef`). JavaScript only and no database change; it reaches phones with the next app update. Not
+  checked on a phone.
+  - Switches such as Following / Followers, the Filters options and Appearance in Settings slide
+    their highlight to the option you tap, like the tab bar, and jump straight there with Reduce
+    Motion on.
+  - Someone's profile and a restaurant's page fade their content out under the header as you
+    scroll, like the tabs, instead of cutting it off.
+
 - **Database live, app not on phones yet: follows replace friends** (user request 2026-12-17;
   `main` at `f7e73dd`). JavaScript only on the app side; it reaches phones with the next app
   update. Not checked on a phone.
