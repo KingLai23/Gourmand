@@ -35,3 +35,25 @@ export function formatVisitDate(iso: string): string {
     year: 'numeric',
   });
 }
+
+/**
+ * How long ago something happened, by calendar day: "Today", "Yesterday", "3 days ago",
+ * "2 weeks ago", then "Nov 3" this year or "Nov 3, 2025" before. `now` is for tests.
+ */
+export function formatAgo(timestamp: string, now: Date = new Date()): string {
+  const then = new Date(timestamp);
+  const startOf = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const days = Math.round((startOf(now) - startOf(then)) / 86_400_000);
+  if (days <= 0) return 'Today';
+  if (days === 1) return 'Yesterday';
+  if (days < 7) return `${days} days ago`;
+  if (days < 28) {
+    const weeks = Math.floor(days / 7);
+    return `${weeks} ${weeks === 1 ? 'week' : 'weeks'} ago`;
+  }
+  return then.toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    ...(then.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }),
+  });
+}

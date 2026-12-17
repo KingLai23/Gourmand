@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
@@ -17,35 +17,44 @@ type Props = {
   accessory?: ReactNode;
 };
 
-/** A person in a list: picture, username and an optional line under it. */
+/**
+ * A person in a list: picture, username and an optional line under it. With an accessory, the
+ * person and the accessory are two separate buttons, so screen readers can reach both (one
+ * button around both would hide the accessory).
+ */
 export function PersonRow({ username, avatarUrl, avatarChoice, subtitle, onPress, accessory }: Props) {
   const { colors } = useTheme();
+  const [pressed, setPressed] = useState(false);
   return (
-    <Pressable
-      onPress={onPress}
-      disabled={!onPress}
-      accessibilityRole={onPress ? 'button' : undefined}
-      accessibilityLabel={subtitle ? `${username}, ${subtitle}` : username}
-      style={({ pressed }) => [
+    <View
+      style={[
         styles.row,
-        {
-          backgroundColor: pressed ? colors.surfaceRaised : colors.surface,
-          borderColor: colors.border,
-        },
+        { backgroundColor: pressed ? colors.surfaceRaised : colors.surface, borderColor: colors.border },
       ]}>
-      <Avatar uri={avatarUrl} choice={avatarChoice} name={username} size={44} />
-      <View style={styles.text}>
-        <AppText variant="label" numberOfLines={1}>
-          {username}
-        </AppText>
-        {subtitle && (
-          <AppText variant="caption" color="textMuted" numberOfLines={1}>
-            {subtitle}
+      <Pressable
+        onPress={onPress}
+        onPressIn={() => setPressed(true)}
+        onPressOut={() => setPressed(false)}
+        disabled={!onPress}
+        accessibilityRole={onPress ? 'button' : undefined}
+        accessibilityLabel={subtitle ? `${username}, ${subtitle}` : username}
+        accessibilityHint={onPress ? 'Opens their profile' : undefined}
+        style={styles.person}>
+        <Avatar uri={avatarUrl} choice={avatarChoice} name={username} size={44} />
+        <View style={styles.text}>
+          <AppText variant="subheading" numberOfLines={1}>
+            {username}
           </AppText>
-        )}
-      </View>
-      {accessory ?? (onPress && <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />)}
-    </Pressable>
+          {subtitle && (
+            <AppText variant="caption" color="textMuted" numberOfLines={1}>
+              {subtitle}
+            </AppText>
+          )}
+        </View>
+        {!accessory && onPress && <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />}
+      </Pressable>
+      {accessory}
+    </View>
   );
 }
 
@@ -54,9 +63,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    padding: spacing.md,
+    paddingRight: spacing.md,
     borderRadius: radius.lg,
     borderWidth: 1,
   },
+  // The person part reaches the row's edges, so the whole left of the row is the button.
+  person: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, paddingRight: 0 },
   text: { flex: 1, gap: 2 },
 });

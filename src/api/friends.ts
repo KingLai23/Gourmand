@@ -7,6 +7,7 @@ import { watchlistKeys } from '@/api/watchlist';
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
 import type { PublicProfile } from '@/types/models';
+import { summarizeFriendReviews, type FriendActivity } from '@/utils/friendActivity';
 import { containsPattern } from '@/utils/search';
 
 export type Friend = PublicProfile & { friendsSince: string };
@@ -21,14 +22,19 @@ export const friendKeys = {
   mutual: (userId: string | undefined, other: string | undefined) => ['friends', 'mutual', userId, other] as const,
 };
 
-/** Adding or removing a friend changes the friends list and the friends' reviews feed. */
+/**
+ * Adding or removing a friend changes the friends list and the friends' reviews feed.
+ * Returned from onSettled, so a mutation stays pending until the friends list has refreshed: an
+ * Add button never flips back to "Add" (and can't be tapped twice) before it reads "Added".
+ */
 function invalidateAfterChange(queryClient: QueryClient) {
-  queryClient.invalidateQueries({ queryKey: friendKeys.all });
+  const list = queryClient.invalidateQueries({ queryKey: friendKeys.all });
   queryClient.invalidateQueries({ queryKey: [...reviewKeys.all, 'friends'] });
   // Adding someone back (or removing them) decides whether you see each other's watchlists.
   queryClient.invalidateQueries({ queryKey: watchlistKeys.all });
   // Restaurant rows name the friends who've been, and can be filtered to them.
   queryClient.invalidateQueries({ queryKey: restaurantKeys.all });
+  return list;
 }
 
 /** Sort people by username, ignoring case. */
@@ -136,5 +142,28 @@ export function useRemoveFriend() {
       if (error) throw new Error('Couldn’t remove this friend. Please try again.');
     },
     onSettled: () => invalidateAfterChange(queryClient),
+  });
+}
+
+/**
+ * Each friend's review count and newest review (place and score), for the Friends tab. One
+ * request: a friends list's reviews are a small set. Under the friends' reviews key, so adding a
+ * friend or posting a review refreshes it.
+ */
+export function useFriendActivity() {
+  const { session } = useAuth();
+  const userId = session?.user.id;
+  return useQuery({
+    queryKey: [...reviewKeys.all, 'friends', 'activity', userId] as const,
+    enabled: !!userId,
+    queryFn: async (): Promise<Map<string, FriendActivity>> => {
+      const { data, error } = await supabase
+        .rpc('friend_reviews')
+        .select('user_id, overall, created_at, restaurant:restaurants(id, name)')
+        .order('created_at', { ascending: false })
+        .limit(5000);
+      if (error) throw error;
+      return summarizeFriendReviews(data);
+    },
   });
 }

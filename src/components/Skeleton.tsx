@@ -101,6 +101,24 @@ export function ReviewListSkeleton() {
   );
 }
 
+/** People: rows the size of FriendRow / PersonRow (picture, name, a line or two under it). */
+export function PersonListSkeleton({ rows = 5, label = 'Loading your friends' }: { rows?: number; label?: string }) {
+  const { colors } = useTheme();
+  return (
+    <Pulse label={label} style={styles.placeList}>
+      {Array.from({ length: rows }, (_, i) => (
+        <View key={i} style={[styles.personRow, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Bone width={48} height={48} round={24} />
+          <View style={styles.fullHeaderText}>
+            <Bone width="45%" height={15} />
+            <Bone width="65%" height={12} />
+          </View>
+        </View>
+      ))}
+    </Pulse>
+  );
+}
+
 /** The Restaurants list: rows the size of RestaurantCard (cover, name, place, score sticker). */
 export function RestaurantListSkeleton({ ranked }: { ranked?: boolean }) {
   const { colors } = useTheme();
@@ -185,6 +203,14 @@ const styles = StyleSheet.create({
   fullHeaderText: { flex: 1, gap: 6 },
   fullBars: { paddingHorizontal: 0, marginTop: 0 },
   placeList: { gap: spacing.sm },
+  personRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.md,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+  },
   placeRow: {
     flexDirection: 'row',
     alignItems: 'center',

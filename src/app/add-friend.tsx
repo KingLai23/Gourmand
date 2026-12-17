@@ -1,22 +1,29 @@
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, FlatList, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { USER_SEARCH_LIMIT, useAddFriend, useFriends, useUserSearch } from '@/api/friends';
 import { AppText } from '@/components/AppText';
 import { EmptyState } from '@/components/EmptyState';
+import { LoadError } from '@/components/LoadError';
 import { PersonRow } from '@/components/PersonRow';
 import { SearchBar } from '@/components/SearchBar';
+import { PersonListSkeleton } from '@/components/Skeleton';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useDialog } from '@/hooks/useDialog';
 import { useTheme } from '@/theme/ThemeProvider';
-import { radius, spacing } from '@/theme/tokens';
+import { fonts, radius, spacing } from '@/theme/tokens';
 
-/** Modal: search people by username and add them as friends. */
+/**
+ * Modal: search people by username and add them as friends. Tapping someone opens their profile,
+ * so you can see whose reviews you'd follow first. `q` starts the search (from the Friends tab).
+ */
 export default function AddFriendScreen() {
   const { colors } = useTheme();
-  const [query, setQuery] = useState('');
+  const params = useLocalSearchParams<{ q?: string }>();
+  const [query, setQuery] = useState(typeof params.q === 'string' ? params.q : '');
   const debounced = useDebouncedValue(query, 300);
   const trimmed = debounced.trim();
   const search = useUserSearch(trimmed);
@@ -26,6 +33,18 @@ export default function AddFriendScreen() {
 
   return (
     <SafeAreaView edges={['bottom']} style={[styles.flex, { backgroundColor: colors.background }]}>
+      {Platform.OS === 'ios' && (
+        // Swiping down also closes it, but nothing on screen said so.
+        <Stack.Screen
+          options={{
+            headerLeft: () => (
+              <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button">
+                <AppText style={[styles.cancel, { color: colors.accentText }]}>Cancel</AppText>
+              </Pressable>
+            ),
+          }}
+        />
+      )}
       <FlatList
         data={trimmed ? results : []}
         keyExtractor={(p) => p.id}
@@ -38,6 +57,7 @@ export default function AddFriendScreen() {
             username={item.username}
             avatarUrl={item.avatar_url}
             avatarChoice={item.avatar_choice}
+            onPress={() => router.push(`/user/${item.id}`)}
             accessory={<AddButton userId={item.id} username={item.username} added={friendIds.has(item.id)} />}
           />
         )}
@@ -61,11 +81,15 @@ export default function AddFriendScreen() {
               message="Type part of a username. Their reviews will show up on your Home page."
             />
           ) : search.isLoading ? (
-            <ActivityIndicator color={colors.accentText} />
+            <PersonListSkeleton rows={3} label="Searching" />
           ) : search.error ? (
-            <EmptyState icon="cloud-offline-outline" title="Couldn’t search" message="Check your connection and try again." />
+            <LoadError title="Couldn’t search" onRetry={() => search.refetch()} />
           ) : (
-            <EmptyState icon="search-outline" title={`No one called “${trimmed}”`} />
+            <EmptyState
+              icon="search-outline"
+              title={`No one called “${trimmed}”`}
+              message="Usernames are one word. Try part of it, or check the spelling with them."
+            />
           )
         }
       />
@@ -92,9 +116,11 @@ function AddButton({ userId, username, added }: { userId: string; username: stri
     <>
       <Pressable
         onPress={() =>
-          add.mutate(userId, { onError: (e) => showDialog({ title: 'Something went wrong', message: e.message }) })
+          add.mutate(userId, { onError: (e) => showDialog({ title: `Couldn’t add ${username}`, message: e.message }) })
         }
         disabled={add.isPending}
+        // 36 tall to sit in the row; 44 to touch.
+        hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
         accessibilityRole="button"
         accessibilityLabel={`Add ${username} as a friend`}
         accessibilityState={{ busy: add.isPending }}
@@ -120,6 +146,7 @@ function AddButton({ userId, username, added }: { userId: string; username: stri
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  cancel: { fontFamily: fonts.medium, fontSize: 17, lineHeight: 22 },
   header: { gap: spacing.sm, marginBottom: spacing.xs },
   searchRow: { flexDirection: 'row' },
   list: { padding: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.sm },
