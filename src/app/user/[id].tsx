@@ -17,6 +17,7 @@ import { ProfileHeader, ProfileTag } from '@/components/ProfileHeader';
 import { ProfileStats } from '@/components/ProfileStats';
 import { ReviewCard } from '@/components/ReviewCard';
 import { ReviewFilterControls } from '@/components/ReviewFilterControls';
+import { ScrollFade, useScrollFade } from '@/components/ScrollFade';
 import { ReviewListSkeleton } from '@/components/Skeleton';
 import { PersonWatchlist } from '@/components/WatchlistShelf';
 import { useDialog } from '@/hooks/useDialog';
@@ -48,6 +49,8 @@ export default function UserProfileScreen() {
   const [refreshing, setRefreshing] = useState(false);
   // Their name moves into the top bar once the header has scrolled under it.
   const [headerEnd, setHeaderEnd] = useState<number | null>(null);
+  // Content fades out under the header as you scroll, as on the tabs.
+  const fade = useScrollFade();
   const [showTitle, setShowTitle] = useState(false);
 
   // Your own profile lives in the You tab.
@@ -94,93 +97,98 @@ export default function UserProfileScreen() {
   const shown = applyReviewFilters(searchMyReviews(all, filters.query), filters);
 
   return (
-    <ScrollView
-      style={{ backgroundColor: colors.background }}
-      contentContainerStyle={styles.content}
-      contentInsetAdjustmentBehavior="automatic"
-      keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="on-drag"
-      onScroll={(e) => {
-        const past = headerEnd != null && e.nativeEvent.contentOffset.y > headerEnd;
-        if (past !== showTitle) setShowTitle(past);
-      }}
-      scrollEventThrottle={16}
-      refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accentText} />
-      }>
-      <Stack.Screen options={{ title: showTitle && person ? person.username : '' }} />
-      <View onLayout={(e) => setHeaderEnd(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
-        <ProfileHeader
-          person={person}
-          // Until the full profile arrives the date is unknown (a cached stand-in has none).
-          joined={profile.isPlaceholderData ? '' : person?.created_at}
-          tags={person ? <RelationshipTag userId={person.id} /> : undefined}
-          // Their lists are private, so the counts aren't links.
-          follows={{ counts: followCounts }}
-          action={person ? <FollowButton userId={person.id} username={person.username} /> : undefined}
-        />
-      </View>
+    <View style={[styles.fill, { backgroundColor: colors.background }]}>
+      <ScrollFade scrollY={fade.scrollY}>
+        <ScrollView
+          style={{ backgroundColor: colors.background }}
+          contentContainerStyle={styles.content}
+          contentInsetAdjustmentBehavior="automatic"
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          onScroll={(e) => {
+            fade.onScroll(e);
+            const past = headerEnd != null && e.nativeEvent.contentOffset.y > headerEnd;
+            if (past !== showTitle) setShowTitle(past);
+          }}
+          scrollEventThrottle={16}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accentText} />
+          }>
+          <Stack.Screen options={{ title: showTitle && person ? person.username : '' }} />
+          <View onLayout={(e) => setHeaderEnd(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
+            <ProfileHeader
+              person={person}
+              // Until the full profile arrives the date is unknown (a cached stand-in has none).
+              joined={profile.isPlaceholderData ? '' : person?.created_at}
+              tags={person ? <RelationshipTag userId={person.id} /> : undefined}
+              // Their lists are private, so the counts aren't links.
+              follows={{ counts: followCounts }}
+              action={person ? <FollowButton userId={person.id} username={person.username} /> : undefined}
+            />
+          </View>
 
-      {person && <RequestBanner userId={person.id} username={person.username} />}
+          {person && <RequestBanner userId={person.id} username={person.username} />}
 
-      <ProfileStats stats={stats} loading={reviews.isLoading} />
+          <ProfileStats stats={stats} loading={reviews.isLoading} />
 
-      {/* Only shown when you follow each other; otherwise nothing, or why. */}
-      {person && <PersonWatchlist userId={person.id} username={person.username} />}
+          {/* Only shown when you follow each other; otherwise nothing, or why. */}
+          {person && <PersonWatchlist userId={person.id} username={person.username} />}
 
-      <View style={styles.section}>
-        <AppText variant="heading" accessibilityRole="header">
-          Reviews
-        </AppText>
+          <View style={styles.section}>
+            <AppText variant="heading" accessibilityRole="header">
+              Reviews
+            </AppText>
 
-        {all.length >= REVIEW_FILTERS_FROM && (
-          <ReviewFilterControls
-            filters={filters}
-            onChange={(patch) => setFilters((f) => ({ ...f, ...patch }))}
-            placeholder={person ? `Search ${person.username}’s reviews` : 'Search reviews'}
-            shownCount={shown.length}
-            totalCount={all.length}
-          />
-        )}
-
-        {reviews.isLoading ? (
-          <ReviewListSkeleton />
-        ) : reviews.error ? (
-          <LoadError title="Couldn’t load their reviews" onRetry={() => reviews.refetch()} />
-        ) : all.length === 0 ? (
-          <EmptyState
-            icon="create-outline"
-            title="No reviews yet"
-            message={person ? `When ${person.username} reviews a place, it shows up here.` : undefined}
-          />
-        ) : shown.length === 0 && isFiltering(filters) ? (
-          <EmptyState
-            icon="funnel-outline"
-            title="No reviews match"
-            message="Try fewer filters, a restaurant name, a city or a word from a review."
-            action={
-              <Button
-                label="Clear filters"
-                variant="secondary"
-                onPress={() => setFilters((f) => ({ ...DEFAULT_REVIEW_FILTERS, sort: f.sort }))}
+            {all.length >= REVIEW_FILTERS_FROM && (
+              <ReviewFilterControls
+                filters={filters}
+                onChange={(patch) => setFilters((f) => ({ ...f, ...patch }))}
+                placeholder={person ? `Search ${person.username}’s reviews` : 'Search reviews'}
+                shownCount={shown.length}
+                totalCount={all.length}
               />
-            }
-          />
-        ) : (
-          <>
-            {shown.map((r) => (
-              <ReviewCard
-                key={r.id}
-                review={r}
-                restaurantName={r.restaurant?.name ?? 'A restaurant'}
-                city={r.restaurant?.city}
-                onPress={() => router.push(`/restaurant/${r.restaurant_id}`)}
+            )}
+
+            {reviews.isLoading ? (
+              <ReviewListSkeleton />
+            ) : reviews.error ? (
+              <LoadError title="Couldn’t load their reviews" onRetry={() => reviews.refetch()} />
+            ) : all.length === 0 ? (
+              <EmptyState
+                icon="create-outline"
+                title="No reviews yet"
+                message={person ? `When ${person.username} reviews a place, it shows up here.` : undefined}
               />
-            ))}
-          </>
-        )}
-      </View>
-    </ScrollView>
+            ) : shown.length === 0 && isFiltering(filters) ? (
+              <EmptyState
+                icon="funnel-outline"
+                title="No reviews match"
+                message="Try fewer filters, a restaurant name, a city or a word from a review."
+                action={
+                  <Button
+                    label="Clear filters"
+                    variant="secondary"
+                    onPress={() => setFilters((f) => ({ ...DEFAULT_REVIEW_FILTERS, sort: f.sort }))}
+                  />
+                }
+              />
+            ) : (
+              <>
+                {shown.map((r) => (
+                  <ReviewCard
+                    key={r.id}
+                    review={r}
+                    restaurantName={r.restaurant?.name ?? 'A restaurant'}
+                    city={r.restaurant?.city}
+                    onPress={() => router.push(`/restaurant/${r.restaurant_id}`)}
+                  />
+                ))}
+              </>
+            )}
+          </View>
+        </ScrollView>
+      </ScrollFade>
+    </View>
   );
 }
 
@@ -296,6 +304,7 @@ function RequestBanner({ userId, username }: { userId: string; username: string 
 }
 
 const styles = StyleSheet.create({
+  fill: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 },
   content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl },
   section: { gap: spacing.md, marginTop: spacing.sm },
