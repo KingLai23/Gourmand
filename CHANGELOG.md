@@ -14,7 +14,7 @@ Where a change can go live:
 ## 2026-12-17
 
 - **Database live, app not on phones yet: follows replace friends** (user request 2026-12-17;
-  `main` at `e2e2273`). JavaScript only on the app side; it reaches phones with the next app
+  `main` at `f7e73dd`). JavaScript only on the app side; it reaches phones with the next app
   update. Not checked on a phone.
   **Database:** migration `20261217000000_follows` applied on 2026-12-17. Before that, it ran with
   the demo data and the smoke test in a rolled-back transaction (all checks passed); after it, the
@@ -34,6 +34,8 @@ Where a change can go live:
     asked to follow you. Add friend is now Find people.
   - Polish: the Following / Followers switch shows each count in its own pill; a sent request is taken back with the same round ✕ as Decline; Find
     people closes with Done at the top right (it had Cancel, though nothing is left to cancel).
+  - Follow requests start folded into one row (the newest askers' pictures, "maya and 4 others"
+    and the count); tap it to open them (user request 2026-12-17). The tab badge still counts them.
   - Both lists can be searched by username whenever they have anyone in them (it used to wait
     for 8 people); on Following the search also narrows your waiting requests (user request
     2026-12-17).
