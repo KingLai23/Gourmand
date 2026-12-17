@@ -1,24 +1,26 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { Redirect, Stack, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 
 import { friendKeys, useAddFriend, useFriends, useIsFriend, useRemoveFriend } from '@/api/friends';
 import { profileKeys, useProfile } from '@/api/profiles';
 import { reviewKeys, useUserReviews } from '@/api/reviews';
 import { watchlistKeys } from '@/api/watchlist';
 import { AppText } from '@/components/AppText';
-import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
+import { LoadError } from '@/components/LoadError';
+import { ProfileHeader } from '@/components/ProfileHeader';
 import { ProfileStats } from '@/components/ProfileStats';
 import { ReviewCard } from '@/components/ReviewCard';
 import { ReviewFilterControls } from '@/components/ReviewFilterControls';
+import { ReviewListSkeleton } from '@/components/Skeleton';
 import { FriendWatchlist } from '@/components/WatchlistShelf';
 import { useDialog } from '@/hooks/useDialog';
 import { useAuth } from '@/lib/auth';
 import { useTheme } from '@/theme/ThemeProvider';
-import { fonts, spacing } from '@/theme/tokens';
+import { spacing } from '@/theme/tokens';
 import { profileStats, searchMyReviews } from '@/utils/profileStats';
 import {
   DEFAULT_REVIEW_FILTERS,
@@ -41,6 +43,9 @@ export default function UserProfileScreen() {
   const reviews = useUserReviews(id);
   const [filters, setFilters] = useState<RestaurantReviewFilters>(DEFAULT_REVIEW_FILTERS);
   const [refreshing, setRefreshing] = useState(false);
+  // Their name moves into the top bar once the header has scrolled under it.
+  const [headerEnd, setHeaderEnd] = useState<number | null>(null);
+  const [showTitle, setShowTitle] = useState(false);
 
   // Your own profile lives in the You tab.
   if (id === session?.user.id) return <Redirect href="/profile" />;
@@ -56,24 +61,26 @@ export default function UserProfileScreen() {
     setRefreshing(false);
   };
 
-  if (profile.isLoading) {
+  // Shown at once from the friends list, a search or a review card when it's there; otherwise the
+  // header is a grey stand-in until the profile arrives.
+  const person = profile.data ?? undefined;
+  if (!person && !profile.isPending) {
     return (
       <View style={[styles.center, { backgroundColor: colors.background }]}>
-        <ActivityIndicator color={colors.accentText} />
-      </View>
-    );
-  }
-
-  const person = profile.data;
-  if (!person) {
-    return (
-      <View style={[styles.center, { backgroundColor: colors.background }]}>
-        <EmptyState
-          icon="person-outline"
-          title="Couldn’t find this person"
-          message={profile.error?.message}
-          action={<Button label="Go back" variant="secondary" onPress={() => router.back()} />}
-        />
+        {profile.isError ? (
+          // Usually no connection: say so, rather than claim they don't exist.
+          <LoadError
+            title="Couldn’t load this profile"
+            onRetry={() => profile.refetch()}
+            secondary={{ label: 'Go back', onPress: () => router.back() }}
+          />
+        ) : (
+          <EmptyState
+            icon="person-outline"
+            title="Couldn’t find this person"
+            action={<Button label="Go back" variant="secondary" onPress={() => router.back()} />}
+          />
+        )}
       </View>
     );
   }
@@ -82,10 +89,6 @@ export default function UserProfileScreen() {
   const stats = profileStats(all);
   // Search covers the restaurant's name and city and the review text; then the chips and the sort.
   const shown = applyReviewFilters(searchMyReviews(all, filters.query), filters);
-  const memberSince = new Date(person.created_at).toLocaleDateString(undefined, {
-    month: 'long',
-    year: 'numeric',
-  });
 
   return (
     <ScrollView
@@ -94,29 +97,28 @@ export default function UserProfileScreen() {
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
+      onScroll={(e) => {
+        const past = headerEnd != null && e.nativeEvent.contentOffset.y > headerEnd;
+        if (past !== showTitle) setShowTitle(past);
+      }}
+      scrollEventThrottle={16}
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accentText} />
       }>
-      <View style={styles.header}>
-        <Avatar uri={person.avatar_url} choice={person.avatar_choice} name={person.username} size={64} />
-        <View style={styles.identity}>
-          <AppText style={styles.name} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
-            {person.username}
-          </AppText>
-          {/* Until the full profile arrives the date is unknown; keep its line so nothing moves. */}
-          <AppText variant="caption" color="textMuted">
-            {profile.isPlaceholderData ? ' ' : `Member since ${memberSince}`}
-          </AppText>
-          <View style={styles.friendButton}>
-            <FriendButton userId={person.id} username={person.username} />
-          </View>
-        </View>
+      <Stack.Screen options={{ title: showTitle && person ? person.username : '' }} />
+      <View onLayout={(e) => setHeaderEnd(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
+        <ProfileHeader
+          person={person}
+          // Until the full profile arrives the date is unknown (a cached stand-in has none).
+          joined={profile.isPlaceholderData ? '' : person?.created_at}
+          action={person ? <FriendButton userId={person.id} username={person.username} /> : undefined}
+        />
       </View>
 
       <ProfileStats stats={stats} loading={reviews.isLoading} />
 
-      {/* Only mutual friends' lists come back; otherwise this shows nothing. */}
-      <FriendWatchlist userId={person.id} username={person.username} />
+      {/* Only mutual friends' lists come back; otherwise this shows nothing, or why. */}
+      {person && <FriendWatchlist userId={person.id} username={person.username} />}
 
       <View style={styles.section}>
         <AppText variant="heading" accessibilityRole="header">
@@ -127,22 +129,22 @@ export default function UserProfileScreen() {
           <ReviewFilterControls
             filters={filters}
             onChange={(patch) => setFilters((f) => ({ ...f, ...patch }))}
-            placeholder={`Search ${person.username}’s reviews`}
+            placeholder={person ? `Search ${person.username}’s reviews` : 'Search reviews'}
             shownCount={shown.length}
             totalCount={all.length}
           />
         )}
 
         {reviews.isLoading ? (
-          <ActivityIndicator color={colors.accentText} />
+          <ReviewListSkeleton />
         ) : reviews.error ? (
-          <EmptyState
-            icon="cloud-offline-outline"
-            title="Couldn’t load their reviews"
-            message="Pull down to try again."
-          />
+          <LoadError title="Couldn’t load their reviews" onRetry={() => reviews.refetch()} />
         ) : all.length === 0 ? (
-          <EmptyState icon="create-outline" title="No reviews yet" />
+          <EmptyState
+            icon="create-outline"
+            title="No reviews yet"
+            message={person ? `When ${person.username} reviews a place, it shows up here.` : undefined}
+          />
         ) : shown.length === 0 && isFiltering(filters) ? (
           <EmptyState
             icon="funnel-outline"
@@ -237,12 +239,9 @@ function FriendButton({ userId, username }: { userId: string; username: string }
   );
 }
 
+
 const styles = StyleSheet.create({
-  name: { fontFamily: fonts.bold, fontSize: 21, lineHeight: 27, letterSpacing: -0.2 },
-  friendButton: { alignSelf: 'flex-start', marginTop: spacing.xs },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 },
   content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl },
-  header: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
-  identity: { flex: 1, gap: 2 },
   section: { gap: spacing.md, marginTop: spacing.sm },
 });

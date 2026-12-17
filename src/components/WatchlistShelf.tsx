@@ -1,9 +1,9 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
-import { useIsMutualFriend } from '@/api/friends';
+import { useIsFriend, useIsMutualFriend } from '@/api/friends';
 import {
   WATCHLIST_LIMIT,
   useRemoveFromWatchlist,
@@ -16,6 +16,7 @@ import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { PhotoCover } from '@/components/PhotoCover';
 import { RatingBadge } from '@/components/RatingBadge';
+import { WatchlistSkeleton } from '@/components/Skeleton';
 import { useDialog } from '@/hooks/useDialog';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts, radius, spacing } from '@/theme/tokens';
@@ -66,11 +67,26 @@ export function WatchlistShelf() {
       </View>
 
       {watchlist.isLoading ? (
-        <ActivityIndicator color={colors.accentText} />
+        <WatchlistSkeleton />
       ) : watchlist.error ? (
-        <AppText variant="caption" color="danger">
-          Couldn’t load your watchlist. Pull down to try again.
-        </AppText>
+        <View style={[styles.empty, { borderColor: colors.border }]}>
+          <View style={[styles.emptyIcon, { backgroundColor: colors.surfaceRaised }]}>
+            <Ionicons name="cloud-offline-outline" size={17} color={colors.textSecondary} />
+          </View>
+          <View style={styles.emptyText}>
+            <AppText variant="label">Couldn’t load your watchlist</AppText>
+            <AppText variant="caption" color="textSecondary">
+              Check your connection and try again.
+            </AppText>
+          </View>
+          <Button
+            label="Try again"
+            variant="secondary"
+            compact
+            loading={watchlist.isFetching}
+            onPress={() => watchlist.refetch()}
+          />
+        </View>
       ) : places.length === 0 ? (
         // One compact row: what it's for and the one thing to do, without pushing My reviews down.
         <View style={[styles.empty, { borderColor: colors.border }]}>
@@ -140,9 +156,31 @@ export function FriendWatchlist({ userId, username }: { userId: string; username
   const { colors } = useTheme();
   const watchlist = useUserWatchlist(userId);
   const mutual = useIsMutualFriend(userId);
+  const isFriend = useIsFriend(userId);
   const places = watchlist.data ?? [];
 
   if (places.length === 0) {
+    // You've added them, they haven't added you: say why there's no list rather than hide it silently.
+    if (isFriend === true && mutual.data === false) {
+      return (
+        <View style={styles.section}>
+          <AppText variant="heading" accessibilityRole="header">
+            Watchlist
+          </AppText>
+          <View style={[styles.empty, { borderColor: colors.border }]}>
+            <View style={[styles.emptyIcon, { backgroundColor: colors.surfaceRaised }]}>
+              <Ionicons name="lock-closed-outline" size={16} color={colors.textSecondary} />
+            </View>
+            <View style={styles.emptyText}>
+              <AppText variant="label">Shows once {username} adds you back</AppText>
+              <AppText variant="caption" color="textSecondary">
+                Friends who’ve added each other see each other’s watchlist.
+              </AppText>
+            </View>
+          </View>
+        </View>
+      );
+    }
     if (!watchlist.isSuccess || mutual.data !== true) return null;
     return (
       <View style={styles.section}>

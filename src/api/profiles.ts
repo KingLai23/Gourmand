@@ -38,8 +38,8 @@ export function useProfile(userId: string | undefined, options?: { placeholderFr
       }
       return undefined;
     },
-    queryFn: async (): Promise<Profile> => {
-      const { data, error } = await supabase.from('profiles').select('*').eq('id', userId!).single();
+    queryFn: async (): Promise<Profile | null> => {
+      const { data, error } = await supabase.from('profiles').select('*').eq('id', userId!).maybeSingle();
       if (error) throw error;
       return data;
     },

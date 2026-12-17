@@ -62,8 +62,16 @@ export function UsernameEditor({ username }: Props) {
         <AppText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={[styles.shrink, styles.name]}>
           {username}
         </AppText>
-        <Pressable onPress={open} hitSlop={14} accessibilityRole="button" accessibilityLabel="Edit username">
-          <Ionicons name="pencil" size={18} color={colors.textSecondary} />
+        <Pressable
+          onPress={open}
+          hitSlop={9}
+          accessibilityRole="button"
+          accessibilityLabel="Edit username"
+          style={({ pressed }) => [
+            styles.editBadge,
+            { backgroundColor: pressed ? colors.border : colors.surfaceRaised },
+          ]}>
+          <Ionicons name="pencil" size={13} color={colors.text} />
         </Pressable>
       </View>
 
@@ -155,6 +163,8 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   shrink: { flexShrink: 1 },
   name: { fontFamily: fonts.bold, fontSize: 21, lineHeight: 27, letterSpacing: -0.2 },
+  // 26 round, like the picture's pencil badge; the hit slop takes it to 44.
+  editBadge: { width: 26, height: 26, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   backdrop: {
     flex: 1,
     justifyContent: 'center',

@@ -2,7 +2,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams, useScrollToTop } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -18,21 +17,22 @@ import { reviewKeys, useMyReviews } from '@/api/reviews';
 import { useWatchlist, watchlistKeys } from '@/api/watchlist';
 import { AppText } from '@/components/AppText';
 import { useTabBarInset } from '@/components/FloatingTabBar';
-import { Avatar } from '@/components/Avatar';
 import { AvatarPicker } from '@/components/AvatarPicker';
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
+import { LoadError } from '@/components/LoadError';
+import { ProfileHeader } from '@/components/ProfileHeader';
 import { ProfileStats } from '@/components/ProfileStats';
 import { ReviewCard } from '@/components/ReviewCard';
 import { ReviewFilterControls } from '@/components/ReviewFilterControls';
 import { ScrollFade, useScrollFade } from '@/components/ScrollFade';
+import { ReviewListSkeleton } from '@/components/Skeleton';
 import { TopBar } from '@/components/TopBar';
 import { UsernameEditor } from '@/components/UsernameEditor';
 import { WatchlistShelf } from '@/components/WatchlistShelf';
 import { useScrollGlide } from '@/hooks/useScrollGlide';
-import { useAuth } from '@/lib/auth';
 import { useTheme } from '@/theme/ThemeProvider';
-import { fonts, radius, spacing } from '@/theme/tokens';
+import { radius, spacing } from '@/theme/tokens';
 import { profileStats, searchMyReviews } from '@/utils/profileStats';
 import {
   DEFAULT_REVIEW_FILTERS,
@@ -47,8 +47,9 @@ export default function ProfileScreen() {
   const { colors } = useTheme();
   const tabInset = useTabBarInset();
   const queryClient = useQueryClient();
-  const { session } = useAuth();
-  const { data: profile, isLoading, error } = useMyProfile();
+  const myProfile = useMyProfile();
+  const { isLoading } = myProfile;
+  const profile = myProfile.data ?? undefined;
   const reviews = useMyReviews();
   const [filters, setFilters] = useState<RestaurantReviewFilters>(DEFAULT_REVIEW_FILTERS);
   const [refreshing, setRefreshing] = useState(false);
@@ -84,12 +85,6 @@ export default function ProfileScreen() {
     return () => clearTimeout(timer);
   }, [focus, watchlistBox, viewportHeight, contentHeight, isLoading, watchlistLoading, tabInset, glideTo]);
 
-  const memberSince = profile
-    ? new Date(profile.created_at).toLocaleDateString(undefined, {
-        month: 'short',
-        year: 'numeric',
-      })
-    : null;
   const mine = reviews.data ?? [];
   const stats = profileStats(mine);
   // Search covers the restaurant's name and city and your text; then the chips and the sort.
@@ -139,56 +134,18 @@ export default function ProfileScreen() {
             }
           />
 
-          <View style={styles.header}>
-            {/* The picture sits in a dashed accent ring; tapping it opens the picker, as its pencil
-                badge says. */}
-            <Pressable
-              onPress={() => setPicking(true)}
-              disabled={!profile}
-              hitSlop={6}
-              accessibilityRole="button"
-              accessibilityLabel="Change your picture"
-              style={({ pressed }) => [styles.ring, { borderColor: colors.accentText }, pressed && styles.pressed]}>
-              <Avatar
-                uri={profile?.avatar_url}
-                choice={profile?.avatar_choice}
-                name={profile?.username ?? '?'}
-                size={64}
-              />
-              <View style={[styles.ringBadge, { backgroundColor: colors.text, borderColor: colors.background }]}>
-                <Ionicons name="pencil" size={11} color={colors.background} />
-              </View>
-            </Pressable>
-            {profile && (
-              <AvatarPicker visible={picking} onClose={() => setPicking(false)} profile={profile} />
-            )}
-            <View style={styles.identity}>
-              {isLoading ? (
-                <ActivityIndicator color={colors.accentText} style={styles.alignStart} />
-              ) : profile ? (
-                <UsernameEditor username={profile.username} />
-              ) : (
-                <AppText variant="heading">Unknown user</AppText>
-              )}
-              <AppText variant="caption" color="textSecondary" numberOfLines={1}>
-                {session?.user.email}
-              </AppText>
-              {memberSince && (
-                <View style={[styles.since, { backgroundColor: colors.surfaceRaised }]}>
-                  <Ionicons name="calendar-clear-outline" size={13} color={colors.textSecondary} />
-                  <AppText variant="caption" style={styles.sinceText}>
-                    Regular since {memberSince}
-                  </AppText>
-                </View>
-              )}
-            </View>
-          </View>
-
-          {error && (
-            <AppText variant="caption" color="danger">
-              Couldn&apos;t load your profile: {error.message}
-            </AppText>
+          {profile || isLoading ? (
+            // Your email isn't shown here: this page gets shown to people. It's in Settings.
+            <ProfileHeader
+              person={profile}
+              joined={profile?.created_at}
+              name={profile ? <UsernameEditor username={profile.username} /> : undefined}
+              onEditPicture={() => setPicking(true)}
+            />
+          ) : (
+            <LoadError title="Couldn’t load your profile" onRetry={() => myProfile.refetch()} />
           )}
+          {profile && <AvatarPicker visible={picking} onClose={() => setPicking(false)} profile={profile} />}
 
           <ProfileStats stats={stats} loading={reviews.isLoading} />
 
@@ -198,12 +155,9 @@ export default function ProfileScreen() {
 
           {/* My reviews */}
           <View style={styles.section}>
-            <View style={styles.sectionHeader}>
-              <AppText variant="heading" accessibilityRole="header">
-                My reviews
-              </AppText>
-              <Button label="New" icon="add" compact onPress={() => router.push('/review/new')} />
-            </View>
+            <AppText variant="heading" accessibilityRole="header">
+              My reviews
+            </AppText>
 
             {mine.length >= REVIEW_FILTERS_FROM && (
               <ReviewFilterControls
@@ -216,13 +170,9 @@ export default function ProfileScreen() {
             )}
 
             {reviews.isLoading ? (
-              <ActivityIndicator color={colors.accentText} />
+              <ReviewListSkeleton />
             ) : reviews.error ? (
-              <EmptyState
-                icon="cloud-offline-outline"
-                title="Couldn’t load your reviews"
-                message="Pull down to try again."
-              />
+              <LoadError title="Couldn’t load your reviews" onRetry={() => reviews.refetch()} />
             ) : mine.length === 0 ? (
               <EmptyState
                 icon="create-outline"
@@ -266,8 +216,6 @@ export default function ProfileScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl },
-  header: { flexDirection: 'row', alignItems: 'center', gap: spacing.md + 2 },
-  identity: { flex: 1, gap: 3 },
   settingsButton: {
     width: 40,
     height: 40,
@@ -276,35 +224,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  ring: { padding: 4, borderRadius: radius.pill, borderWidth: 2, borderStyle: 'dashed' },
-  pressed: { opacity: 0.7 },
-  ringBadge: {
-    position: 'absolute',
-    right: -2,
-    bottom: -2,
-    width: 26,
-    height: 26,
-    borderRadius: radius.pill,
-    borderWidth: 3,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  since: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    alignSelf: 'flex-start',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    marginTop: 2,
-    borderRadius: radius.pill,
-  },
-  sinceText: { fontFamily: fonts.medium },
-  alignStart: { alignSelf: 'flex-start' },
   section: { gap: spacing.md, marginTop: spacing.sm },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
 });

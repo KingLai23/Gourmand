@@ -17,7 +17,7 @@ import { radius, spacing } from '@/theme/tokens';
  * Grey stand-ins the size of the cards they replace, so Home doesn't jump when a section loads.
  * They breathe slowly (and hold still with Reduce Motion), and read out as one "Loading" for screen readers.
  */
-function Pulse({ label, style, children }: { label: string; style?: StyleProp<ViewStyle>; children: ReactNode }) {
+export function Pulse({ label, style, children }: { label: string; style?: StyleProp<ViewStyle>; children: ReactNode }) {
   const reduceMotion = useReducedMotion();
   const opacity = useSharedValue(1);
   useEffect(() => {
@@ -36,7 +36,7 @@ function Pulse({ label, style, children }: { label: string; style?: StyleProp<Vi
   );
 }
 
-function Bone({ width, height, round }: { width: DimensionValue; height: number; round?: number }) {
+export function Bone({ width, height, round }: { width: DimensionValue; height: number; round?: number }) {
   const { colors } = useTheme();
   return <View style={{ width, height, borderRadius: round ?? radius.sm, backgroundColor: colors.surfaceRaised }} />;
 }
@@ -101,6 +101,23 @@ export function ReviewListSkeleton() {
   );
 }
 
+/** The watchlist's row of small place cards. */
+export function WatchlistSkeleton() {
+  return (
+    <Pulse label="Loading your watchlist">
+      <View style={[styles.row, styles.bleed]}>
+        {[0, 1, 2].map((i) => (
+          <View key={i} style={styles.watchTile}>
+            <Bone width={128} height={96} round={radius.md} />
+            <Bone width="75%" height={14} />
+            <Bone width="45%" height={11} />
+          </View>
+        ))}
+      </View>
+    </Pulse>
+  );
+}
+
 /** The Top 10: the spotlight card, then the start of the row of smaller cards. */
 export function ChartSkeleton() {
   const { colors } = useTheme();
@@ -151,4 +168,5 @@ const styles = StyleSheet.create({
   spotlight: { borderRadius: radius.lg, borderWidth: 1, overflow: 'hidden', height: 348 },
   spotlightBody: { padding: spacing.lg, gap: 10 },
   chartCard: { width: 150, gap: 6 },
+  watchTile: { width: 128, gap: 6 },
 });
