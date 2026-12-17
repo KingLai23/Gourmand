@@ -11,6 +11,26 @@ Where a change can go live:
 - **App build:** a new build with `npm run build:android` (needed for native changes).
 - **Dashboard:** a setting changed by hand in Supabase, Google Cloud or Expo.
 
+## 2026-12-17
+
+- **Not on phones yet: writing a review from the tab bar, and Home polish** (`main` at `ef664bc`).
+  The code is JavaScript only, but it sits on top of the watchlist changes, which need a new app
+  build (`npm run build:android`) because of `expo-blur`. So it reaches phones with that build, not
+  with an app update to the installed one (runtime `64a8671e`). Not checked on a phone.
+  - A raised "+" Review sticker in the middle of the tab bar opens the review form from any tab.
+    Home's "+" beside the search bar is gone. The tab bar has five evenly spaced slots and is
+    wider (366 pt on a 390 pt phone); the selected tab's highlight keeps its width.
+  - Before anyone has reviewed anything, Home shows one "Start your food diary" card with a
+    "Write your first review" button, in place of an empty Top 10 and an empty feed.
+  - From your friends now comes before Recently reviewed, and an empty Recently reviewed is hidden.
+  - Sections show grey placeholder cards while they load. When Home can't load at all, it shows one
+    error with one Try again, not one per section. A friends list that fails to load shows an
+    error instead of the "Find friends" prompt.
+  - Top 10: the number one's card keeps only "On the map" (tapping the card opens the place), and
+    See all is an accent-coloured link like the other sections'.
+  - Search bars and the buttons beside them are 44 pt tall, the watchlist's place chips are
+    taller, and both search bars say "Search restaurants".
+
 ## 2026-12-16
 
 - **Database:** six more profile pictures: `croissant`, `taco`, `donut`, `ramen`, `icecream` and
