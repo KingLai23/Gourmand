@@ -11,6 +11,30 @@ Where a change can go live:
 - **App build:** a new build with `npm run build:android` (needed for native changes).
 - **Dashboard:** a setting changed by hand in Supabase, Google Cloud or Expo.
 
+## 2026-12-18
+
+- **Database live, app not on phones yet: guest mode** (user request 2026-12-18; `main` at
+  `61568ee`). JavaScript only on the app side; it reaches phones with the next app update. Not
+  checked on a phone.
+  **Database:** migration `20261218000000_guest_read` applied on 2026-12-18. Before that, it ran
+  with the demo data and the smoke test in a rolled-back transaction (all checks passed); after it,
+  the smoke test passed again on the live schema, and `db.ts` came out unchanged. Signed-out
+  visitors can now read profiles (username, picture, when they joined), restaurants, reviews, the
+  weekly Top 10 and review photos, through the app or with its public key. They still can't write
+  anything or see follows and watchlists. The app on phones still asks everyone to sign in until the
+  next app update.
+  - "Continue without an account" under the Google button opens the app read only, and the app
+    remembers it until you sign in.
+  - Without an account the tab bar is Home and Restaurants, with no Review button. Settings and a
+    Sign in button sit at the top right of both, and Settings keeps light / dark and the accent
+    colour. Every Sign in opens the sign-in screen.
+  - Guests see the Top 10, Recently reviewed, restaurants, restaurant pages, profiles and photos.
+    Anything that needs an account or follows is left out: the watchlist and "From people you
+    follow" feeds, review and watch buttons, follow buttons and counts, the Reviewed by filter, and
+    map search through Google (places nobody has reviewed, typed areas).
+  - Filters' Cancel on iOS now has room around the word inside its glass button, like Done on Find
+    people.
+
 ## 2026-12-17
 
 - **Not on phones yet: Followers tab touch-ups** (user requests 2026-12-17; `main` at `cd12f77`).
