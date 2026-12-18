@@ -120,19 +120,21 @@ export default function UserProfileScreen() {
               person={person}
               // Until the full profile arrives the date is unknown (a cached stand-in has none).
               joined={profile.isPlaceholderData ? '' : person?.created_at}
-              tags={person ? <RelationshipTag userId={person.id} /> : undefined}
+              // Without an account (2026-12-18): only who they are and their reviews. No follow button,
+              // follow counts or relationship, as follows are for signed-in people.
+              tags={person && session ? <RelationshipTag userId={person.id} /> : undefined}
               // Their lists are private, so the counts aren't links.
-              follows={{ counts: followCounts }}
-              action={person ? <FollowButton userId={person.id} username={person.username} /> : undefined}
+              follows={session ? { counts: followCounts } : undefined}
+              action={person && session ? <FollowButton userId={person.id} username={person.username} /> : undefined}
             />
           </View>
 
-          {person && <RequestBanner userId={person.id} username={person.username} />}
+          {person && session && <RequestBanner userId={person.id} username={person.username} />}
 
           <ProfileStats stats={stats} loading={reviews.isLoading} />
 
           {/* Only shown when you follow each other; otherwise nothing, or why. */}
-          {person && <PersonWatchlist userId={person.id} username={person.username} />}
+          {person && session && <PersonWatchlist userId={person.id} username={person.username} />}
 
           <View style={styles.section}>
             <AppText variant="heading" accessibilityRole="header">

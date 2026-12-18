@@ -1,5 +1,5 @@
 import Slider from '@react-native-community/slider';
-import { router, Stack } from 'expo-router';
+import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,12 +7,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRestaurantCount, useReviewedCities } from '@/api/restaurants';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
+import { ModalHeaderButton } from '@/components/DoneHeaderButton';
 import { RatingBadge } from '@/components/RatingBadge';
 import { SegmentedControl } from '@/components/SegmentedControl';
 import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { setRestaurantFilters, useRestaurantFilters } from '@/hooks/useRestaurantFilters';
+import { useAuth } from '@/lib/auth';
 import { useTheme } from '@/theme/ThemeProvider';
-import { fonts, radius, spacing } from '@/theme/tokens';
+import { radius, spacing } from '@/theme/tokens';
 import { formatRating, ratingColor } from '@/utils/rating';
 import { resetFilters, type RestaurantFilters, type ReviewedBy } from '@/utils/restaurantFilters';
 
@@ -38,6 +40,7 @@ export default function FiltersScreen() {
   const { colors } = useTheme();
   const applied = useRestaurantFilters();
   const [draft, setDraft] = useState<RestaurantFilters>(applied);
+  const signedIn = useAuth().session !== null;
   // Count once the filters stop changing: a slider moves in 0.5 steps, and each step would
   // otherwise send its own count request. "Show" still applies the draft as it is.
   const settledDraft = useDebouncedValue(draft, 150);
@@ -66,15 +69,7 @@ export default function FiltersScreen() {
     <SafeAreaView edges={['bottom']} style={[styles.flex, { backgroundColor: colors.background }]}>
       {Platform.OS === 'ios' && (
         // Swiping down also closes it, but nothing on screen said so.
-        <Stack.Screen
-          options={{
-            headerLeft: () => (
-              <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button">
-                <AppText style={[styles.cancel, { color: colors.accentText }]}>Cancel</AppText>
-              </Pressable>
-            ),
-          }}
-        />
+        <ModalHeaderButton label="Cancel" side="left" />
       )}
       <ScrollView contentContainerStyle={styles.content} contentInsetAdjustmentBehavior="automatic">
         <Section title="City">
@@ -138,9 +133,12 @@ export default function FiltersScreen() {
           />
         </Section>
 
-        <Section title="Reviewed by">
-          <SegmentedControl options={REVIEWED_BY} value={draft.reviewedBy} onChange={(v) => set('reviewedBy', v)} />
-        </Section>
+        {/* Following and Me need an account (2026-12-18). */}
+        {signedIn && (
+          <Section title="Reviewed by">
+            <SegmentedControl options={REVIEWED_BY} value={draft.reviewedBy} onChange={(v) => set('reviewedBy', v)} />
+          </Section>
+        )}
       </ScrollView>
 
       <View style={[styles.footer, { borderTopColor: colors.border, backgroundColor: colors.background }]}>
@@ -188,7 +186,6 @@ function Chip({ label, selected, onPress }: { label: string; selected: boolean; 
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  cancel: { fontFamily: fonts.medium, fontSize: 17, lineHeight: 22 },
   content: { padding: spacing.lg, gap: spacing.xl, paddingBottom: spacing.xxl },
   section: { gap: spacing.sm },
   group: { borderRadius: radius.lg, borderWidth: 1, overflow: 'hidden' },

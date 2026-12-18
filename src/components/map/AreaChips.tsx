@@ -5,6 +5,7 @@ import { AppText } from '@/components/AppText';
 import { FilterChip } from '@/components/FilterChip';
 import { AreaSheet } from '@/components/map/AreaSheet';
 import { setMapArea, useMapArea } from '@/hooks/useMapArea';
+import { useAuth } from '@/lib/auth';
 import { getCurrentPoint } from '@/lib/location';
 import { spacing } from '@/theme/tokens';
 
@@ -15,9 +16,13 @@ type Props = {
   prefix?: string;
 };
 
-/** "Near me" and "Area or address": where the map is looking. Opens the Search near sheet. */
+/**
+ * "Near me" and "Area or address": where the map is looking. Opens the Search near sheet. Without an
+ * account only "Near me": typing an area searches Google, which is for signed-in people (2026-12-18).
+ */
 export function AreaChips({ trailing, prefix }: Props) {
   const area = useMapArea();
+  const signedIn = useAuth().session !== null;
   const [sheetOpen, setSheetOpen] = useState(false);
   const [locating, setLocating] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -45,12 +50,14 @@ export function AreaChips({ trailing, prefix }: Props) {
           selected={area?.kind === 'me'}
           onPress={nearMe}
         />
-        <FilterChip
-          label={area?.kind === 'place' ? shorten(area.label) : 'Area or address'}
-          icon={area?.kind === 'place' ? 'location' : 'search'}
-          selected={area?.kind === 'place'}
-          onPress={() => setSheetOpen(true)}
-        />
+        {signedIn && (
+          <FilterChip
+            label={area?.kind === 'place' ? shorten(area.label) : 'Area or address'}
+            icon={area?.kind === 'place' ? 'location' : 'search'}
+            selected={area?.kind === 'place'}
+            onPress={() => setSheetOpen(true)}
+          />
+        )}
         {trailing && (
           <AppText variant="caption" color="textMuted" style={styles.trailing} numberOfLines={1}>
             {trailing}
@@ -62,7 +69,7 @@ export function AreaChips({ trailing, prefix }: Props) {
           {message}
         </AppText>
       )}
-      <AreaSheet visible={sheetOpen} onClose={() => setSheetOpen(false)} />
+      {signedIn && <AreaSheet visible={sheetOpen} onClose={() => setSheetOpen(false)} />}
     </View>
   );
 }

@@ -95,8 +95,8 @@ The function limits how many Google calls each user, and all users together, can
 
 **Who can do what**
 
-- Signed-out visitors can't see anything.
-- Signed-in users can read every profile, restaurant and review.
+- Anyone, signed in or not, can read every profile (username, picture, when they joined), restaurant and review, review photos, and this week's Top 10 (guest mode, 2026-12-18). Signed-out visitors can't write anything, and can't see follows or watchlists.
+- Signed-in users can also see follows and watchlists as below, and search Google for places.
 - Users can only change their own username, their own profile picture (one of the app's 14, or back to their Google photo; nothing can be uploaded) and their own reviews, and can't move a review to another restaurant.
 - Users can only upload photos to, and delete photos from, their own folder, and a review can only list its author's photos.
 - Users can only change their own watchlist, which holds at most 10 places. They can see their own and those of people they follow each other with; a one-way follow or a pending request shows nothing.

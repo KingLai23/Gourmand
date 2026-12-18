@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Session } from '@supabase/supabase-js';
 import { useQueryClient } from '@tanstack/react-query';
 import Constants from 'expo-constants';
@@ -102,18 +103,42 @@ async function signInWithGoogle(): Promise<SignInOutcome> {
 
 type AuthContextValue = {
   session: Session | null;
-  /** True until the saved session (if any) has been loaded from storage. */
+  /**
+   * Looking around without an account (user request 2026-12-18): they chose "Continue without an
+   * account" and haven't signed in since. Remembered on the phone, so the app reopens on Home.
+   */
+  guest: boolean;
+  /** True until the saved session (if any) and the guest choice have been loaded from storage. */
   loading: boolean;
   signInWithGoogle: () => Promise<SignInOutcome>;
+  /** "Continue without an account": into the app, signed out. */
+  continueAsGuest: () => void;
   signOut: () => Promise<void>;
 };
+
+const GUEST_KEY = 'gourmand.guest';
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [session, setSession] = useState<Session | null>(null);
-  const [loading, setLoading] = useState(isSupabaseConfigured);
+  const [sessionLoading, setSessionLoading] = useState(isSupabaseConfigured);
+  const [guestChoice, setGuestChoice] = useState(false);
+  const [guestLoading, setGuestLoading] = useState(true);
+  const loading = sessionLoading || guestLoading;
+
+  useEffect(() => {
+    AsyncStorage.getItem(GUEST_KEY)
+      .then((v) => setGuestChoice(v === '1'))
+      .catch(() => {})
+      .finally(() => setGuestLoading(false));
+  }, []);
+
+  const setGuest = useCallback((on: boolean) => {
+    setGuestChoice(on);
+    (on ? AsyncStorage.setItem(GUEST_KEY, '1') : AsyncStorage.removeItem(GUEST_KEY)).catch(() => {});
+  }, []);
 
   // Don't show the previous user's data or filters to the next one.
   const forgetPreviousUser = useCallback(() => {
@@ -126,27 +151,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     supabase.auth
       .getSession()
       .then(({ data }) => setSession(data.session))
-      .finally(() => setLoading(false));
+      .finally(() => setSessionLoading(false));
 
     const { data } = supabase.auth.onAuthStateChange((event, newSession) => {
       setSession(newSession);
+      // Signing in ends looking around: signing out later goes back to the sign-in screen.
+      if (newSession) setGuest(false);
       // Also covers a session that ends without signOut(), e.g. when it can no longer be refreshed.
       if (event === 'SIGNED_OUT') forgetPreviousUser();
     });
     return () => data.subscription.unsubscribe();
-  }, [forgetPreviousUser]);
+  }, [forgetPreviousUser, setGuest]);
 
   const value = useMemo<AuthContextValue>(
     () => ({
       session,
+      guest: !session && guestChoice,
       loading,
       signInWithGoogle,
+      continueAsGuest: () => setGuest(true),
       signOut: async () => {
         await supabase.auth.signOut();
+        setGuest(false);
         forgetPreviousUser();
       },
     }),
-    [session, loading, forgetPreviousUser],
+    [session, guestChoice, loading, forgetPreviousUser, setGuest],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

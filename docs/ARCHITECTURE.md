@@ -15,9 +15,16 @@ live in `ThemeProvider` backed by AsyncStorage.
 
 1. The native splash stays up while Gloock 400 and Jost 400/500/600 load.
 2. `QueryClientProvider` (defaults: `staleTime` 30 s, `retry` 1) → `AuthProvider` → `AppThemeProvider`.
-3. The saved session and theme settings load from AsyncStorage in parallel; `LoadingScreen` until both
-   are ready.
-4. `Stack.Protected` splits the routes on whether you're signed in.
+3. The saved session, the guest choice and theme settings load from AsyncStorage in parallel;
+   `LoadingScreen` until all are ready.
+4. `Stack.Protected` splits the routes. Signed in or a guest (`useAuth().guest`, "Continue without an
+   account", 2026-12-18): the tabs, restaurant and user pages, Settings, filters and the accent picker.
+   Inside that, signed in only: review/new, review/[id]/edit, watchlist/add and find-people. Not signed
+   in: sign-in, which a guest can also open from Sign in. In the tabs, `Tabs.Protected` keeps You and
+   Followers to signed-in people, and `FloatingTabBar` leaves out the Review sticker without a session.
+   Guest reads work because the anon role can select profiles, restaurants, reviews, the stats views,
+   `weekly_top_rated()` and review photos (`20261218000000_guest_read.sql`); everything else stays
+   authenticated-only, and the `places` function still needs a signed-in token.
 
 ## Screens
 
@@ -27,7 +34,7 @@ live in `ThemeProvider` backed by AsyncStorage.
 | `(tabs)/restaurants` | Paged, filtered list of reviewed places, ranked on score sorts, with who has been; sort pill and sheet; Nearest (within 50 km of the map area); map view | `useRestaurantList` (infinite, 25/page), `useNearestRestaurants`, `useRestaurantCount`, `usePlacePeople`, `useWatchlist` | `RestaurantCard`, `SearchBar`, `FilterChip`, `ActionSheet`, `AreaChips`, `LoadError`, `Skeleton` |
 | `(tabs)/profile` (You) | Avatar (tap to change), username, stats, watchlist (hold a place to remove it), my reviews | `useMyProfile`, `useMyReviews`, `useUpdateAvatarChoice`, `useWatchlist`, `useRemoveFromWatchlist` | `ProfileHeader`, `AvatarPicker`, `UsernameEditor`, `ProfileStats`, `WatchlistShelf`, `ReviewFilterControls`, `ReviewCard`, `LoadError` |
 | `(tabs)/followers` | Requests to follow you (accept / decline); Following (most recently active first, each with whether they follow you back, their latest review and count; your unanswered requests under them, with Cancel) and Followers (Follow back); search from 8; hold to view, unfollow or remove | `useConnections`, `useFollowingActivity`, `useUnfollow`, `useRemoveFollower`, `useAcceptFollower` | `FollowRow`, `PersonRow`, `FollowAction`, `RequestActions`, `SegmentedControl`, `ActionSheet`, `SearchBar`, `LoadError`, `Skeleton` |
-| `settings` (from the gear on You) | Appearance, accent colour, sign out | `useTheme`, `useAuth` | `SegmentedControl`, `ColorSwatch` |
+| `settings` (from the gear on You, or beside a guest's Sign in) | Appearance, accent colour, sign out (a guest: Sign in, which opens `sign-in`) | `useTheme`, `useAuth` | `SegmentedControl`, `ColorSwatch` |
 | `restaurant/[id]` | Hero photo (or monogram), address → Maps, rating spread, Watch / Watching, reviews (filters from 6); name in the header once scrolled | `useRestaurant`, `useRestaurantStats`, `useRestaurantReviews`, `useIsWatching`, `useAddToWatchlist`/`useRemoveFromWatchlist` | `RestaurantHero`, `RatingBreakdown`, `ReviewCard`, `LoadError`, `Skeleton` |
 | `user/[id]` | Someone's profile, Follow / Requested / Following and a "Follows you" tag, Accept / Decline when they've asked to follow you, their watchlist if you follow each other (view only, an empty one says so; a one-way follow says why it's hidden; hidden otherwise); name in the header once scrolled; offline vs not found | `useProfile`, `useUserReviews`, `useUserWatchlist`, `useRelationship`, `useFollow`/`useUnfollow` | `ProfileHeader`, `ProfileStats`, `PersonWatchlist`, `RequestActions`, `ReviewCard`, `LoadError` |
 | `review/new` (modal) | Review form; warns if you already reviewed the place | `useRestaurant`, `useMyReviewFor`, `useCreateReview` | `ReviewForm` (`PlacesAutocomplete`, `RatingInput`, `PhotoPicker`, `VisitDatePicker`) |
@@ -36,7 +43,7 @@ live in `ThemeProvider` backed by AsyncStorage.
 | `accent-picker` (modal) | Colour wheel + hex | none | `reanimated-color-picker` |
 | `find-people` (modal) | Username search (`q` starts it); a result opens the profile; Follow asks to follow | `useUserSearch`, `useFollow` | `SearchBar`, `PersonRow`, `LoadError`, `Skeleton` |
 | `watchlist/add` (modal) | Add places to your watchlist: the review form's search and map; stays open to add several and lists them, each with ✕; tapping a place already on the list takes it off; says when it's full (places faded, "List full"); rows show Gourmand scores; Done closes it | `useWatchlist`, `useAddToWatchlist`, `useRemoveFromWatchlist` | `PlacesAutocomplete` |
-| `sign-in` | Wordmark, tagline, Google button | `useAuth` | `Button` |
+| `sign-in` | Wordmark, tagline, Google button, "Continue without an account" | `useAuth` | `Button` |
 | `auth/callback` | Finishes the OAuth code exchange when Android delivers it as a deep link | `exchangeAuthCode` | none |
 
 Several screens keep small private components inside the screen file (`Discover`, `FollowButton`,

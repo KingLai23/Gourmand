@@ -2,7 +2,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams, useScrollToTop } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import {
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -10,7 +9,6 @@ import {
   type ScrollViewInstance,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { useFollowCounts } from '@/api/follows';
 import { profileKeys, useMyProfile } from '@/api/profiles';
@@ -28,12 +26,12 @@ import { ReviewCard } from '@/components/ReviewCard';
 import { ReviewFilterControls } from '@/components/ReviewFilterControls';
 import { ScrollFade, useScrollFade } from '@/components/ScrollFade';
 import { ReviewListSkeleton } from '@/components/Skeleton';
-import { TopBar } from '@/components/TopBar';
+import { SettingsButton, TopBar } from '@/components/TopBar';
 import { UsernameEditor } from '@/components/UsernameEditor';
 import { WatchlistShelf } from '@/components/WatchlistShelf';
 import { useScrollGlide } from '@/hooks/useScrollGlide';
 import { useTheme } from '@/theme/ThemeProvider';
-import { radius, spacing } from '@/theme/tokens';
+import { spacing } from '@/theme/tokens';
 import { profileStats, searchMyReviews } from '@/utils/profileStats';
 import {
   DEFAULT_REVIEW_FILTERS,
@@ -120,21 +118,7 @@ export default function ProfileScreen() {
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.accentText} />
           }>
-          <TopBar
-            trailing={
-              <Pressable
-                onPress={() => router.push('/settings')}
-                hitSlop={6}
-                accessibilityRole="button"
-                accessibilityLabel="Settings"
-                style={({ pressed }) => [
-                  styles.settingsButton,
-                  { backgroundColor: pressed ? colors.surfaceRaised : colors.surface, borderColor: colors.border },
-                ]}>
-                <Ionicons name="settings-outline" size={19} color={colors.text} />
-              </Pressable>
-            }
-          />
+          <TopBar trailing={<SettingsButton />} />
 
           {profile || isLoading ? (
             // Your email isn't shown here: this page gets shown to people. It's in Settings.
@@ -222,13 +206,5 @@ export default function ProfileScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl },
-  settingsButton: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   section: { gap: spacing.md, marginTop: spacing.sm },
 });

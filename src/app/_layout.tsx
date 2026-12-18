@@ -47,7 +47,7 @@ export default function RootLayout() {
 
 function ThemedNavigation() {
   const { scheme, colors, ready } = useTheme();
-  const { session, loading: authLoading } = useAuth();
+  const { session, guest, loading: authLoading } = useAuth();
   const signedIn = session !== null;
 
   // Hand over from the native splash to our own dark LoadingScreen straight away, so the
@@ -85,23 +85,14 @@ function ThemedNavigation() {
           headerShadowVisible: false,
           headerStyle: { backgroundColor: colors.background },
         }}>
-        {/* Signed in: the app. Signed out, any of these routes sends you to sign-in. */}
-        <Stack.Protected guard={signedIn} redirectTo="sign-in">
+        {/* Signed in, or looking around without an account (2026-12-18): the app. Otherwise any of
+            these routes sends you to sign-in. */}
+        <Stack.Protected guard={signedIn || guest} redirectTo="sign-in">
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="restaurant/[id]" options={{ title: '' }} />
           <Stack.Screen name="restaurant-map/[id]" options={{ title: '' }} />
           <Stack.Screen name="user/[id]" options={{ title: '' }} />
           <Stack.Screen name="settings" options={{ title: '' }} />
-          <Stack.Screen name="find-people" options={{ title: 'Find people', presentation: 'modal' }} />
-          <Stack.Screen
-            name="watchlist/add"
-            options={{ title: 'Add to watchlist', presentation: 'modal' }}
-          />
-          <Stack.Screen name="review/new" options={{ title: 'New review', presentation: 'modal' }} />
-          <Stack.Screen
-            name="review/[id]/edit"
-            options={{ title: 'Edit review', presentation: 'modal' }}
-          />
           {/* Regular modal sheets, like the review form. Fixed-height formSheets collapsed their
               full-height content to nothing, which left the color wheel blank. */}
           <Stack.Screen name="filters" options={{ title: 'Filters', presentation: 'modal' }} />
@@ -109,9 +100,24 @@ function ThemedNavigation() {
             name="accent-picker"
             options={{ title: 'Custom color', presentation: 'modal' }}
           />
+
+          {/* Only with an account: a guest who reaches one (a link) is sent to sign in. */}
+          <Stack.Protected guard={signedIn} redirectTo="sign-in">
+            <Stack.Screen name="find-people" options={{ title: 'Find people', presentation: 'modal' }} />
+            <Stack.Screen
+              name="watchlist/add"
+              options={{ title: 'Add to watchlist', presentation: 'modal' }}
+            />
+            <Stack.Screen name="review/new" options={{ title: 'New review', presentation: 'modal' }} />
+            <Stack.Screen
+              name="review/[id]/edit"
+              options={{ title: 'Edit review', presentation: 'modal' }}
+            />
+          </Stack.Protected>
         </Stack.Protected>
 
-        {/* Signed out: only the sign-in screen. Once signed in, it sends you to the tabs. */}
+        {/* Signed out: the sign-in screen, first thing, or opened by a guest's Sign in button.
+            Once signed in, it sends you to the tabs. */}
         <Stack.Protected guard={!signedIn} redirectTo="(tabs)">
           <Stack.Screen name="sign-in" options={{ headerShown: false, animation: 'fade' }} />
         </Stack.Protected>

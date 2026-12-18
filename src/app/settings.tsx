@@ -29,7 +29,11 @@ const appearanceOptions: { value: ThemePreference; label: string; icon: 'contras
 const SWATCHES_PER_ROW = 6;
 const defaultName = accentPresets.find((p) => p.hex === DEFAULT_ACCENT)?.name ?? 'the default';
 
-/** Settings, opened from the gear on the You tab. */
+/**
+ * Settings, opened from the gear on the You tab, or beside Sign in at the top of Home and
+ * Restaurants without an account (2026-12-18). Appearance and accent are kept on the phone, so they
+ * work either way; without an account, Account has Sign in, which opens the sign-in screen.
+ */
 export default function SettingsScreen() {
   const { colors, preference, setPreference, accent, setAccent } = useTheme();
   const preset = accentPresets.find((p) => p.hex === accent);
@@ -159,33 +163,44 @@ export default function SettingsScreen() {
       </Section>
 
       <Section title="Account">
-        <View style={[styles.card, styles.account, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          {session?.user.email && (
-            <View style={styles.signedIn}>
-              <Avatar
-                uri={profile?.avatar_url}
-                choice={profile?.avatar_choice}
-                name={profile?.username ?? session.user.email}
-                size={48}
-              />
-              <View style={styles.flex}>
-                <AppText variant="caption" color="textSecondary">
-                  Signed in as
-                </AppText>
-                <AppText style={styles.email} numberOfLines={1}>
-                  {session.user.email}
-                </AppText>
+        {!session ? (
+          <View style={[styles.card, styles.account, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <AppText color="textSecondary">
+              You’re looking around without an account. Sign in to rate places, follow people whose taste you
+              trust and keep a watchlist.
+            </AppText>
+            {/* Every Sign in opens the sign-in screen (user request 2026-12-18). */}
+            <Button label="Sign in" icon="person-circle-outline" onPress={() => router.push('/sign-in')} />
+          </View>
+        ) : (
+          <View style={[styles.card, styles.account, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            {session.user.email && (
+              <View style={styles.signedIn}>
+                <Avatar
+                  uri={profile?.avatar_url}
+                  choice={profile?.avatar_choice}
+                  name={profile?.username ?? session.user.email}
+                  size={48}
+                />
+                <View style={styles.flex}>
+                  <AppText variant="caption" color="textSecondary">
+                    Signed in as
+                  </AppText>
+                  <AppText style={styles.email} numberOfLines={1}>
+                    {session.user.email}
+                  </AppText>
+                </View>
               </View>
-            </View>
-          )}
-          <Button
-            label="Sign out"
-            icon="log-out-outline"
-            variant="quietDanger"
-            loading={signingOut}
-            onPress={confirmSignOut}
-          />
-        </View>
+            )}
+            <Button
+              label="Sign out"
+              icon="log-out-outline"
+              variant="quietDanger"
+              loading={signingOut}
+              onPress={confirmSignOut}
+            />
+          </View>
+        )}
       </Section>
 
       {/* The version sits down here, out of the title's way. */}

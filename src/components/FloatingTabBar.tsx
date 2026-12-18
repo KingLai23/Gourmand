@@ -11,6 +11,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { AppText } from '@/components/AppText';
 import { useTabBlurTarget } from '@/components/TabBlurTargets';
+import { useAuth } from '@/lib/auth';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts, spacing } from '@/theme/tokens';
 import { deepen, mixColors } from '@/utils/color';
@@ -127,13 +128,20 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: B
   const { width } = useWindowDimensions();
   const keyboardOpen = useKeyboardOpen();
   const blurTarget = useTabBlurTarget(state.routes[state.index].key);
+  // Without an account there's no Review: the bar is just Home and Restaurants (2026-12-18).
+  const review = useAuth().session !== null;
 
   const tabs = state.routes.length;
-  const capsuleWidth = (Math.min(width - FOUR_TAB_MARGIN * 2, FOUR_TAB_MAX_WIDTH) - BAR_PADDING * 2) / tabs;
-  const barWidth = Math.min(capsuleWidth * tabs + REVIEW_ALLOWANCE + BAR_PADDING * 2, width - MIN_SIDE_MARGIN * 2);
-  // Five equal slots: the tabs, with Review in the middle.
-  const slotWidth = (barWidth - BAR_PADDING * 2) / (tabs + 1);
-  const slotOf = (index: number) => (index < REVIEW_SLOT ? index : index + 1);
+  // Each tab keeps its four-tab width, however many there are, so a guest's two-tab bar is a
+  // smaller tray rather than two stretched tabs.
+  const capsuleWidth = (Math.min(width - FOUR_TAB_MARGIN * 2, FOUR_TAB_MAX_WIDTH) - BAR_PADDING * 2) / 4;
+  const barWidth = Math.min(
+    capsuleWidth * tabs + (review ? REVIEW_ALLOWANCE : 0) + BAR_PADDING * 2,
+    width - MIN_SIDE_MARGIN * 2,
+  );
+  // Equal slots: the tabs, with Review in the middle when there is one.
+  const slotWidth = (barWidth - BAR_PADDING * 2) / (tabs + (review ? 1 : 0));
+  const slotOf = (index: number) => (review && index >= REVIEW_SLOT ? index + 1 : index);
   // The capsule is centred on its tab, but never closer than BAR_PADDING to the tray's ends, so its
   // corners stay concentric with the tray's.
   const capsuleX = Math.min(
@@ -224,7 +232,7 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: B
 
   // The Review slot: room for the sticker (drawn over the tray, below) above its name, which lines
   // up with the tabs' names. This is what screen readers find; the sticker is hidden from them.
-  items.splice(
+  if (review) items.splice(
     REVIEW_SLOT,
     0,
     <Pressable
@@ -336,7 +344,7 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: B
           </View>
         </View>
       )}
-      {sticker}
+      {review && sticker}
     </View>
   );
 }

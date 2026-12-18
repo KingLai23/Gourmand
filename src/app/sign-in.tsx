@@ -1,5 +1,6 @@
+import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
@@ -10,7 +11,7 @@ import { isSupabaseConfigured } from '@/lib/supabase';
 import { spacing } from '@/theme/tokens';
 
 export default function SignInScreen() {
-  const { signInWithGoogle } = useAuth();
+  const { signInWithGoogle, guest, continueAsGuest } = useAuth();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -26,6 +27,19 @@ export default function SignInScreen() {
       setBusy(false);
     }
   };
+
+  // "Continue without an account": a guest who came here from Sign in goes back where they were;
+  // anyone else starts looking around from Home, once the guards let them into the tabs.
+  const [lookingAround, setLookingAround] = useState(false);
+  const lookAround = () => {
+    if (guest && router.canGoBack()) {
+      router.back();
+      return;
+    }
+    continueAsGuest();
+    setLookingAround(true);
+  };
+  if (lookingAround && guest) return <Redirect href="/" />;
 
   return (
     <Screen edges={['top', 'bottom']} contentStyle={styles.content}>
@@ -43,6 +57,18 @@ export default function SignInScreen() {
         disabled={!isSupabaseConfigured}
         onPress={onPress}
       />
+
+      {/* Plain text under the button (user request 2026-12-18), 44 tall to tap. */}
+      <Pressable
+        onPress={lookAround}
+        disabled={busy}
+        accessibilityRole="button"
+        accessibilityHint="Look at reviews and restaurants without signing in"
+        style={({ pressed }) => [styles.lookAround, pressed && styles.pressed]}>
+        <AppText variant="label" color="textSecondary">
+          Continue without an account
+        </AppText>
+      </Pressable>
 
       {error && (
         <AppText variant="caption" color="danger" style={styles.center} accessibilityRole="alert">
@@ -62,4 +88,6 @@ const styles = StyleSheet.create({
   content: { justifyContent: 'center' },
   hero: { alignItems: 'center', gap: spacing.sm, marginBottom: spacing.xl },
   center: { textAlign: 'center' },
+  lookAround: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.md },
+  pressed: { opacity: 0.6 },
 });

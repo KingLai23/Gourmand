@@ -33,6 +33,7 @@ import { setMapArea, useMapArea } from '@/hooks/useMapArea';
 import { useMapView } from '@/hooks/useMapView';
 import { setRestaurantFilters, useRestaurantFilters } from '@/hooks/useRestaurantFilters';
 import { getCurrentPoint } from '@/lib/location';
+import { useAuth } from '@/lib/auth';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts, radius, spacing } from '@/theme/tokens';
 import type { RestaurantStats } from '@/types/models';
@@ -74,6 +75,7 @@ export default function RestaurantsScreen() {
   const near = useNearestRestaurants(filters, area, nearest && !showMap);
   const count = useRestaurantCount(filters, !nearest && !showMap);
   const people = usePlacePeople();
+  const signedIn = useAuth().session !== null;
   const watchlist = useWatchlist();
   const watchedIds = useMemo(
     () => new Set((watchlist.data ?? []).map((w) => w.restaurant.id)),
@@ -262,7 +264,7 @@ export default function RestaurantsScreen() {
       icon="restaurant-outline"
       title="No restaurants yet"
       message="Every restaurant with at least one review shows up here."
-      action={<Button label="Write a review" icon="add" onPress={() => router.push('/review/new')} />}
+      action={signedIn ? <Button label="Write a review" icon="add" onPress={() => router.push('/review/new')} /> : undefined}
     />
   );
 
@@ -375,6 +377,8 @@ function SortPill({ label, onPress }: { label: string; onPress: () => void }) {
 function MapOfRestaurants({ bottomInset, filtered }: { bottomInset: number; filtered: boolean }) {
   const filters = useRestaurantFilters();
   const places = useMapRestaurants(filters);
+  // Unreviewed places come from Google, which is for signed-in people only.
+  const signedIn = useAuth().session !== null;
   return (
     <RestaurantsMap
       restaurants={places.data}
@@ -382,7 +386,7 @@ function MapOfRestaurants({ bottomInset, filtered }: { bottomInset: number; filt
       failed={places.isError}
       onRetry={() => places.refetch()}
       variant="carousel"
-      showUnreviewed={!filtered && !filters.name.trim()}
+      showUnreviewed={signedIn && !filtered && !filters.name.trim()}
       bottomInset={bottomInset}
       countSuffix={filtered ? 'filtered' : undefined}
     />

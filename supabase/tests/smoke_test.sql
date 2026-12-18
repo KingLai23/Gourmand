@@ -649,21 +649,49 @@ begin
   end;
 end $$;
 
--- ── Signed out (anon): no access at all ───────────────────────────────────
+-- ── Signed out (anon): guests read, never write ──────────────────────────
+-- Guest mode (2026-12-18): reviews, restaurants, profiles, stats, cities, the Top 10 and review
+-- photos are readable; nothing is writable; follows and watchlists stay private.
 reset role;
 set local role anon;
 
 do $$
+declare
+  n int;
 begin
+  select count(*) into n from public.reviews;
+  if n = 0 then raise exception 'FAIL: guests can''t see reviews'; end if;
+  select count(*) into n from public.restaurants;
+  if n = 0 then raise exception 'FAIL: guests can''t see restaurants'; end if;
+  select count(*) into n from public.profiles;
+  if n = 0 then raise exception 'FAIL: guests can''t see profiles'; end if;
+  select count(*) into n from public.restaurant_stats;
+  if n = 0 then raise exception 'FAIL: guests can''t see restaurant stats'; end if;
+  perform 1 from public.reviewed_cities limit 1;
+  perform 1 from public.weekly_top_rated(10) limit 1;
+  perform 1 from storage.objects where bucket_id = 'review-photos' limit 1;
+  raise notice 'PASS: guests can read reviews, restaurants, profiles, stats, cities, the Top 10 and photos';
+
   begin
-    perform 1 from public.reviews limit 1;
-    raise exception 'FAIL: anon can read reviews';
-  exception when insufficient_privilege then raise notice 'PASS: anon can''t read reviews';
+    insert into public.reviews (restaurant_id, overall, food, service, atmosphere)
+      select id, 8, 8, 8, 8 from public.restaurants limit 1;
+    raise exception 'FAIL: a guest can write a review';
+  exception when insufficient_privilege then raise notice 'PASS: guests can''t write reviews';
   end;
   begin
-    perform 1 from public.restaurant_stats limit 1;
-    raise exception 'FAIL: anon can read restaurant_stats';
-  exception when insufficient_privilege then raise notice 'PASS: anon can''t read restaurant_stats';
+    update public.profiles set username = 'hacked';
+    raise exception 'FAIL: a guest can change a profile';
+  exception when insufficient_privilege then raise notice 'PASS: guests can''t change profiles';
+  end;
+  begin
+    delete from public.reviews;
+    raise exception 'FAIL: a guest can delete reviews';
+  exception when insufficient_privilege then raise notice 'PASS: guests can''t delete reviews';
+  end;
+  begin
+    insert into public.restaurants (google_place_id, name) values ('guest-test', 'Guest test');
+    raise exception 'FAIL: a guest can add a restaurant';
+  exception when insufficient_privilege then raise notice 'PASS: guests can''t add restaurants';
   end;
   begin
     perform 1 from public.follows limit 1;
@@ -694,11 +722,6 @@ begin
     perform 1 from public.follow_counts('d0000000-0000-4000-8000-000000000002');
     raise exception 'FAIL: anon can call follow_counts';
   exception when insufficient_privilege then raise notice 'PASS: anon can''t call follow_counts';
-  end;
-  begin
-    perform 1 from public.weekly_top_rated(10) limit 1;
-    raise exception 'FAIL: anon can read the weekly chart';
-  exception when insufficient_privilege then raise notice 'PASS: anon can''t read the weekly chart';
   end;
 end $$;
 

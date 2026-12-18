@@ -123,6 +123,8 @@ export default function HomeScreen() {
 /** Every reviewed place on a map; the search box narrows the pins by name. */
 function HomeMap({ query, bottomInset }: { query: string; bottomInset: number }) {
   const places = useMapRestaurants({ ...DEFAULT_FILTERS, name: query });
+  // Unreviewed places come from Google, which is for signed-in people only.
+  const signedIn = useAuth().session !== null;
   return (
     <RestaurantsMap
       restaurants={places.data}
@@ -130,7 +132,7 @@ function HomeMap({ query, bottomInset }: { query: string; bottomInset: number })
       failed={places.isError}
       onRetry={() => places.refetch()}
       variant="card"
-      showUnreviewed={!query.trim()}
+      showUnreviewed={signedIn && !query.trim()}
       bottomInset={bottomInset}
       countSuffix={query.trim() ? `matching “${query.trim()}”` : undefined}
     />
@@ -139,6 +141,8 @@ function HomeMap({ query, bottomInset }: { query: string; bottomInset: number })
 
 /** What Home shows when the search box is empty. */
 function Discover({ onRetryAll }: { onRetryAll: () => void }) {
+  // Without an account, Home is the Top 10 and everyone's reviews (user request 2026-12-18).
+  const signedIn = useAuth().session !== null;
   const chart = useWeeklyChart();
   const recent = useRecentReviews(10);
   const followingReviews = useFollowingReviews(10);
@@ -174,62 +178,68 @@ function Discover({ onRetryAll }: { onRetryAll: () => void }) {
             <EmptyState
               icon="trophy-outline"
               title="No chart yet"
-              message="The Top 10 comes out every Monday. Tap + to review a place, and it can make next week’s chart."
+              message={
+                signedIn
+                  ? 'The Top 10 comes out every Monday. Tap + to review a place, and it can make next week’s chart.'
+                  : 'The Top 10 comes out every Monday.'
+              }
             />
           )}
         </WeeklyChart>
       )}
 
-      <WatchlistReviews />
+      {signedIn && <WatchlistReviews />}
 
       {/* People you follow first: their opinions are the point of the app. Everyone's reviews follow. */}
-      <Section
-        title="From people you follow"
-        action={
-          followsAnyone
-            ? {
-                label: 'Following',
-                accessibilityLabel: 'Open Followers',
-                onPress: () => router.navigate('/followers'),
-              }
-            : undefined
-        }>
-        {followingReviews.isLoading || connections.isLoading ? (
-          <ReviewRowSkeleton />
-        ) : followingReviews.error || connections.error ? (
-          // A failed list would otherwise read as following nobody.
-          <LoadError
-            onRetry={() => {
-              connections.refetch();
-              followingReviews.refetch();
-            }}
-          />
-        ) : !followsAnyone ? (
-          waiting > 0 ? (
+      {signedIn && (
+        <Section
+          title="From people you follow"
+          action={
+            followsAnyone
+              ? {
+                  label: 'Following',
+                  accessibilityLabel: 'Open Followers',
+                  onPress: () => router.navigate('/followers'),
+                }
+              : undefined
+          }>
+          {followingReviews.isLoading || connections.isLoading ? (
+            <ReviewRowSkeleton />
+          ) : followingReviews.error || connections.error ? (
+            // A failed list would otherwise read as following nobody.
+            <LoadError
+              onRetry={() => {
+                connections.refetch();
+                followingReviews.refetch();
+              }}
+            />
+          ) : !followsAnyone ? (
+            waiting > 0 ? (
+              <EmptyState
+                icon="hourglass-outline"
+                title={waiting === 1 ? 'Your follow request is waiting' : `Your ${waiting} follow requests are waiting`}
+                message="Once someone accepts, their latest reviews show here."
+              />
+            ) : (
+              <EmptyState
+                icon="people-outline"
+                title="See what people you trust think"
+                message="Follow people to see their latest reviews here."
+                action={
+                  <Button label="Find people" icon="person-add-outline" onPress={() => router.push('/find-people')} />
+                }
+              />
+            )
+          ) : !followingReviews.data?.length ? (
             <EmptyState
-              icon="hourglass-outline"
-              title={waiting === 1 ? 'Your follow request is waiting' : `Your ${waiting} follow requests are waiting`}
-              message="Once someone accepts, their latest reviews show here."
+              icon="chatbubble-ellipses-outline"
+              title="The people you follow haven’t posted any reviews yet"
             />
           ) : (
-            <EmptyState
-              icon="people-outline"
-              title="See what people you trust think"
-              message="Follow people to see their latest reviews here."
-              action={
-                <Button label="Find people" icon="person-add-outline" onPress={() => router.push('/find-people')} />
-              }
-            />
-          )
-        ) : !followingReviews.data?.length ? (
-          <EmptyState
-            icon="chatbubble-ellipses-outline"
-            title="The people you follow haven’t posted any reviews yet"
-          />
-        ) : (
-          <ReviewRow reviews={followingReviews.data} />
-        )}
-      </Section>
+            <ReviewRow reviews={followingReviews.data} />
+          )}
+        </Section>
+      )}
 
       {!firstRun && showRecent && (
         <Section title="Recently reviewed">
@@ -252,6 +262,7 @@ function Discover({ onRetryAll }: { onRetryAll: () => void }) {
  */
 function FirstReview() {
   const { colors } = useTheme();
+  const signedIn = useAuth().session !== null;
   return (
     <View style={[styles.welcome, { backgroundColor: colors.surface, borderColor: colors.border }]}>
       {/* Examples, not data: hidden from screen readers. */}
@@ -269,7 +280,11 @@ function FirstReview() {
           next Monday’s Top 10.
         </AppText>
       </View>
-      <Button label="Write your first review" icon="add" onPress={() => router.push('/review/new')} />
+      {signedIn ? (
+        <Button label="Write your first review" icon="add" onPress={() => router.push('/review/new')} />
+      ) : (
+        <Button label="Sign in to write the first review" variant="secondary" onPress={() => router.push('/sign-in')} />
+      )}
     </View>
   );
 }
@@ -362,6 +377,7 @@ function SearchResults({ query }: { query: string }) {
   const search = useRestaurantSearch(query);
   const results: RestaurantStats[] = search.data ?? [];
   const trimmed = query.trim();
+  const signedIn = useAuth().session !== null;
 
   if (search.isLoading) return <ActivityIndicator color={colors.accentText} />;
   if (search.error) return <LoadError onRetry={() => search.refetch()} />;
@@ -371,13 +387,17 @@ function SearchResults({ query }: { query: string }) {
       <EmptyState
         icon="search-outline"
         title={`No reviews for “${trimmed}” yet`}
-        message="Be the first to review it."
+        message={signedIn ? 'Be the first to review it.' : 'Sign in to be the first to review it.'}
         action={
-          <Button
-            label="Review it"
-            icon="add"
-            onPress={() => router.push({ pathname: '/review/new', params: { q: trimmed } })}
-          />
+          signedIn ? (
+            <Button
+              label="Review it"
+              icon="add"
+              onPress={() => router.push({ pathname: '/review/new', params: { q: trimmed } })}
+            />
+          ) : (
+            <Button label="Sign in" variant="secondary" onPress={() => router.push('/sign-in')} />
+          )
         }
       />
     );

@@ -32,6 +32,7 @@ Phones, one-handed, often in dim restaurants or on the street. Expo Go during de
 - A watchlist of up to 10 places you want to try, on You; their reviews, yours included (user decision 2026-12-15), show on Home. A watchlist is visible only to its owner and the people they follow each other with (user decision 2026-12-15, carried over to follows 2026-12-17), on the owner's profile, view only.
 - One review per person per restaurant; everyone signed in sees all reviews.
 - Settings: light, dark or system appearance, and a user-chosen accent color (default tomato), a live preview of the accent, and a legend of the score colors.
+- Without an account (user request 2026-12-18): "Continue without an account" under the Google button looks around read-only. The tab bar is just Home and Restaurants (no Review sticker); Settings (appearance, accent, sign in) and a Sign in button sit at the top right of both. Guests see the Top 10, Recently reviewed, restaurants, restaurant pages, profiles and review photos; nothing that needs an account or follows shows (watchlist and following feeds, follow buttons and counts, review and watch buttons, Following / Me filters, Google search for unreviewed places or typed areas). The choice is remembered on the phone; signing in or out ends it.
 - Must keep running in Expo Go: only libraries Expo Go bundles, plus pure-JS packages and font assets.
 
 ## Brand Commitments

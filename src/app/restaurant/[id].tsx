@@ -229,28 +229,39 @@ export default function RestaurantDetailScreen() {
             />
           ) : null}
 
-          <View style={styles.actions}>
-            {!noReviews && (
-              <View style={styles.flex}>
-                {mine ? (
-                  <Button
-                    label="Edit my review"
-                    icon="create-outline"
-                    variant="secondary"
-                    onPress={() => router.push(`/review/${mine.id}/edit`)}
-                  />
-                ) : (
-                  <Button
-                    label="Review this place"
-                    icon="add"
-                    disabled={reviews.isLoading}
-                    onPress={() => router.push({ pathname: '/review/new', params: { restaurantId: place.id } })}
-                  />
-                )}
-              </View>
-            )}
-            <WatchButton restaurantId={place.id} name={place.name} />
-          </View>
+          {/* Without an account (2026-12-18): one way in, in place of Review and Watch. */}
+          {!session && (
+            <Button
+              label={noReviews ? 'Sign in to write the first review' : 'Sign in to review this place'}
+              variant="secondary"
+              onPress={() => router.push('/sign-in')}
+            />
+          )}
+
+          {session && (
+            <View style={styles.actions}>
+              {!noReviews && (
+                <View style={styles.flex}>
+                  {mine ? (
+                    <Button
+                      label="Edit my review"
+                      icon="create-outline"
+                      variant="secondary"
+                      onPress={() => router.push(`/review/${mine.id}/edit`)}
+                    />
+                  ) : (
+                    <Button
+                      label="Review this place"
+                      icon="add"
+                      disabled={reviews.isLoading}
+                      onPress={() => router.push({ pathname: '/review/new', params: { restaurantId: place.id } })}
+                    />
+                  )}
+                </View>
+              )}
+              <WatchButton restaurantId={place.id} name={place.name} />
+            </View>
+          )}
 
           <View style={styles.section}>
             <AppText variant="heading" accessibilityRole="header">
@@ -264,11 +275,14 @@ export default function RestaurantDetailScreen() {
                 title="No reviews yet"
                 message="Be the first to rate this place."
                 action={
-                  <Button
-                    label="Write the first review"
-                    icon="add"
-                    onPress={() => router.push({ pathname: '/review/new', params: { restaurantId: place.id } })}
-                  />
+                  // Without an account, the sign-in button above the reviews is the way in.
+                  session ? (
+                    <Button
+                      label="Write the first review"
+                      icon="add"
+                      onPress={() => router.push({ pathname: '/review/new', params: { restaurantId: place.id } })}
+                    />
+                  ) : undefined
                 }
               />
             )}
