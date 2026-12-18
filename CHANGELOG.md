@@ -13,6 +13,18 @@ Where a change can go live:
 
 ## 2026-12-17
 
+- **Not on phones yet: Followers tab touch-ups** (user requests 2026-12-17; `main` at `cd12f77`).
+  JavaScript only and no database change; it reaches phones with the next app update. Not checked
+  on a phone.
+  - Requests to you and requests you sent sit at the top, each folded in its own box; open, the
+    people are inside that box, and past three there's "Show N more". Under them are only your
+    Following and Followers lists.
+  - With no follows at all, you still get the Following / Followers switch, each list with its own
+    empty message.
+  - The request count on the tab bar sits on the corner of the Followers icon.
+  - Buttons keep their width while they load, and the follow button on a profile is the same width
+    whether it says Follow, Requested or Following.
+
 - **Not on phones yet: sliding switches and top fades** (user requests 2026-12-17; `main` at
   `f2b9aef`). JavaScript only and no database change; it reaches phones with the next app update. Not
   checked on a phone.
@@ -36,8 +48,8 @@ Where a change can go live:
     someone (once accepted) puts their reviews in "From people you follow" on Home, on restaurant
     rows and in the Following filters. People who follow each other see each other's watchlists.
   - The Friends tab is now **Followers**: requests to follow you at the top (Accept / ✕), then
-    Following (each row says whether they follow you back; your unanswered requests are under the
-    list, with Cancel) and Followers (with Follow back). Hold someone to unfollow or remove them.
+    Following (each row says whether they follow you back) and Followers (with Follow back). Your
+    unanswered requests were under Following at first; see the touch-ups above. Hold someone to unfollow or remove them.
     The tab shows how many requests are waiting.
   - Profiles: Follow / Requested / Following, a "Follows you" tag, and Accept / Decline when they've
     asked to follow you. Add friend is now Find people.
