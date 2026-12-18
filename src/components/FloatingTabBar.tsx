@@ -81,6 +81,11 @@ const STICKER_SIZE = 44;
 const STICKER_RING = 3;
 const STICKER_OUTER = STICKER_SIZE + STICKER_RING * 2;
 const ICON_SLOT = 22;
+/** About as wide as the widest icon draws (people, at ICON_HEIGHT tall): the badge's anchor. */
+const ICON_BOX = 24;
+/** A tab's count badge, 17 round; it overlaps the icon's top right corner by BADGE_OVERLAP. */
+const BADGE = 17;
+const BADGE_OVERLAP = 7;
 // The sticker, ring included, ends where the other tabs' icons end, just above the names.
 const ICON_SLOT_BOTTOM = BAR_PADDING + (CAPSULE_HEIGHT - (ICON_SLOT + LABEL_GAP + LABEL_LINE)) / 2 + ICON_SLOT;
 // How far the sticker stands above the tray's top edge.
@@ -177,19 +182,24 @@ export function FloatingTabBar({ state, descriptors, emitter, navigateToTab }: B
         onLongPress={() => emitter.emit({ type: 'tabLongPress', target: route.key })}
         style={[styles.item, { width: slotWidth }]}>
         <View style={styles.iconSlot}>
-          <Ionicons
-            name={icon.name}
-            size={Math.round((ICON_HEIGHT / icon.height) * 2) / 2}
-            color={focused ? colors.accentText : colors.textMuted}
-          />
-          {/* A count (such as follow requests) on the icon's top right, ringed in the tray's colour. */}
-          {badge != null && (
-            <View style={[styles.badge, { backgroundColor: colors.accent, borderColor: colors.tabBar }]}>
-              <AppText maxFontSizeMultiplier={1.2} style={[styles.badgeText, { color: colors.onAccent }]}>
-                {typeof badge === 'number' && badge > 9 ? '9+' : badge}
-              </AppText>
-            </View>
-          )}
+          {/* A box the size of the drawn icon, so the badge is placed against what you see (the
+              font's own box is taller, which pushed the badge off the top of the bar). */}
+          <View style={styles.iconBox}>
+            <Ionicons
+              name={icon.name}
+              size={Math.round((ICON_HEIGHT / icon.height) * 2) / 2}
+              color={focused ? colors.accentText : colors.textMuted}
+            />
+            {/* A count (such as follow requests) on the icon's top right corner, ringed in the
+                tray's colour (user request 2026-12-17). */}
+            {badge != null && (
+              <View style={[styles.badge, { backgroundColor: colors.accent, borderColor: colors.tabBar }]}>
+                <AppText maxFontSizeMultiplier={1.2} style={[styles.badgeText, { color: colors.onAccent }]}>
+                  {typeof badge === 'number' && badge > 9 ? '9+' : badge}
+                </AppText>
+              </View>
+            )}
+          </View>
         </View>
         <AppText
           numberOfLines={1}
@@ -379,13 +389,17 @@ const styles = StyleSheet.create({
   // The whole tab is the touch target; the capsule is only the marker.
   item: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
   iconSlot: { height: ICON_SLOT, alignItems: 'center', justifyContent: 'center' },
+  iconBox: { width: ICON_BOX, height: ICON_SLOT, alignItems: 'center', justifyContent: 'center' },
+  // Just clipping the icon's top right corner (user request 2026-12-17): its left edge BADGE_OVERLAP
+  // back over the icon, its bottom BADGE_OVERLAP down into it, so a wider "9+" grows outward, and
+  // it stays well inside the bar.
   badge: {
     position: 'absolute',
-    top: -5,
-    left: '50%',
-    marginLeft: 4,
-    minWidth: 17,
-    height: 17,
+    top: (ICON_SLOT - ICON_HEIGHT) / 2 + BADGE_OVERLAP - BADGE,
+    left: '100%',
+    marginLeft: -BADGE_OVERLAP,
+    minWidth: BADGE,
+    height: BADGE,
     paddingHorizontal: 4,
     borderRadius: 9,
     borderWidth: 1.5,

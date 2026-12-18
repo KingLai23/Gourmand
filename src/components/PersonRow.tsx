@@ -17,6 +17,8 @@ type Props = {
   onLongPress?: () => void;
   /** Shown on the right, e.g. an Add button. Without one, a chevron shows when tappable. */
   accessory?: ReactNode;
+  /** Inside a box of its own (a folded group): no card, only the pressed tint. */
+  flat?: boolean;
 };
 
 /**
@@ -24,14 +26,16 @@ type Props = {
  * person and the accessory are two separate buttons, so screen readers can reach both (one
  * button around both would hide the accessory).
  */
-export function PersonRow({ username, avatarUrl, avatarChoice, subtitle, onPress, onLongPress, accessory }: Props) {
+export function PersonRow({ username, avatarUrl, avatarChoice, subtitle, onPress, onLongPress, accessory, flat }: Props) {
   const { colors } = useTheme();
   const [pressed, setPressed] = useState(false);
   return (
     <View
       style={[
         styles.row,
-        { backgroundColor: pressed ? colors.surfaceRaised : colors.surface, borderColor: colors.border },
+        flat
+          ? { backgroundColor: pressed ? colors.surfaceRaised : 'transparent' }
+          : [styles.card, { backgroundColor: pressed ? colors.surfaceRaised : colors.surface, borderColor: colors.border }],
       ]}>
       <Pressable
         onPress={onPress}
@@ -69,9 +73,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.md,
     paddingRight: spacing.md,
-    borderRadius: radius.lg,
-    borderWidth: 1,
   },
+  card: { borderRadius: radius.lg, borderWidth: 1 },
   // The person part reaches the row's edges, so the whole left of the row is the button.
   person: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, paddingRight: 0 },
   text: { flex: 1, gap: 2 },

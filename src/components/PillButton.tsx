@@ -34,15 +34,18 @@ export function PillButton({ label, icon, accessibilityLabel, loading, onPress }
         styles.pill,
         { backgroundColor: colors.accent, opacity: pressed || loading ? 0.7 : 1 },
       ]}>
-      {loading ? (
-        <ActivityIndicator size="small" color={colors.onAccent} />
-      ) : (
-        <>
-          {icon && <Ionicons name={icon} size={14} color={fg} />}
-          <AppText variant="label" style={{ color: fg }}>
-            {label}
-          </AppText>
-        </>
+      {/* While loading, the label stays laid out (hidden) under the spinner, so the pill keeps its
+          width (user request 2026-12-17). */}
+      <View style={[styles.content, loading && styles.hidden]}>
+        {icon && <Ionicons name={icon} size={14} color={fg} />}
+        <AppText variant="label" style={{ color: fg }}>
+          {label}
+        </AppText>
+      </View>
+      {loading && (
+        <View style={styles.spinner}>
+          <ActivityIndicator size="small" color={colors.onAccent} />
+        </View>
       )}
     </Pressable>
   );
@@ -119,6 +122,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     borderRadius: radius.pill,
   },
+  content: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  hidden: { opacity: 0 },
+  spinner: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' },
   status: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: spacing.sm },
   round: {
     width: 36,

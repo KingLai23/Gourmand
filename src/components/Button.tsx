@@ -20,6 +20,8 @@ type Props = {
   disabled?: boolean;
   /** A smaller pill, for buttons beside a heading. */
   compact?: boolean;
+  /** A width the button never goes under, so a button that changes label keeps one size. */
+  minWidth?: number;
 };
 
 /**
@@ -36,6 +38,7 @@ export function Button({
   loading,
   disabled,
   compact,
+  minWidth,
 }: Props) {
   const { colors } = useTheme();
   const filled = variant === 'primary' || variant === 'danger';
@@ -63,6 +66,7 @@ export function Button({
       style={({ pressed }) => [
         styles.base,
         compact && styles.compact,
+        minWidth != null && { minWidth },
         filled
           ? {
               backgroundColor: bg,
@@ -77,15 +81,16 @@ export function Button({
             },
         { opacity: isDisabled ? 0.5 : 1 },
       ]}>
-      {loading ? (
-        <ActivityIndicator color={fg} />
-      ) : (
-        <View style={styles.row}>
-          {icon && <Ionicons name={icon} size={compact ? 15 : 18} color={fg} />}
-          <AppText style={[styles.label, compact && styles.compactLabel, { color: fg }]}>{label}</AppText>
-          {trailingIcon && (
-            <Ionicons name={trailingIcon} size={compact ? 13 : 15} color={fg} style={styles.trailing} />
-          )}
+      {/* While loading, the label stays laid out (hidden) under the spinner, so the button keeps
+          its width (user request 2026-12-17: Follow shrank to a spinner-sized pill). */}
+      <View style={[styles.row, loading && styles.hidden]}>
+        {icon && <Ionicons name={icon} size={compact ? 15 : 18} color={fg} />}
+        <AppText style={[styles.label, compact && styles.compactLabel, { color: fg }]}>{label}</AppText>
+        {trailingIcon && <Ionicons name={trailingIcon} size={compact ? 13 : 15} color={fg} style={styles.trailing} />}
+      </View>
+      {loading && (
+        <View style={styles.spinner}>
+          <ActivityIndicator color={fg} />
         </View>
       )}
     </Pressable>
@@ -102,6 +107,8 @@ const styles = StyleSheet.create({
   },
   compact: { minHeight: 36, paddingHorizontal: spacing.md + 2 },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  hidden: { opacity: 0 },
+  spinner: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' },
   // A trailing chevron sits closer to its label than a leading icon does.
   trailing: { marginLeft: -2 },
   label: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20 },

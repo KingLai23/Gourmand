@@ -10,12 +10,11 @@ import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
 import { FollowAction } from '@/components/FollowActions';
-import { asked, FollowRequests } from '@/components/FollowRequests';
+import { FollowRequests, SentRequests } from '@/components/FollowRequests';
 import { FollowRow } from '@/components/FollowRow';
 import { useTabBarInset } from '@/components/FloatingTabBar';
 import { LoadError } from '@/components/LoadError';
 import { PersonRow } from '@/components/PersonRow';
-import { RoundIconButton } from '@/components/PillButton';
 import { ScrollFade, useScrollFade } from '@/components/ScrollFade';
 import { SearchBar } from '@/components/SearchBar';
 import { SegmentedControl } from '@/components/SegmentedControl';
@@ -36,9 +35,10 @@ const openProfile = (p: { id: string }) => router.push(`/user/${p.id}`);
 /** "Asked today", "Asked 3 days ago", "Asked Dec 2". */
 
 /**
- * The Followers tab: requests to follow you (accept or decline), then two lists. Following: the
- * people you follow, most recently active first, each saying whether they follow you back, then
- * your requests still waiting. Followers: the people who follow you, with Follow back.
+ * The Followers tab: at the top, what's pending, folded: requests to follow you (accept or
+ * decline) and requests you sent (take one back). Then two lists. Following: the people you
+ * follow, most recently active first, each saying whether they follow you back. Followers: the
+ * people who follow you, with Follow back.
  */
 export default function FollowersScreen() {
   const { colors } = useTheme();
@@ -82,14 +82,12 @@ export default function FollowersScreen() {
   const sent = c?.sent ?? [];
   const current = list === 'following' ? following : followers;
   // Either list can be searched whenever it has anyone in it (user request 2026-12-17; it used to
-  // wait for 8). On Following, the search narrows your waiting requests too.
+  // wait for 8).
   const searchable = current.length > 0;
   const shown = searchable ? matchUsername(current, query) : current;
-  const sentShown = list === 'following' && searchable ? matchUsername(sent, query) : sent;
 
   // Hold the placeholders until the activity is in too, so rows don't grow a line after showing.
   const loading = connections.isLoading || (following.length > 0 && activity.isLoading);
-  const nobody = !!c && !c.following.length && !c.followers.length && !c.requests.length && !c.sent.length;
 
   const refresh = async () => {
     setRefreshing(true);
@@ -133,8 +131,7 @@ export default function FollowersScreen() {
         <AppText variant="title" accessibilityRole="header">
           Followers
         </AppText>
-        {/* With nobody at all, the empty message has the one button to find people. */}
-        {!nobody && <Button label="Find" icon="person-add" compact onPress={() => openFindPeople()} />}
+        <Button label="Find" icon="person-add" compact onPress={() => openFindPeople()} />
       </View>
 
       {refreshFailed && (
@@ -151,9 +148,16 @@ export default function FollowersScreen() {
         </View>
       )}
 
-      {requests.length > 0 && <FollowRequests requests={requests} onOpenProfile={openProfile} />}
+      {/* What's pending, folded, one box each (user request 2026-12-17); under them only your people. */}
+      {(requests.length > 0 || sent.length > 0) && (
+        <View style={styles.block}>
+          {requests.length > 0 && <FollowRequests requests={requests} onOpenProfile={openProfile} />}
+          {sent.length > 0 && <SentRequests sent={sent} onOpenProfile={openProfile} />}
+        </View>
+      )}
 
-      {c && !nobody && (
+      {/* Always both lists, even with no one in either: each has its own empty message. */}
+      {c && (
         <SegmentedControl<ListName>
           options={[
             { value: 'following', label: 'Following', count: c.following.length },
@@ -176,45 +180,10 @@ export default function FollowersScreen() {
     </View>
   );
 
-  // Your requests still waiting, under the people you follow.
-  const footer =
-    list === 'following' && sentShown.length > 0 && !loading ? (
-      <View style={[styles.block, styles.footer]}>
-        <AppText variant="subheading" accessibilityRole="header">
-          Waiting for them to accept
-        </AppText>
-        {sentShown.map((p) => (
-          <PersonRow
-            key={p.id}
-            username={p.username}
-            avatarUrl={p.avatar_url}
-            avatarChoice={p.avatar_choice}
-            subtitle={asked(p.since)}
-            onPress={() => openProfile(p)}
-            accessory={
-              <RoundIconButton
-                icon="close"
-                accessibilityLabel={`Take back your request to follow ${p.username}`}
-                loading={unfollow.isPending && unfollow.variables === p.id}
-                onPress={() => unfollow.mutate(p.id, { onError })}
-              />
-            }
-          />
-        ))}
-      </View>
-    ) : undefined;
-
   const empty = loading ? (
     <PersonListSkeleton />
   ) : connections.error ? (
     <LoadError title="Couldn’t load the people you follow" onRetry={() => connections.refetch()} />
-  ) : nobody ? (
-    <EmptyState
-      icon="people-outline"
-      title="Follow people whose taste you trust"
-      message="Ask to follow someone by username, or tap a reviewer’s name on any review. Once they accept, their reviews show on Home."
-      action={<Button label="Find people" icon="search" onPress={() => openFindPeople()} />}
-    />
   ) : current.length > 0 ? (
     <EmptyState
       icon="search-outline"
@@ -223,11 +192,7 @@ export default function FollowersScreen() {
           ? `You don’t follow anyone called “${query.trim()}”`
           : `No follower called “${query.trim()}”`
       }
-      message={
-        sentShown.length
-          ? 'Your request is waiting below. Or look for them among everyone on Gourmand.'
-          : 'Look for them among everyone on Gourmand.'
-      }
+      message="Look for them among everyone on Gourmand."
       action={
         <Button label="Search everyone" icon="search" variant="secondary" onPress={() => openFindPeople(query.trim())} />
       }
@@ -239,15 +204,14 @@ export default function FollowersScreen() {
       message={
         sent.length
           ? 'Once someone accepts your request, their reviews show on Home.'
-          : 'Ask to follow someone, and once they accept, their reviews show on Home.'
+          : 'Tap Find to ask someone by username, or tap a reviewer’s name on any review. Once they accept, their reviews show on Home.'
       }
-      action={sent.length ? undefined : <Button label="Find people" icon="search" onPress={() => openFindPeople()} />}
     />
   ) : (
     <EmptyState
       icon="people-outline"
       title="No followers yet"
-      message="When someone asks to follow you, their request shows here for you to accept."
+      message="When someone asks to follow you, their request shows at the top for you to accept."
     />
   );
 
@@ -289,7 +253,6 @@ export default function FollowersScreen() {
             )
           }
           ListEmptyComponent={empty}
-          ListFooterComponent={footer}
         />
       </ScrollFade>
 
@@ -329,5 +292,4 @@ const styles = StyleSheet.create({
   note: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   noteText: { flex: 1 },
   block: { gap: spacing.sm },
-  footer: { marginTop: spacing.lg },
 });

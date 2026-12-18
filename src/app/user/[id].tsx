@@ -212,6 +212,13 @@ function RelationshipTag({ userId }: { userId: string }) {
  * carry a chevron and open a sheet to take the request back or unfollow, so a tap never undoes a
  * follow by itself, and the button says it does more than show a state.
  */
+/**
+ * One width for every state of the follow button (Follow, the spinner, Requested, Following, Try
+ * again), wide enough for the longest, "Requested" with its chevron, so it never jumps as you tap
+ * (user request 2026-12-17). Longer labels with large text still grow it.
+ */
+const FOLLOW_WIDTH = 148;
+
 function FollowButton({ userId, username }: { userId: string; username: string }) {
   const connections = useConnections(); // the same cached query useRelationship reads
   const rel = useRelationship(userId);
@@ -231,6 +238,7 @@ function FollowButton({ userId, username }: { userId: string; username: string }
         icon="refresh"
         variant="secondary"
         compact
+        minWidth={FOLLOW_WIDTH}
         loading={connections.isFetching}
         onPress={() => connections.refetch()}
       />
@@ -248,6 +256,7 @@ function FollowButton({ userId, username }: { userId: string; username: string }
           accessibilityHint={following ? 'Opens a menu to unfollow' : 'Opens a menu to take back your request'}
           variant="secondary"
           compact
+        minWidth={FOLLOW_WIDTH}
           loading={unfollow.isPending}
           onPress={() => setSheetOpen(true)}
         />
@@ -277,6 +286,7 @@ function FollowButton({ userId, username }: { userId: string; username: string }
         label={rel?.incoming === 'accepted' ? 'Follow back' : 'Follow'}
         icon="person-add-outline"
         compact
+        minWidth={FOLLOW_WIDTH}
         loading={follow.isPending || rel === undefined}
         onPress={() => follow.mutate(userId, { onError })}
       />
