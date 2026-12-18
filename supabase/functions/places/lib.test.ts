@@ -10,6 +10,7 @@ import {
   NotFoodPlaceError,
   parseAutocomplete,
   parseNearby,
+  parseRating,
   parseRequest,
   pickCity,
   placeToArea,
@@ -136,6 +137,15 @@ describe('isFoodPlace', () => {
 describe('parseRequest', () => {
   const sessionToken = 'b3a1c2d4-1111-4222-8333-444455556666';
 
+  it('accepts a rating lookup without a session token, and checks its place ID', () => {
+    expect(parseRequest({ action: 'rating', placeId: 'ChIJabc1234567' })).toEqual({
+      action: 'rating',
+      placeId: 'ChIJabc1234567',
+    });
+    expect(parseRequest({ action: 'rating', placeId: 'demo:1' })).toBe('Missing or invalid placeId.');
+    expect(parseRequest({ action: 'rating' })).toBe('Missing or invalid placeId.');
+  });
+
   it('accepts valid autocomplete and details requests', () => {
     expect(parseRequest({ action: 'autocomplete', input: '  pai ', sessionToken })).toEqual({
       action: 'autocomplete',
@@ -226,7 +236,7 @@ describe('placeToArea', () => {
 
 describe('daily limits', () => {
   it('gives every action a user limit well under its global limit', () => {
-    for (const action of ['autocomplete', 'details', 'locate', 'nearby'] as const) {
+    for (const action of ['autocomplete', 'details', 'locate', 'nearby', 'rating'] as const) {
       expect(DAILY_LIMITS[action]).toBeGreaterThan(0);
       // One user alone must not be able to use up the day for everyone.
       expect(DAILY_LIMITS[action] * 3).toBeLessThanOrEqual(globalLimitFor(action).limit);
@@ -238,10 +248,10 @@ describe('daily limits', () => {
     expect(globalLimitFor('nearby').actions).toEqual(['nearby']);
   });
 
-  it('keeps 30 days at the global limits inside Google’s free monthly allowance', () => {
-    const freePerMonth: Record<string, number> = { autocomplete: 10_000, details: 5_000, nearby: 5_000 };
+  it('keeps a month at the global limits inside Google’s free monthly allowance', () => {
+    const freePerMonth: Record<string, number> = { autocomplete: 10_000, details: 5_000, nearby: 5_000, rating: 1_000 };
     for (const group of GLOBAL_DAILY_LIMITS) {
-      expect(group.limit * 30).toBeLessThanOrEqual(freePerMonth[group.actions[0]]);
+      expect(group.limit * 31).toBeLessThanOrEqual(freePerMonth[group.actions[0]]);
     }
   });
 
@@ -257,5 +267,25 @@ describe('daily limits', () => {
     expect(isLimitVerdict('global_limit')).toBe(true);
     expect(isLimitVerdict(null)).toBe(false);
     expect(isLimitVerdict('OK')).toBe(false);
+  });
+});
+
+describe('parseRating', () => {
+  it('keeps a rating with its count, rounded to one decimal', () => {
+    expect(
+      parseRating({ rating: 4.46, userRatingCount: 1234, googleMapsUri: 'https://maps.google.com/?cid=123' }),
+    ).toEqual({ rating: 4.5, count: 1234, url: 'https://maps.google.com/?cid=123' });
+  });
+
+  it('drops a rating without a count, or a count without a rating, but keeps the link', () => {
+    const url = 'https://www.google.com/maps/place/?q=place_id:abc';
+    expect(parseRating({ rating: 4.2, googleMapsUri: url })).toEqual({ rating: null, count: null, url });
+    expect(parseRating({ userRatingCount: 12 })).toEqual({ rating: null, count: null, url: null });
+  });
+
+  it('refuses out-of-range values and links that are not Google Maps', () => {
+    expect(parseRating({ rating: 7, userRatingCount: 3 }).rating).toBeNull();
+    expect(parseRating({ rating: 4, userRatingCount: 0 }).count).toBeNull();
+    expect(parseRating({ googleMapsUri: 'https://evil.example/maps' }).url).toBeNull();
   });
 });

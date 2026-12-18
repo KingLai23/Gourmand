@@ -4,6 +4,7 @@
 // POST { action: "details", placeId, sessionToken }     → { restaurant: <restaurants row> }
 // POST { action: "locate", placeId, sessionToken }      → { area: { label, lat, lng } }  (an address or area)
 // POST { action: "nearby", near: { lat, lng } }         → { places: [{ placeId, name, address, lat, lng }] }
+// POST { action: "rating", placeId }                   → { rating, count, url }  (nulls when unknown)
 //   nearby also takes radius (metres, 200–3000, default 1500) and rank: "distance" (default) | "popularity".
 // autocomplete also takes kind: "food" (default) | "area", and near: { lat, lng } to prefer nearby results.
 //
@@ -31,6 +32,7 @@ import {
   NotFoodPlaceError,
   parseAutocomplete,
   parseNearby,
+  parseRating,
   parseRequest,
   placeToArea,
   placeToRestaurant,
@@ -40,6 +42,8 @@ import {
   type NearbyRank,
   type NearbyResponse,
   type PlaceDetails,
+  type PlaceRatingResponse,
+  RATING_FIELD_MASK,
 } from './lib.ts';
 
 const GOOGLE = 'https://places.googleapis.com/v1';
@@ -136,6 +140,17 @@ async function googleDetails(apiKey: string, placeId: string, sessionToken: stri
   return placeToRestaurant((await res.json()) as PlaceDetails);
 }
 
+async function googleRating(apiKey: string, placeId: string) {
+  const res = await fetch(`${GOOGLE}/places/${encodeURIComponent(placeId)}`, {
+    headers: { 'X-Goog-Api-Key': apiKey, 'X-Goog-FieldMask': RATING_FIELD_MASK },
+  });
+  if (!res.ok) throw new Error(`Google rating lookup failed (${res.status}): ${await res.text()}`);
+  return parseRating((await res.json()) as PlaceRatingResponse);
+}
+
+/** The rating chip's answer when Google isn't asked: the chip stays a plain link. */
+const NO_RATING = { rating: null, count: null, url: null };
+
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'Use POST.' }, 405);
 
@@ -186,7 +201,8 @@ Deno.serve(async (req) => {
     return json({ error: 'Restaurant search isn’t available right now. Please try again later.' }, 503);
   }
   const refused = limitMessage(verdict);
-  if (refused) return json({ error: refused }, 429);
+  // The rating is extra: past its limit the chip quietly stays a link instead of showing an error.
+  if (refused) return request.action === 'rating' ? json(NO_RATING) : json({ error: refused }, 429);
 
   try {
     if (request.action === 'autocomplete') {
@@ -204,6 +220,9 @@ Deno.serve(async (req) => {
     }
     if (request.action === 'locate') {
       return json({ area: await googleLocate(placesKey, request.placeId, request.sessionToken) });
+    }
+    if (request.action === 'rating') {
+      return json(await googleRating(placesKey, request.placeId));
     }
 
     const place = await googleDetails(placesKey, request.placeId, request.sessionToken);

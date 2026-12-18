@@ -4,6 +4,7 @@ import { DMSans_500Medium } from '@expo-google-fonts/dm-sans/500Medium';
 import { DMSans_600SemiBold } from '@expo-google-fonts/dm-sans/600SemiBold';
 import { DMSans_700Bold } from '@expo-google-fonts/dm-sans/700Bold';
 import { Fraunces_800ExtraBold_Italic } from '@expo-google-fonts/fraunces/800ExtraBold_Italic';
+import { Roboto_400Regular } from '@expo-google-fonts/roboto/400Regular';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider, type Theme } from 'expo-router';
@@ -31,6 +32,7 @@ export default function RootLayout() {
     DMSans_600SemiBold,
     DMSans_700Bold,
     Fraunces_800ExtraBold_Italic,
+    Roboto_400Regular,
   });
   if (!fontsLoaded && !fontError) return null;
 

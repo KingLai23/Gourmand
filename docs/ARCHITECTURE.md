@@ -133,7 +133,8 @@ short names.
 
 This is the canonical description of the limits. The numbers live in `DAILY_LIMITS` and
 `GLOBAL_DAILY_LIMITS` in `supabase/functions/places/lib.ts`; change them there and here together, then
-redeploy the function. Migration `20261215000000_places_usage` holds the counting.
+redeploy the function. Migration `20261215000000_places_usage` holds the counting
+(`20261218010000_places_rating` adds `rating` to the actions it accepts).
 
 Every call the `places` Edge Function makes to Google costs money, and anyone with a Google account
 can sign in, so the function limits calls per day (a calendar day in Toronto time) before it asks
@@ -145,6 +146,7 @@ Google. A refused call never reaches Google and costs nothing.
 | `details` | Choosing a restaurant (also saves it) | 20 | 150, shared with `locate` |
 | `locate` | Choosing an area or address on the map | 20 | (shared with `details`) |
 | `nearby` | Restaurants near a point on the map | 30 | 150 |
+| `rating` | The Google chip on a restaurant page (`GoogleMapsChip`) | 10 | 32 |
 
 - **What one call is:** one request to Google, counted once whatever it returns. One `nearby`
   call is one search and brings back up to 20 places, so 30 a day is 30 searches (up to about 600
@@ -157,10 +159,11 @@ Google. A refused call never reaches Google and costs nothing.
 - **Per user** stops one person or script from hammering the function. Normal use is far below:
   one place search is a handful of autocompletes, one review one `details`.
 - **All users together** stops many accounts adding up. It is set per kind of Google charge (`details`
-  and `locate` are both Place Details), so that 30 days at the limits stay inside Google's free
+  and `locate` are both Place Details), so that a 31-day month at the limits stays inside Google's free
   monthly allowance for each (in 2026: 10,000 autocomplete requests, 5,000 Place Details at the Pro
-  rate, which asking for a place's name puts every lookup in, 5,000 Nearby Search; check Google's
-  price list before raising a limit). A test in `lib.test.ts` checks this.
+  rate, which asking for a place's name puts every lookup in, 5,000 Nearby Search, 1,000 Place Details
+  at the Enterprise rate, which asking for a rating puts `rating` in; check Google's price list before
+  raising a limit). A test in `lib.test.ts` checks this.
 - **How it's counted:** before calling Google the function calls `take_places_call()` with the
   service role. It counts the call only if both limits allow it, one caller at a time so calls at the
   same moment can't both slip under a limit, and answers `ok`, `user_limit` or `global_limit`. Refused
@@ -168,7 +171,11 @@ Google. A refused call never reaches Google and costs nothing.
   Google unchecked.
 - **What users see:** a refused call answers 429 with "You've reached today's limit for restaurant
   searches. Try again tomorrow." (or, at the global limit, that search is resting for today), which
-  the app shows where the results would be.
+  the app shows where the results would be. `rating` is the exception: refused, it answers no rating
+  (200), and the chip stays a plain "Google Maps" link, so nobody sees a limit for it.
+- **The rating is never stored.** Google's terms allow keeping only the place ID, so each phone asks
+  when a restaurant page opens and keeps the answer in memory for an hour (`useGoogleRating`).
+  Signed-out visitors don't ask (the function needs an account) and see the plain link.
 - `places_usage` keeps one row per user, day and action; rows older than a week are deleted as new
   calls come in. The app can neither read the table nor call `take_places_call()`.
 - A separate hard stop on Google's side, daily quotas on the key in Google Cloud, is backlog 1.5.

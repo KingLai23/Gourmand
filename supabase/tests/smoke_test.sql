@@ -116,6 +116,16 @@ begin
     raise exception 'FAIL: nearby counted other kinds of call toward its global limit';
   end if;
   raise notice 'PASS: global limits are per kind of Google charge';
+
+  -- The rating chip's lookups are counted too, under their own limit.
+  select coalesce(sum(calls), 0) into n from public.places_usage where day = today and action = 'rating';
+  if public.take_places_call(me, 'rating', 10, array['rating'], n + 1) <> 'ok' then
+    raise exception 'FAIL: a rating lookup could not be counted';
+  end if;
+  if public.take_places_call(other, 'rating', 10, array['rating'], n + 1) <> 'global_limit' then
+    raise exception 'FAIL: rating lookups ignored their global limit';
+  end if;
+  raise notice 'PASS: rating lookups have their own limit';
 end $$;
 
 -- A follow between two other people (theo follows priya), which maya must not be able to see.

@@ -1,7 +1,7 @@
 // Pure helpers for the `places` Edge Function: no Deno or Node APIs, so Jest can test them.
 // Google Places API (New) reference:
 //   Autocomplete: POST https://places.googleapis.com/v1/places:autocomplete
-//   Details:      GET  https://places.googleapis.com/v1/places/{placeId}
+//   Details:      GET  https://places.googleapis.com/v1/places/{placeId}  (also the rating lookup)
 //   Nearby:       POST https://places.googleapis.com/v1/places:searchNearby
 
 /**
@@ -17,6 +17,12 @@
 export const FOOD_TYPES = ['food', 'restaurant', 'cafe', 'bar', 'bakery'];
 
 export const DETAILS_FIELD_MASK = 'id,displayName,formattedAddress,location,addressComponents,types';
+/**
+ * The restaurant page's Google chip. `rating` and `userRatingCount` put the call in Google's
+ * Place Details Enterprise charge, which has its own, smaller free allowance (see GLOBAL_DAILY_LIMITS).
+ * Google's terms allow storing only the place ID, so the rating is fetched fresh, never saved.
+ */
+export const RATING_FIELD_MASK = 'rating,userRatingCount,googleMapsUri';
 /**
  * Google's "Food and Drink" place types (Table A of Google's place types, as of 2026). A place counts
  * as a food place only if one of its types is here. The broad Table B type "food" is deliberately not
@@ -228,7 +234,8 @@ export type PlacesRequest =
   | { action: 'autocomplete'; input: string; sessionToken: string; kind: 'food' | 'area'; near: LatLng | null }
   | { action: 'details'; placeId: string; sessionToken: string }
   | { action: 'locate'; placeId: string; sessionToken: string }
-  | { action: 'nearby'; near: LatLng; radius: number; rank: NearbyRank };
+  | { action: 'nearby'; near: LatLng; radius: number; rank: NearbyRank }
+  | { action: 'rating'; placeId: string };
 
 /** "distance": nearest first (the review picker). "popularity": best-known first (the map). */
 export type NearbyRank = 'distance' | 'popularity';
@@ -273,6 +280,13 @@ export function parseRequest(body: unknown): PlacesRequest | string {
     return { action: 'nearby', near, radius, rank };
   }
 
+  // A single lookup, not part of a search, so it has no session token.
+  if (b.action === 'rating') {
+    const placeId = typeof b.placeId === 'string' ? b.placeId : '';
+    if (!PLACE_ID_RE.test(placeId)) return 'Missing or invalid placeId.';
+    return { action: 'rating', placeId };
+  }
+
   const sessionToken = typeof b.sessionToken === 'string' ? b.sessionToken : '';
   if (!TOKEN_RE.test(sessionToken)) return 'Missing or invalid sessionToken.';
 
@@ -287,7 +301,7 @@ export function parseRequest(body: unknown): PlacesRequest | string {
     if (!PLACE_ID_RE.test(placeId)) return 'Missing or invalid placeId.';
     return { action: b.action, placeId, sessionToken };
   }
-  return 'Unknown action. Use "autocomplete", "details", "locate" or "nearby".';
+  return 'Unknown action. Use "autocomplete", "details", "locate", "nearby" or "rating".';
 }
 
 type Action = PlacesRequest['action'];
@@ -305,19 +319,22 @@ export const DAILY_LIMITS: Record<Action, number> = {
   details: 20,
   locate: 20,
   nearby: 30,
+  rating: 10,
 };
 
 /**
  * Most calls per day from all users together, for each kind of Google charge, so many accounts can't
  * add up past it. `details` and `locate` are the same Place Details charge, so they share a limit.
  * Google gives each charge a free monthly allowance (in 2026: 10,000 autocomplete requests, 5,000
- * Place Details at the Pro rate, which displayName puts us in, 5,000 Nearby Search); 30 days at these
- * limits stays inside it. Check Google's price list before raising them.
+ * Place Details at the Pro rate, which displayName puts us in, 5,000 Nearby Search, 1,000 Place
+ * Details at the Enterprise rate, which `rating` uses); a month at these limits stays inside it.
+ * Check Google's price list before raising them.
  */
 export const GLOBAL_DAILY_LIMITS: { actions: Action[]; limit: number }[] = [
   { actions: ['autocomplete'], limit: 300 },
   { actions: ['details', 'locate'], limit: 150 },
   { actions: ['nearby'], limit: 150 },
+  { actions: ['rating'], limit: 32 },
 ];
 
 /** The global limit an action counts toward, with every action that shares it. */
@@ -344,4 +361,28 @@ export function limitMessage(verdict: LimitVerdict): string | null {
 
 export function isLimitVerdict(value: unknown): value is LimitVerdict {
   return value === 'ok' || value === 'user_limit' || value === 'global_limit';
+}
+
+/** Google's answer to a rating lookup (RATING_FIELD_MASK). */
+export type PlaceRatingResponse = { rating?: number; userRatingCount?: number; googleMapsUri?: string };
+
+/**
+ * A place's Google rating (1–5) and how many people rated it, or nulls when Google has none. The
+ * link is kept only when it really is a Google Maps address.
+ */
+export type GoogleRating = { rating: number | null; count: number | null; url: string | null };
+
+export function parseRating(json: PlaceRatingResponse): GoogleRating {
+  const rating =
+    typeof json.rating === 'number' && json.rating >= 1 && json.rating <= 5 ? Math.round(json.rating * 10) / 10 : null;
+  const count =
+    typeof json.userRatingCount === 'number' && Number.isInteger(json.userRatingCount) && json.userRatingCount > 0
+      ? json.userRatingCount
+      : null;
+  const url =
+    typeof json.googleMapsUri === 'string' && /^https:\/\/(maps\.google\.com|www\.google\.com\/maps|maps\.app\.goo\.gl)\//.test(json.googleMapsUri)
+      ? json.googleMapsUri
+      : null;
+  // A rating means nothing without the number of people behind it, and the other way round.
+  return rating != null && count != null ? { rating, count, url } : { rating: null, count: null, url };
 }

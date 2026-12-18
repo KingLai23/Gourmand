@@ -87,6 +87,49 @@ Already correct, no action needed:
 - **2.6 Refetch when the connection returns and when the app comes to the foreground.** Connect React
   Query's `onlineManager` and `focusManager` to NetInfo and AppState. (S)
 - **2.7 Developer accounts:** Apple ($99 a year) and Google Play ($25 once).
+- **2.8 We store Google's names and addresses, which Google's terms forbid.** Decided 2026-12-18: keep
+  it as is for launch, with the backup plan below ready. Revisit if Google writes to us, cuts the key
+  off, or Gourmand grows or earns money.
+  - The rule: Google Maps Platform Terms 3.2.3(a) "pre-fetch, index, store, reshare, or rehost Google
+    Maps Content" and "copy and save business names, addresses, or user reviews"; 3.2.3(b) no caching
+    except as the Service Specific Terms allow, which is only the place ID (forever) and lat/lng (30
+    days). The `places` function's `details` saves Google's name, address, city and location into
+    `restaurants` for good. The phones' 1-hour in-memory nearby results and Google rating
+    (`useGoogleRating`) are the same question on a small scale; nothing is shared between people.
+  - If Google cut the key off: everything that asks Google stops (choosing a place for a review, the
+    maps' area and address search, Search this area, the rating chip falls back to its link). Everything
+    already in our database keeps working, map pins included. The Android map tiles use a separate
+    Maps SDK key, which may or may not go with it.
+  - Backup plan: search and save places from OpenStreetMap data, keep the Google map, and keep the
+    rating chip live (it saves nothing). Showing our own data on a Google map is fine; the terms only
+    restrict Google content on non-Google maps (3.2.3(e)). Checked 2026-12-18:
+    - OSM's Geocoding guideline: individual results "may be stored and used together with other
+      proprietary or third party data without having a share-alike impact", provided they aren't a
+      systematic copy of a city's places or a general-purpose geodatabase. Credit is required
+      ("© OpenStreetMap contributors", and say the data is under the ODbL), e.g. in Settings and on the map.
+    - Not the public Nominatim server: it forbids autocomplete ("strictly forbidden and will get you
+      banned") and allows 1 request a second. Photon's public server (komoot) is fair-use with no
+      guarantees: fine to try, not to depend on.
+    - A hosted OSM search: LocationIQ lets paying customers keep results "as long as you're a customer"
+      (free accounts only 48 hours), free plan 5,000 requests a day; Geoapify's free plan is 3,000 a day
+      with Geoapify and OSM credit required, but its terms say nothing about storing results; Foursquare
+      (not OSM) needs "Powered by Foursquare" wherever its data shows, storage rules in its usage
+      guidelines. Still to read before choosing: LocationIQ's terms, Geoapify's API docs, Foursquare's
+      usage and autocomplete terms.
+    - The work (M to L): the `places` function's autocomplete, nearby, details and locate move to the
+      new provider; `google_place_id` becomes a provider-neutral id (existing rows keep theirs);
+      attribution in Settings and on the maps; the rating chip finds the Google place ID by name and
+      position when a place has none. Expect weaker coverage than Google for new or small places.
+  - Also in 3.2.3(d)(iii): no use of the services "in a listings or directory service". Gourmand is a
+    diary, not a directory, but it is worth keeping in mind as the restaurant lists grow.
+- **2.9 iPhone maps show Google content on Apple Maps, which Google's terms forbid.** (M, needs a build)
+  `ThemedMap` sets no `provider`, so react-native-maps uses Apple Maps on iOS (`app.json` has only
+  `androidGoogleMapsApiKey`). Terms 3.2.3(e): no Google Maps services "with or near a non-Google Map",
+  e.g. "display or use Places content on a non-Google Map": the nearby places and Google-sourced names
+  on the iPhone maps are that. Fix before the App Store: `provider={PROVIDER_GOOGLE}` on iOS, a Maps
+  SDK for iOS key restricted to the bundle id (`iosGoogleMapsApiKey` in the react-native-maps plugin),
+  and a new build; the dark and light map styles then apply on iOS too. Check in the SDK 58 docs
+  whether Expo Go on iOS can show it or only a build can.
 
 ## 3. Bugs
 

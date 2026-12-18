@@ -184,3 +184,33 @@ export function useScoresForPlaces(placeIds: string[]) {
     },
   });
 }
+
+/** A place's Google rating (1–5) and how many people gave one, with its Google Maps link. */
+export type GoogleRating = { rating: number; count: number; url: string | null };
+
+/**
+ * The restaurant page's Google chip. Google's terms allow keeping only the place ID, so the rating is
+ * asked for while the app is open and never saved. Null whenever there's no rating to show: no
+ * account, a demo place, Google has none, the free monthly allowance's daily share is used up, or
+ * the call failed. The chip then stays a plain link, so none of these is an error.
+ */
+export function useGoogleRating(placeId: string | undefined, { enabled = true } = {}) {
+  return useQuery({
+    queryKey: ['places', 'rating', placeId],
+    enabled: enabled && !!placeId && !placeId.startsWith('demo:'),
+    staleTime: 60 * 60_000,
+    gcTime: 60 * 60_000,
+    retry: false,
+    queryFn: async (): Promise<GoogleRating | null> => {
+      try {
+        const data = await callPlaces<{ rating: number | null; count: number | null; url: string | null }>({
+          action: 'rating',
+          placeId,
+        });
+        return data.rating != null && data.count != null ? { rating: data.rating, count: data.count, url: data.url } : null;
+      } catch {
+        return null;
+      }
+    },
+  });
+}

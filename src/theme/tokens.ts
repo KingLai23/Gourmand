@@ -113,6 +113,8 @@ export const fonts = {
   semibold: 'DMSans_600SemiBold',
   /** Titles, headings and scores. */
   bold: 'DMSans_700Bold',
+  /** Roboto Regular: Google's "Google Maps" attribution only, which Google requires in this font. */
+  google: 'Roboto_400Regular',
 } as const;
 
 export const typography = {

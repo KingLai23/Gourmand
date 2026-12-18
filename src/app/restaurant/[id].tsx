@@ -26,6 +26,7 @@ import {
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
+import { GoogleMapsChip } from '@/components/GoogleMapsChip';
 import { LoadError } from '@/components/LoadError';
 import { RatingBreakdown } from '@/components/RatingBreakdown';
 import { ReviewCard } from '@/components/ReviewCard';
@@ -207,6 +208,7 @@ export default function RestaurantDetailScreen() {
                 </Pressable>
               </View>
             )}
+            <GoogleMapsChip place={place} signedIn={!!session} />
           </View>
 
           {stats.isError ? (

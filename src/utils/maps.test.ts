@@ -1,4 +1,4 @@
-import { mapsUrl } from './maps';
+import { compactCount, googleMapsUrl, mapsUrl } from './maps';
 
 const libretto = {
   name: 'Pizzeria Libretto',
@@ -34,3 +34,24 @@ describe('mapsUrl', () => {
     expect(url.searchParams.get('query_place_id')).toBeNull();
   });
 });
+
+describe('googleMapsUrl', () => {
+  it('is a Google Maps link on every platform, the iOS one included', () => {
+    const url = new URL(googleMapsUrl(libretto));
+    expect(url.host).toBe('www.google.com');
+    expect(url.searchParams.get('query_place_id')).toBe('ChIJn2abcdefghij');
+  });
+});
+
+describe('compactCount', () => {
+  it('keeps small counts whole and shortens large ones without rounding up', () => {
+    expect(compactCount(87)).toBe('87');
+    expect(compactCount(999)).toBe('999');
+    expect(compactCount(1000)).toBe('1k');
+    expect(compactCount(1299)).toBe('1.2k');
+    expect(compactCount(12_480)).toBe('12k');
+    expect(compactCount(999_999)).toBe('999k');
+    expect(compactCount(1_250_000)).toBe('1.2M');
+  });
+});
+
