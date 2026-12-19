@@ -13,6 +13,20 @@ Where a change can go live:
 
 ## 2026-12-18
 
+- **Not on phones yet: Christmas theme** (user requests 2026-12-18; `main` at `393b313`).
+  JavaScript and pictures only, so it reaches phones with the next app update, and it still runs in
+  Expo Go. Not checked on a phone. To come out around mid-February 2027.
+  - On by default. Settings > Appearance has a "Christmas theme" switch; its row stays snowy even
+    when the theme is off, as a sneak peek.
+  - Snow falls over the tabs and Settings, under the tab bar. None with Reduce Motion.
+  - Boxes get snow piled on their corners: review cards (Home, your profile and other people's),
+    the Top 10, the watchlist, Restaurants rows, the Followers and Following lists, follow requests
+    and the profile summary.
+  - About one box in three wears a steady string of lights along its top edge instead: red, green,
+    gold and blue bulbs, fewer of them and unevenly spaced.
+  - About one box in six has a snowman (scarf in your accent colour) or a reindeer standing on top.
+  - Each box's snow, lights or friend stays the same every visit, and none of it moves the layout.
+  - The Settings switch is now drawn by the app, so it sits centred in its row.
 - **Database live, app not on phones yet: guest mode** (user request 2026-12-18; `main` at
   `61568ee`). JavaScript only on the app side; it reaches phones with the next app update. Not
   checked on a phone.
