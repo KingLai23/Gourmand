@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { AppText } from '@/components/AppText';
+import { ChristmasFriend, SNOW_ROOM, SnowCaps } from '@/components/Christmas';
 import { RatingBadge } from '@/components/RatingBadge';
 import { PhotoCover } from '@/components/PhotoCover';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -158,67 +159,71 @@ function Spotlight({
   const hasMap = entry.lat != null && entry.lng != null;
 
   return (
-    <View style={[styles.spotlight, { backgroundColor: card, borderColor: edge }]}>
-      <Pressable
-        onPress={() => onOpen(entry)}
-        accessibilityRole="button"
-        accessibilityLabel={`Number 1 this week${note ? `, ${note.toLowerCase()}` : ''}: ${entry.name}, rated ${formatRating(entry.avg_overall)}. ${where}. ${scores}.`}
-        accessibilityHint="Opens the restaurant"
-        style={({ pressed }) => pressed && styles.pressed}>
-        <PhotoCover
-          key={entry.cover_photo_path ?? 'none'}
-          path={entry.cover_photo_path}
-          name={entry.name}
-          letterSize={56}
-          style={styles.spotlightCover}
-        />
-        <RatingBadge value={entry.avg_overall} size="lg" showLabel style={styles.spotlightBadge} />
-        <View style={styles.spotlightBody}>
-          <View style={styles.leaderLine}>
-            <View style={[styles.leaderChip, { backgroundColor: colors.accent }]}>
-              <AppText style={[styles.chipText, { color: colors.onAccent }]}>1</AppText>
+    // The card clips its corners, so its Christmas snow sits beside it, in a wrapper its size.
+    <View>
+      <View style={[styles.spotlight, { backgroundColor: card, borderColor: edge }]}>
+        <Pressable
+          onPress={() => onOpen(entry)}
+          accessibilityRole="button"
+          accessibilityLabel={`Number 1 this week${note ? `, ${note.toLowerCase()}` : ''}: ${entry.name}, rated ${formatRating(entry.avg_overall)}. ${where}. ${scores}.`}
+          accessibilityHint="Opens the restaurant"
+          style={({ pressed }) => pressed && styles.pressed}>
+          <PhotoCover
+            key={entry.cover_photo_path ?? 'none'}
+            path={entry.cover_photo_path}
+            name={entry.name}
+            letterSize={56}
+            style={styles.spotlightCover}
+          />
+          <RatingBadge value={entry.avg_overall} size="lg" showLabel style={styles.spotlightBadge} />
+          <View style={styles.spotlightBody}>
+            <View style={styles.leaderLine}>
+              <View style={[styles.leaderChip, { backgroundColor: colors.accent }]}>
+                <AppText style={[styles.chipText, { color: colors.onAccent }]}>1</AppText>
+              </View>
+              <AppText style={[styles.leaderLabel, { color: ink }]}>#1 this week</AppText>
+              {note && (
+                <AppText variant="caption" numberOfLines={1} style={[styles.shrink, { color: inkSoft }]}>
+                  · {note}
+                </AppText>
+              )}
             </View>
-            <AppText style={[styles.leaderLabel, { color: ink }]}>#1 this week</AppText>
-            {note && (
-              <AppText variant="caption" numberOfLines={1} style={[styles.shrink, { color: inkSoft }]}>
-                · {note}
+            <View>
+              <AppText numberOfLines={2} style={[styles.leaderName, { color: ink }]}>
+                {entry.name}
               </AppText>
-            )}
+              <AppText variant="caption" numberOfLines={1} style={{ color: inkSoft }}>
+                {where}
+              </AppText>
+              <AppText variant="caption" numberOfLines={1} style={{ color: inkSoft }}>
+                {scores}
+              </AppText>
+            </View>
           </View>
-          <View>
-            <AppText numberOfLines={2} style={[styles.leaderName, { color: ink }]}>
-              {entry.name}
-            </AppText>
-            <AppText variant="caption" numberOfLines={1} style={{ color: inkSoft }}>
-              {where}
-            </AppText>
-            <AppText variant="caption" numberOfLines={1} style={{ color: inkSoft }}>
-              {scores}
-            </AppText>
-          </View>
-        </View>
-      </Pressable>
+        </Pressable>
 
-      {/* The card itself opens the place, so the map is the only button. */}
-      {hasMap ? (
-        <View style={styles.spotlightButtons}>
-          <Pressable
-            onPress={() => onOpenMap(entry)}
-            accessibilityRole="button"
-            accessibilityLabel={`${entry.name} on the map`}
-            style={({ pressed }) => [
-              styles.spotButton,
-              styles.outlineButton,
-              { borderColor: colors.textMuted },
-              pressed && styles.pressed,
-            ]}>
-            <Ionicons name="map-outline" size={15} color={ink} />
-            <AppText style={[styles.spotButtonText, { color: ink }]}>On the map</AppText>
-          </Pressable>
-        </View>
-      ) : (
-        <View style={styles.spotlightEnd} />
-      )}
+        {/* The card itself opens the place, so the map is the only button. */}
+        {hasMap ? (
+          <View style={styles.spotlightButtons}>
+            <Pressable
+              onPress={() => onOpenMap(entry)}
+              accessibilityRole="button"
+              accessibilityLabel={`${entry.name} on the map`}
+              style={({ pressed }) => [
+                styles.spotButton,
+                styles.outlineButton,
+                { borderColor: colors.textMuted },
+                pressed && styles.pressed,
+              ]}>
+              <Ionicons name="map-outline" size={15} color={ink} />
+              <AppText style={[styles.spotButtonText, { color: ink }]}>On the map</AppText>
+            </Pressable>
+          </View>
+        ) : (
+          <View style={styles.spotlightEnd} />
+        )}
+      </View>
+      <SnowCaps id={entry.restaurant_id} size={1.1} right rightSize={0.75} />
     </View>
   );
 }
@@ -258,6 +263,9 @@ function ChartCard({ entry, onPress }: { entry: ChartEntry; onPress: () => void 
           <MovementTag movement={movement} />
         </View>
         <RatingBadge value={entry.avg_overall} size="sm" style={styles.cardBadge} />
+        <SnowCaps id={entry.restaurant_id} size={0.62} right={false} />
+        {/* Stands on the cover's top edge, left of the score on its corner. */}
+        <ChristmasFriend id={entry.restaurant_id} right={50} />
       </View>
       <View>
         <AppText numberOfLines={1} style={styles.cardName}>
@@ -346,8 +354,9 @@ const styles = StyleSheet.create({
   outlineButton: { borderWidth: 1 },
   spotButtonText: { fontFamily: fonts.semibold, fontSize: 14, lineHeight: 19 },
 
-  bleed: { marginHorizontal: -spacing.lg },
-  row: { paddingHorizontal: spacing.lg, gap: spacing.md },
+  // The row pads its top for Christmas snow on the covers, and takes it back so nothing moves.
+  bleed: { marginHorizontal: -spacing.lg, marginTop: -SNOW_ROOM },
+  row: { paddingHorizontal: spacing.lg, paddingTop: SNOW_ROOM, gap: spacing.md },
   card: { width: CARD_WIDTH, gap: 6 },
   cardCover: { width: CARD_WIDTH, height: 100, borderRadius: radius.md, overflow: 'hidden' },
   cardTags: { position: 'absolute', left: spacing.sm, bottom: spacing.sm, flexDirection: 'row', alignItems: 'center', gap: spacing.xs },

@@ -16,10 +16,12 @@ type Props = {
   contentStyle?: ViewStyle;
   /** Called with the scroll position as a scrolling screen moves. */
   onScrollY?: (y: number) => void;
+  /** Drawn over the whole screen, above the content and not scrolling with it (Settings' snow). */
+  overlay?: ReactNode;
 };
 
 /** Themed full-screen container with safe-area padding. */
-export function Screen({ children, scroll = false, edges = ['top'], contentStyle, onScrollY }: Props) {
+export function Screen({ children, scroll = false, edges = ['top'], contentStyle, onScrollY, overlay }: Props) {
   const { colors } = useTheme();
   // On a tab, tapping that tab again scrolls back to the top. Elsewhere it never fires.
   const scrollRef = useRef<ScrollViewInstance>(null);
@@ -48,6 +50,7 @@ export function Screen({ children, scroll = false, edges = ['top'], contentStyle
   return (
     <SafeAreaView edges={edges} style={[styles.fill, { backgroundColor: colors.background }]}>
       {content}
+      {overlay}
     </SafeAreaView>
   );
 }

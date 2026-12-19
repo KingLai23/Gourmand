@@ -183,6 +183,7 @@ export default function UserProfileScreen() {
                     restaurantName={r.restaurant?.name ?? 'A restaurant'}
                     city={r.restaurant?.city}
                     onPress={() => router.push(`/restaurant/${r.restaurant_id}`)}
+                    snowy
                   />
                 ))}
               </>

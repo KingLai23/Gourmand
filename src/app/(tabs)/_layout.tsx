@@ -1,6 +1,9 @@
 import { Tabs } from 'expo-router/js-tabs';
+import { useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
 import { useConnections } from '@/api/follows';
+import { Snowfall } from '@/components/Christmas';
 import { FloatingTabBar } from '@/components/FloatingTabBar';
 import { TabBlurTarget, TabBlurTargetsProvider } from '@/components/TabBlurTargets';
 import { useAuth } from '@/lib/auth';
@@ -17,7 +20,15 @@ export default function TabsLayout() {
     <TabBlurTargetsProvider>
       <Tabs
         tabBar={(props) => <FloatingTabBar {...props} />}
-        screenLayout={({ route, children }) => <TabBlurTarget routeKey={route.key}>{children}</TabBlurTarget>}
+        // Christmas snow falls over each tab but under the tab bar (and is frosted by it).
+        screenLayout={({ route, navigation, children }) => (
+          <TabBlurTarget routeKey={route.key}>
+            <View style={styles.fill}>
+              {children}
+              <TabSnow navigation={navigation} />
+            </View>
+          </TabBlurTarget>
+        )}
         screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.background } }}>
         <Tabs.Screen name="index" options={{ title: 'Home' }} />
         <Tabs.Screen name="restaurants" options={{ title: 'Restaurants' }} />
@@ -40,3 +51,26 @@ export default function TabsLayout() {
     </TabBlurTargetsProvider>
   );
 }
+
+type FocusEvents = {
+  isFocused: () => boolean;
+  addListener: (event: 'focus' | 'blur', callback: () => void) => () => void;
+};
+
+/** A tab's snow, falling only while that tab is showing. */
+function TabSnow({ navigation }: { navigation: FocusEvents }) {
+  const [focused, setFocused] = useState(navigation.isFocused());
+  useEffect(() => {
+    const offFocus = navigation.addListener('focus', () => setFocused(true));
+    const offBlur = navigation.addListener('blur', () => setFocused(false));
+    return () => {
+      offFocus();
+      offBlur();
+    };
+  }, [navigation]);
+  return <Snowfall active={focused} />;
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+});

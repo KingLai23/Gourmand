@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/AppText';
 import { Avatar } from '@/components/Avatar';
+import { ChristmasFriend, SnowCaps } from '@/components/Christmas';
 import { RatingBadge } from '@/components/RatingBadge';
 import { useTheme } from '@/theme/ThemeProvider';
 import { fonts, radius, spacing } from '@/theme/tokens';
@@ -97,6 +98,8 @@ export function FollowRow({ username, avatarUrl, avatarChoice, followsYou, activ
           </AppText>
         )}
       </View>
+      <SnowCaps id={username} />
+      <ChristmasFriend id={username} right={16} />
     </Pressable>
   );
 }

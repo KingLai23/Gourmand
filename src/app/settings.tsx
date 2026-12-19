@@ -9,11 +9,13 @@ import { AccentPreview } from '@/components/AccentPreview';
 import { AppText } from '@/components/AppText';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
+import { SnowCaps, Snowfall } from '@/components/Christmas';
 import { ColorSwatch } from '@/components/ColorSwatch';
 import { ScoreLegend } from '@/components/ScoreLegend';
 import { Screen } from '@/components/Screen';
 import { Section } from '@/components/Section';
 import { SegmentedControl } from '@/components/SegmentedControl';
+import { Toggle } from '@/components/Toggle';
 import { useDialog } from '@/hooks/useDialog';
 import { useAuth } from '@/lib/auth';
 import { useTheme, type ThemePreference } from '@/theme/ThemeProvider';
@@ -35,7 +37,7 @@ const defaultName = accentPresets.find((p) => p.hex === DEFAULT_ACCENT)?.name ??
  * work either way; without an account, Account has Sign in, which opens the sign-in screen.
  */
 export default function SettingsScreen() {
-  const { colors, preference, setPreference, accent, setAccent } = useTheme();
+  const { colors, preference, setPreference, accent, setAccent, christmas, setChristmas } = useTheme();
   const preset = accentPresets.find((p) => p.hex === accent);
   const { session, signOut } = useAuth();
   const { data: profile } = useMyProfile();
@@ -74,7 +76,7 @@ export default function SettingsScreen() {
 
   return (
     // Under the stack header, so only the bottom edge needs the safe area.
-    <Screen scroll edges={['bottom']} contentStyle={styles.content} onScrollY={onScrollY}>
+    <Screen scroll edges={['bottom']} contentStyle={styles.content} onScrollY={onScrollY} overlay={<Snowfall />}>
       <Stack.Screen options={{ title: showTitle ? 'Settings' : '' }} />
       <View style={styles.intro} onLayout={(e) => setIntroY(e.nativeEvent.layout.y)}>
         <AppText
@@ -88,6 +90,26 @@ export default function SettingsScreen() {
 
       <Section title="Appearance">
         <SegmentedControl options={appearanceOptions} value={preference} onChange={setPreference} />
+        {/* Just the name and a snowflake (user request 2026-12-18). The whole row flips it. */}
+        <Pressable
+          onPress={() => setChristmas(!christmas)}
+          accessibilityRole="switch"
+          accessibilityLabel="Christmas theme"
+          accessibilityState={{ checked: christmas }}
+          style={({ pressed }) => [
+            styles.toggleRow,
+            { backgroundColor: pressed ? colors.surfaceRaised : colors.surface, borderColor: colors.border },
+          ]}>
+          <View style={[styles.toggleIcon, { backgroundColor: colors.surfaceRaised }]}>
+            <Ionicons name="snow" size={18} color={colors.accentText} />
+          </View>
+          <AppText variant="subheading" style={styles.flex}>
+            Christmas theme
+          </AppText>
+          <Toggle value={christmas} />
+          {/* Snowy even when off, as a sneak peek of the theme (user request 2026-12-18). */}
+          <SnowCaps right always />
+        </Pressable>
       </Section>
 
       <Section
@@ -232,6 +254,17 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderStyle: 'dashed',
   },
+  toggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    minHeight: 60,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+  },
+  toggleIcon: { width: 36, height: 36, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   mixIcon: { width: 40, height: 40, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   account: { gap: spacing.lg },
   signedIn: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },

@@ -5,6 +5,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ReviewAuthor } from '@/api/reviews';
 import { AppText } from '@/components/AppText';
 import { Avatar } from '@/components/Avatar';
+import { ChristmasFriend, SnowCaps } from '@/components/Christmas';
 import { RatingBadge } from '@/components/RatingBadge';
 import { ReviewPhoto } from '@/components/ReviewPhoto';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -137,6 +138,8 @@ export function RestaurantCard({ restaurant: r, onPress, metric, rank, distance,
           </AppText>
         )}
       </View>
+      <SnowCaps id={r.id} />
+      <ChristmasFriend id={r.id} right={16} />
     </Pressable>
   );
 }

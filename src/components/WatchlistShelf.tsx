@@ -14,6 +14,7 @@ import {
 import { ActionSheet } from '@/components/ActionSheet';
 import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
+import { ChristmasFriend, SNOW_ROOM, SnowCaps } from '@/components/Christmas';
 import { PhotoCover } from '@/components/PhotoCover';
 import { RatingBadge } from '@/components/RatingBadge';
 import { WatchlistSkeleton } from '@/components/Skeleton';
@@ -278,6 +279,9 @@ function WatchTile({ place, onLongPress }: { place: WatchedPlace; onLongPress?: 
             <AppText style={[styles.unratedText, { color: colors.textSecondary }]}>No reviews yet</AppText>
           </View>
         )}
+        <SnowCaps id={restaurant.id} size={0.62} right={false} />
+        {/* Stands on the cover's top edge, left of the score on its corner. */}
+        <ChristmasFriend id={restaurant.id} right={46} />
       </View>
       <View>
         <AppText numberOfLines={1} style={styles.name}>
@@ -315,8 +319,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   emptyText: { flex: 1, gap: 2 },
-  bleed: { marginHorizontal: -spacing.lg },
-  row: { paddingHorizontal: spacing.lg, gap: spacing.md },
+  // The rows pad their tops for Christmas snow on the covers, and take it back so nothing moves.
+  bleed: { marginHorizontal: -spacing.lg, marginTop: -SNOW_ROOM },
+  row: { paddingHorizontal: spacing.lg, paddingTop: SNOW_ROOM, gap: spacing.md },
   tile: { width: TILE_WIDTH, gap: 6 },
   pressed: { opacity: 0.85 },
   cover: { width: TILE_WIDTH, height: 96, borderRadius: radius.md, overflow: 'hidden' },

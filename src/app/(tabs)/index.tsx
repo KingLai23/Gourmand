@@ -19,6 +19,7 @@ import { useWatchlist, useWatchlistReviews, watchlistKeys } from '@/api/watchlis
 import { AppText } from '@/components/AppText';
 import { useTabBarInset } from '@/components/FloatingTabBar';
 import { Button } from '@/components/Button';
+import { SNOW_ROOM } from '@/components/Christmas';
 import { EmptyState } from '@/components/EmptyState';
 import { LoadError } from '@/components/LoadError';
 import { AreaChips } from '@/components/map/AreaChips';
@@ -352,7 +353,7 @@ function ReviewRow({ reviews }: { reviews: FeedReview[] }) {
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
-      style={styles.bleed}
+      style={[styles.bleed, styles.snowRoom]}
       contentContainerStyle={styles.posters}>
       {reviews.map((r) => (
         <ReviewCard
@@ -425,7 +426,9 @@ const styles = StyleSheet.create({
   searchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   bleed: { marginHorizontal: -spacing.lg },
   sections: { gap: SECTION_GAP },
-  posters: { paddingHorizontal: spacing.lg, gap: spacing.md },
+  // Room above the cards for Christmas snow on their corners, taken back so nothing moves.
+  snowRoom: { marginTop: -SNOW_ROOM },
+  posters: { paddingHorizontal: spacing.lg, paddingTop: SNOW_ROOM, gap: spacing.md },
   list: { gap: spacing.md },
   waiting: { gap: spacing.md, padding: spacing.lg, borderRadius: radius.lg, borderWidth: 1 },
   // 36 tall plus 6 of hit slop above and below makes 48; the 12 between rows keeps the slops apart.

@@ -4,6 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { AppText } from '@/components/AppText';
 import { Avatar } from '@/components/Avatar';
+import { SnowCaps } from '@/components/Christmas';
 import { useTheme } from '@/theme/ThemeProvider';
 import { radius, spacing } from '@/theme/tokens';
 
@@ -63,6 +64,8 @@ export function PersonRow({ username, avatarUrl, avatarChoice, subtitle, onPress
         {!accessory && onPress && <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />}
       </Pressable>
       {accessory}
+      {/* Snow only: the right side holds buttons, so no Christmas friend here. */}
+      {!flat && <SnowCaps id={username} />}
     </View>
   );
 }

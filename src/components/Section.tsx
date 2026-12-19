@@ -46,6 +46,7 @@ export function Section({ title, action, trailing, children }: Props) {
 
 const styles = StyleSheet.create({
   section: { gap: spacing.md },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
+  // Above what follows, so a sideways row reaching up for its Christmas snow never covers the links here.
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, zIndex: 1 },
   title: { flexShrink: 1 },
 });

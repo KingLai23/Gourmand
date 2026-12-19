@@ -6,6 +6,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useUnfollow } from '@/api/follows';
 import { AppText } from '@/components/AppText';
 import { Avatar } from '@/components/Avatar';
+import { SnowCaps } from '@/components/Christmas';
 import { RequestActions } from '@/components/FollowActions';
 import { RoundIconButton } from '@/components/PillButton';
 import { PersonRow } from '@/components/PersonRow';
@@ -163,65 +164,69 @@ function FoldedGroup({
   const hairline = { backgroundColor: colors.border };
 
   return (
-    <View style={[styles.box, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-      <Pressable
-        onPress={() => {
-          setOpen((o) => !o);
-          setAll(false);
-        }}
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        accessibilityState={{ expanded: open }}
-        accessibilityHint={open ? 'Folds them away' : openHint}
-        style={({ pressed }) => [styles.summary, pressed && { backgroundColor: colors.surfaceRaised }]}>
-        <View style={styles.faces}>
-          {people.slice(0, FACES).map((p, i) => (
-            <View
-              key={p.id}
-              style={[styles.face, i > 0 && styles.overlap, { borderColor: colors.surface, zIndex: FACES - i }]}>
-              <Avatar uri={p.avatar_url} choice={p.avatar_choice} name={p.username} size={FACE} />
-            </View>
-          ))}
-        </View>
-        <View style={styles.text}>
-          <AppText variant="subheading" accessibilityRole="header">
-            {title}
-          </AppText>
-          <AppText variant="caption" color="textSecondary" numberOfLines={1}>
-            {line}
-          </AppText>
-        </View>
-        <View style={[styles.count, { backgroundColor: strong ? colors.accent : colors.surfaceRaised }]}>
-          <AppText style={[styles.countText, { color: strong ? colors.onAccent : colors.textSecondary }]}>
-            {count > 99 ? '99+' : count}
-          </AppText>
-        </View>
-        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textMuted} />
-      </Pressable>
+    // The box clips its corners, so its Christmas snow sits beside it, in a wrapper its size.
+    <View>
+      <View style={[styles.box, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <Pressable
+          onPress={() => {
+            setOpen((o) => !o);
+            setAll(false);
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={label}
+          accessibilityState={{ expanded: open }}
+          accessibilityHint={open ? 'Folds them away' : openHint}
+          style={({ pressed }) => [styles.summary, pressed && { backgroundColor: colors.surfaceRaised }]}>
+          <View style={styles.faces}>
+            {people.slice(0, FACES).map((p, i) => (
+              <View
+                key={p.id}
+                style={[styles.face, i > 0 && styles.overlap, { borderColor: colors.surface, zIndex: FACES - i }]}>
+                <Avatar uri={p.avatar_url} choice={p.avatar_choice} name={p.username} size={FACE} />
+              </View>
+            ))}
+          </View>
+          <View style={styles.text}>
+            <AppText variant="subheading" accessibilityRole="header">
+              {title}
+            </AppText>
+            <AppText variant="caption" color="textSecondary" numberOfLines={1}>
+              {line}
+            </AppText>
+          </View>
+          <View style={[styles.count, { backgroundColor: strong ? colors.accent : colors.surfaceRaised }]}>
+            <AppText style={[styles.countText, { color: strong ? colors.onAccent : colors.textSecondary }]}>
+              {count > 99 ? '99+' : count}
+            </AppText>
+          </View>
+          <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textMuted} />
+        </Pressable>
 
-      {open && (
-        <Animated.View entering={FadeIn.duration(180)}>
-          {shown.map((p) => (
-            <View key={p.id}>
-              <View style={[styles.hairline, hairline]} />
-              {renderRow(p)}
-            </View>
-          ))}
-          {more > 0 && (
-            <>
-              <View style={[styles.hairline, hairline]} />
-              <Pressable
-                onPress={() => setAll(true)}
-                accessibilityRole="button"
-                style={({ pressed }) => [styles.more, pressed && { backgroundColor: colors.surfaceRaised }]}>
-                <AppText variant="label" style={{ color: colors.accentText }}>
-                  Show {more} more
-                </AppText>
-              </Pressable>
-            </>
-          )}
-        </Animated.View>
-      )}
+        {open && (
+          <Animated.View entering={FadeIn.duration(180)}>
+            {shown.map((p) => (
+              <View key={p.id}>
+                <View style={[styles.hairline, hairline]} />
+                {renderRow(p)}
+              </View>
+            ))}
+            {more > 0 && (
+              <>
+                <View style={[styles.hairline, hairline]} />
+                <Pressable
+                  onPress={() => setAll(true)}
+                  accessibilityRole="button"
+                  style={({ pressed }) => [styles.more, pressed && { backgroundColor: colors.surfaceRaised }]}>
+                  <AppText variant="label" style={{ color: colors.accentText }}>
+                    Show {more} more
+                  </AppText>
+                </Pressable>
+              </>
+            )}
+          </Animated.View>
+        )}
+      </View>
+      <SnowCaps right />
     </View>
   );
 }

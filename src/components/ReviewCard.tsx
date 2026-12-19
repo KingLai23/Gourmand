@@ -3,6 +3,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 
 import { AppText } from '@/components/AppText';
 import { Avatar } from '@/components/Avatar';
+import { ChristmasFriend, SnowCaps } from '@/components/Christmas';
 import { PhotoCover } from '@/components/PhotoCover';
 import { PhotoStrip } from '@/components/PhotoStrip';
 import { RatingBadge } from '@/components/RatingBadge';
@@ -36,6 +37,8 @@ type Props = {
    * name alone, the author, place and date, and the three scores. It leaves out the text.
    */
   compact?: boolean;
+  /** Christmas snow on the card's corner and now and then a friend on top (reviews on profiles). */
+  snowy?: boolean;
 };
 
 /** One review: where (or who), when, the four scores and the text. */
@@ -48,6 +51,7 @@ export function ReviewCard({
   onPress,
   onAuthorPress,
   compact,
+  snowy,
 }: Props) {
   const { colors } = useTheme();
   const heading = restaurantName ?? author?.username ?? 'Someone';
@@ -130,6 +134,9 @@ export function ReviewCard({
           {metaLine}
         </View>
         {bars}
+        <SnowCaps id={review.id} size={0.9} right={false} />
+        {/* Stands on the top edge, left of the score on the photo's corner. */}
+        <ChristmasFriend id={review.id} right={64} />
       </Pressable>
     );
   }
@@ -177,6 +184,13 @@ export function ReviewCard({
       {review.body && <AppText style={styles.body}>{review.body}</AppText>}
 
       <PhotoStrip paths={review.photo_paths} caption={heading} size={88} tilted />
+      {snowy && (
+        <>
+          <SnowCaps id={review.id} size={0.9} right={false} />
+          {/* Stands on the top edge, left of the score in the header. */}
+          <ChristmasFriend id={review.id} right={64} />
+        </>
+      )}
     </Pressable>
   );
 }
@@ -206,11 +220,15 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     borderWidth: 1,
   },
-  compact: { width: COMPACT_REVIEW_WIDTH, overflow: 'hidden' },
-  // Bleeds to the card's edges at the top; the card clips its corners.
+  // Doesn't clip, so Christmas snow can sit on its corner; the banner rounds its own top instead.
+  compact: { width: COMPACT_REVIEW_WIDTH },
+  // Bleeds to the card's edges at the top, inside its border.
   banner: {
     marginTop: -(spacing.md + 2),
     marginHorizontal: -(spacing.md + 2),
+    borderTopLeftRadius: radius.lg - 1,
+    borderTopRightRadius: radius.lg - 1,
+    overflow: 'hidden',
   },
   bannerPhoto: { width: '100%', height: 120 },
   bannerBadge: { position: 'absolute', right: spacing.sm + 2, top: spacing.sm + 2 },
