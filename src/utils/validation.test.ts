@@ -102,17 +102,17 @@ describe('review photos', () => {
   };
   const local = (n: number) => ({ kind: 'local' as const, uri: `file:///p${n}.jpg`, key: `k${n}` });
 
-  it('allows up to 4 photos, stored and new mixed', () => {
-    const photos = [{ kind: 'stored' as const, path: 'u/a.jpg', key: 's' }, local(1), local(2), local(3)];
+  it('allows up to 10 photos, stored and new mixed', () => {
+    const photos = [{ kind: 'stored' as const, path: 'u/a.jpg', key: 's' }, ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(local)];
     const r = validateReview({ ...base, photos });
     expect(r.ok).toBe(true);
     if (r.ok) expect(r.values.photos).toEqual(photos);
   });
 
-  it('rejects a fifth photo', () => {
-    const r = validateReview({ ...base, photos: [1, 2, 3, 4, 5].map(local) });
+  it('rejects an eleventh photo', () => {
+    const r = validateReview({ ...base, photos: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(local) });
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.errors.photos).toBe('Up to 4 photos');
+    if (!r.ok) expect(r.errors.photos).toBe('Up to 10 photos');
   });
 });
 

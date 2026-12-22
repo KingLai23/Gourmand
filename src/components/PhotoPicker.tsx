@@ -19,7 +19,7 @@ type Props = {
   disabled?: boolean;
 };
 
-/** Up to 4 photos for a review: take one with the camera or pick from the library. */
+/** Up to REVIEW_PHOTOS_MAX photos for a review: take one with the camera or pick from the library. */
 export function PhotoPicker({ photos, onChange, disabled }: Props) {
   const { colors } = useTheme();
   const [busy, setBusy] = useState(false);

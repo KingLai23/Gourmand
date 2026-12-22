@@ -21,7 +21,7 @@ const rating = (what: string) =>
     .transform((v) => Math.round((v + Number.EPSILON) * 10) / 10);
 
 /** Most photos on one review (the database enforces the same limit). */
-export const REVIEW_PHOTOS_MAX = 4;
+export const REVIEW_PHOTOS_MAX = 10;
 
 /**
  * A photo in the review form: either already uploaded (`stored`, a Storage path), or just picked

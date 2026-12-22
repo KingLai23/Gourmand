@@ -5,7 +5,7 @@ An app for logging, rating and sharing the restaurants you eat at, scored from 0
 **What it does**
 
 - **Sign in with Google.** Each user gets a profile with a username they can change.
-- **Reviews:** an overall score plus food, service and atmosphere (0.0–10.0, one decimal), up to 500 characters of text, the visit date, and up to 4 photos (camera or library). One review per person per restaurant; edit or delete it any time.
+- **Reviews:** an overall score plus food, service and atmosphere (0.0–10.0, one decimal), up to 500 characters of text, the visit date, and up to 10 photos (camera or library). One review per person per restaurant; edit or delete it any time.
 - **Home:** Top Rated posters, then the latest reviews of the places on your watchlist, from everyone and from the people you follow (each a row that scrolls sideways), and search. The **+** button writes a review.
 - **Restaurant pages:** average scores, the spread of ratings, everyone's reviews and photos, and a link to Maps.
 - **Restaurants tab:** every reviewed place, sorted by rating, with filters for name, city, minimum scores, number of reviews and "reviewed by me", plus other sort orders.
@@ -86,7 +86,7 @@ The function limits how many Google calls each user, and all users together, can
 |---|---|
 | `profiles` | One row per user, created automatically on first sign-in. Username: 3–20 letters, digits, `_` or `.`, unique ignoring case. |
 | `restaurants` | One row per Google Place. Written only by the server (the `places` Edge Function), so names and addresses come from Google. |
-| `reviews` | Overall, food, service and atmosphere scores (0.0–10.0, one decimal), up to 500 characters of text, the visit date and up to 4 photo paths. One review per user per restaurant. |
+| `reviews` | Overall, food, service and atmosphere scores (0.0–10.0, one decimal), up to 500 characters of text, the visit date and up to 10 photo paths. One review per user per restaurant. |
 | `restaurant_stats` (view) | Average scores, review counts and a cover photo (first photo of the newest review that has one). Only restaurants with at least one review appear. |
 | Storage bucket `review-photos` | Review photos, private to signed-in users. Each user uploads to their own folder (`<user id>/…jpg`). Photos are shrunk to 1600 px JPEG on the phone first, which also removes location data. |
 | `reviewed_cities` (view) | Cities with reviewed restaurants, for the location filter. |

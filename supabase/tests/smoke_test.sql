@@ -227,7 +227,7 @@ begin
   update public.reviews set body = repeat('y', 500) where id = new_id;
   raise notice 'PASS: 500-character review accepted';
 
-  -- Photos: up to 4, only from your own folder, no repeats; the newest photo becomes the cover.
+  -- Photos: up to 10, only from your own folder, no repeats; the newest photo becomes the cover.
   update public.reviews
      set photo_paths = array['d0000000-0000-4000-8000-000000000001/photoAAAA1.jpg',
                              'd0000000-0000-4000-8000-000000000001/photoBBBB2.jpg']
@@ -250,12 +250,16 @@ begin
     raise exception 'FAIL: repeated photo accepted';
   exception when check_violation then raise notice 'PASS: repeated photo rejected';
   end;
+  update public.reviews
+     set photo_paths = array(select 'd0000000-0000-4000-8000-000000000001/photoNum' || g || 'xx.jpg'
+                             from generate_series(1, 10) g) where id = new_id;
+  raise notice 'PASS: 10 photos accepted';
   begin
     update public.reviews
        set photo_paths = array(select 'd0000000-0000-4000-8000-000000000001/photoNum' || g || 'xx.jpg'
-                               from generate_series(1, 5) g) where id = new_id;
-    raise exception 'FAIL: 5 photos accepted';
-  exception when check_violation then raise notice 'PASS: 5 photos rejected';
+                               from generate_series(1, 11) g) where id = new_id;
+    raise exception 'FAIL: 11 photos accepted';
+  exception when check_violation then raise notice 'PASS: 11 photos rejected';
   end;
   begin
     update public.reviews
@@ -295,8 +299,8 @@ begin
   exception when insufficient_privilege then raise notice 'PASS: oddly named upload rejected';
   end;
 
-  -- At most 60 uploads in 24 hours: mine0000.jpg above plus 59 more fill the allowance.
-  for i in 1..59 loop
+  -- At most 150 uploads in 24 hours: mine0000.jpg above plus 149 more fill the allowance.
+  for i in 1..149 loop
     insert into storage.objects (bucket_id, name, owner_id)
     values ('review-photos', 'd0000000-0000-4000-8000-000000000001/bulk' || lpad(i::text, 4, '0') || '.jpg',
             'd0000000-0000-4000-8000-000000000001');
@@ -304,7 +308,7 @@ begin
   begin
     insert into storage.objects (bucket_id, name, owner_id)
     values ('review-photos', 'd0000000-0000-4000-8000-000000000001/oneTooMany.jpg', 'd0000000-0000-4000-8000-000000000001');
-    raise exception 'FAIL: 61st upload in a day accepted';
+    raise exception 'FAIL: 151st upload in a day accepted';
   exception when insufficient_privilege then raise notice 'PASS: daily upload limit enforced';
   end;
 

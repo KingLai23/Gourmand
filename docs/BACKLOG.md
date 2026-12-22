@@ -54,8 +54,8 @@ Already correct, no action needed:
 - Follows and follow requests are private to the two people.
 - Users can't post as someone else, edit or delete others' reviews, move a review to another
   restaurant, or attach someone else's photos.
-- Photo uploads must use the app's file names, be at most 2 MB, and stay under 60 per user per day
-  (migration `photo_upload_rules`).
+- Photo uploads must use the app's file names, be at most 2 MB, and stay under 150 per user per day
+  (migrations `photo_upload_rules` and `ten_review_photos`).
 - Review ids and dates, and Google profile photos, are set only by the database
   (migration `lock_review_insert_and_avatar`). The only picture users can pick is one of the
   app's own, by name (migration `avatar_choice`).
@@ -161,8 +161,8 @@ Already correct, no action needed:
 ## 5. Performance
 
 - **5.1 Small copies and the upload limit.** (S) New photos get an 800 px small copy for cards and
-  strips (`smallPhotoPath`), and these count toward the bucket's 60 uploads a day per user, halving it
-  to about 30 photos. If that ever bites, exclude `_sm.jpg` files from the count in the upload policy
+  strips (`smallPhotoPath`), and these count toward the bucket's 150 uploads a day per user, halving it
+  to about 75 photos. If that ever bites, exclude `_sm.jpg` files from the count in the upload policy
   (a migration). Older photos were given small copies by hand on 2026-12-15 (see CHANGELOG), except
   one left full size on purpose for comparison: the Lazeez Shawarma photo (`…/4a2a5488-….jpg`). To
   add its copy, download it with `supabase storage cp --remote --experimental`, shrink it to fit

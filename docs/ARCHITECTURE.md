@@ -213,7 +213,7 @@ changed. Small copies upload after every full photo has, best effort: a failed o
 review. Cards, Top 10 cards, review banners on Home, photo strips and the photo picker pass `small`;
 full-width photos (the restaurant page's hero, the Top 10 spotlight) and the photo viewer load the full
 file. When a small copy is missing (photos from before 2026-12-15), `ReviewPhoto` falls back to the full
-photo. Deleting a photo deletes its small copy too. Small copies count toward the bucket's 60 uploads a
+photo. Deleting a photo deletes its small copy too. Small copies count toward the bucket's 150 uploads a
 day per user, so a user can now add about 30 photos a day.
 
 ## Tests

@@ -11,6 +11,16 @@ Where a change can go live:
 - **App build:** a new build with `npm run build:android` (needed for native changes).
 - **Dashboard:** a setting changed by hand in Supabase, Google Cloud or Expo.
 
+## 2026-12-21
+
+- **Database live, app not on phones yet: up to 10 photos on a review** (was 4; user request
+  2026-12-21). JavaScript only on the app side; it reaches phones with the next app update, and until
+  then the app still stops at 4. Not checked on a phone.
+  **Database:** migration `20261221000000_ten_review_photos` applied on 2026-12-21. Before that, it
+  ran with the demo data and the smoke test in a rolled-back transaction (all checks passed); after
+  it, the smoke test passed again on the live schema. Each user can now upload 150 files in 24 hours
+  (was 60): every photo is two files, so that is 7 reviews with 10 photos each.
+
 ## 2026-12-18
 
 - **Not on phones yet: Christmas theme** (user requests 2026-12-18; `main` at `393b313`).
