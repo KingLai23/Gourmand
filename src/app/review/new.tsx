@@ -46,6 +46,7 @@ export default function NewReviewScreen() {
         food: null,
         service: null,
         atmosphere: null,
+        value: null,
         body: '',
         visitedOn: toISODate(new Date()),
         photos: [],

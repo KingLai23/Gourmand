@@ -22,7 +22,7 @@ type Props = {
   /** null = not rated yet. */
   value: number | null;
   onChange: (value: number) => void;
-  /** "lg" for the overall rating, "md" for the three sub-ratings. */
+  /** "lg" for the overall rating, "md" for the category ratings. */
   size?: 'lg' | 'md';
   error?: string;
 };

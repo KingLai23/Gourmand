@@ -202,6 +202,18 @@ begin
   end if;
   raise notice 'PASS: valid review created';
 
+  -- Value can be left out (reviews from before it existed), and is otherwise 0-10 like the rest.
+  if s.value is not null then raise exception 'FAIL: value not null when left out'; end if;
+  update public.reviews set value = 7.25 where id = new_id;
+  select * into s from public.reviews where id = new_id;
+  if s.value <> 7.3 then raise exception 'FAIL: value 7.25 stored as %', s.value; end if;
+  begin
+    insert into public.reviews (restaurant_id, overall, food, service, atmosphere, value)
+    values ('a0000000-0000-4000-8000-000000000007', 5, 5, 5, 5, 10.5);
+    raise exception 'FAIL: value 10.5 accepted';
+  exception when check_violation then raise notice 'PASS: value is optional and 0-10';
+  end;
+
   -- Ids and timestamps come from the database, never the client (a future created_at would pin a
   -- review to the top of every feed and make its photo the restaurant's cover).
   begin

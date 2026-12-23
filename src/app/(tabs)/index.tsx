@@ -277,8 +277,8 @@ function FirstReview() {
           Start your food diary
         </AppText>
         <AppText color="textSecondary">
-          Score a place you’ve eaten at from 0 to 10 for food, service and atmosphere. Every review can make
-          next Monday’s Top 10.
+          Score a place you’ve eaten at from 0 to 10 for food, service, atmosphere and value. Every review can
+          make next Monday’s Top 10.
         </AppText>
       </View>
       {signedIn ? (

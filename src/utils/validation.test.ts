@@ -14,6 +14,7 @@ describe('validateReview', () => {
     food: 9,
     service: 7.5,
     atmosphere: 0,
+    value: 6.5,
     body: '  Great noodles.  ',
     visitedOn: '2026-12-01',
     photos: [],
@@ -63,6 +64,22 @@ describe('validateReview', () => {
     expect(missingForPost({ ...good, food: null, atmosphere: null })).toEqual(['Food', 'Atmosphere']);
   });
 
+  it('requires Value on a new review, but not when editing one that never had it', () => {
+    const unrated = { ...good, value: null };
+    expect(missingForPost(unrated)).toEqual(['Value']);
+    const asNew = validateReview(unrated);
+    expect(asNew.ok).toBe(false);
+    if (!asNew.ok) expect(asNew.errors).toEqual({ value: 'Rate the value' });
+
+    expect(missingForPost(unrated, true)).toEqual([]);
+    const asEdit = validateReview(unrated, true);
+    expect(asEdit.ok).toBe(true);
+    if (asEdit.ok) expect(asEdit.values.value).toBeNull();
+    // The other scores are still required, and a Value that is given is still checked.
+    expect(missingForPost({ ...unrated, food: null }, true)).toEqual(['Food']);
+    expect(validateReview({ ...good, value: 10.5 }, true).ok).toBe(false);
+  });
+
   it('counts 500 characters as fine', () => {
     expect(validateReview({ ...good, body: 'y'.repeat(500) }).ok).toBe(true);
   });
@@ -96,6 +113,7 @@ describe('review photos', () => {
     food: 8,
     service: 8,
     atmosphere: 8,
+    value: 8,
     body: '',
     visitedOn: '2026-12-01',
     photos: [],
@@ -123,6 +141,7 @@ describe('hasUnsavedReviewChanges', () => {
     food: null,
     service: null,
     atmosphere: null,
+    value: null,
     body: '',
     visitedOn: '2026-12-14',
     photos: [],
@@ -140,6 +159,7 @@ describe('hasUnsavedReviewChanges', () => {
 
   it('notices a rating, including 0', () => {
     expect(hasUnsavedReviewChanges(blank, { ...blank, food: 0 })).toBe(true);
+    expect(hasUnsavedReviewChanges(blank, { ...blank, value: 0 })).toBe(true);
   });
 
   it('notices text, the visit date and photos', () => {

@@ -44,6 +44,8 @@ type Props = {
    * deleted. Saving through onSubmit already allows it.
    */
   allowLeave?: boolean;
+  /** Editing a review from before Value was added: it can be saved without one. */
+  valueOptional?: boolean;
 };
 
 export function ReviewForm({
@@ -58,6 +60,7 @@ export function ReviewForm({
   blockedReason,
   footer,
   allowLeave = false,
+  valueOptional = false,
 }: Props) {
   const { colors } = useTheme();
   const [draft, setDraft] = useState<ReviewDraft>(initialDraft);
@@ -85,10 +88,10 @@ export function ReviewForm({
   };
 
   // Errors appear after the first Save attempt, then update live as fields are fixed.
-  const validation = validateReview(draft);
+  const validation = validateReview(draft, valueOptional);
   const errors: ReviewErrors = attempted && !validation.ok ? validation.errors : {};
-  // Post stays disabled until the restaurant and all four ratings are set; the text is optional.
-  const missing = missingForPost(draft);
+  // Post stays disabled until the restaurant and all the ratings are set; the text is optional.
+  const missing = missingForPost(draft, valueOptional);
 
   const set = <K extends keyof ReviewDraft>(key: K, value: ReviewDraft[K]) => {
     setDraft((d) => ({ ...d, [key]: value }));
@@ -161,6 +164,7 @@ export function ReviewForm({
             onChange={(v) => set('atmosphere', v)}
             error={errors.atmosphere}
           />
+          <RatingInput label="Value" value={draft.value} onChange={(v) => set('value', v)} error={errors.value} />
         </View>
 
         <Section title="Your review">

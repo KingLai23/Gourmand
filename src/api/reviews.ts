@@ -57,6 +57,7 @@ function toRow(values: ReviewValues) {
     food: values.food,
     service: values.service,
     atmosphere: values.atmosphere,
+    value: values.value,
     body: values.body === '' ? null : values.body,
     visited_on: values.visitedOn,
   };

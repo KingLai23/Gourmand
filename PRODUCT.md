@@ -12,7 +12,7 @@ People who eat out and want to remember and share where they've been: the owner 
 
 ## Product Purpose
 
-Gourmand is a diary of the restaurants you eat at, shared with friends. You rate a place from 0 to 10 (one decimal) for overall, food, service and atmosphere, write up to 500 characters, and add up to 10 photos. Success is a personal, trustworthy record of places that's quick to add to and fun to browse with friends.
+Gourmand is a diary of the restaurants you eat at, shared with friends. You rate a place from 0 to 10 (one decimal) for overall, food, service, atmosphere and value, write up to 500 characters, and add up to 10 photos. Success is a personal, trustworthy record of places that's quick to add to and fun to browse with friends.
 
 ## Positioning
 

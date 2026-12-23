@@ -148,6 +148,7 @@ export type Database = {
           service: number
           updated_at: string
           user_id: string
+          value: number | null
           visited_on: string
         }
         ComputedFields: never
@@ -163,6 +164,7 @@ export type Database = {
           service: number
           updated_at?: string
           user_id?: string
+          value?: number | null
           visited_on?: string
         }
         Update: {
@@ -177,6 +179,7 @@ export type Database = {
           service?: number
           updated_at?: string
           user_id?: string
+          value?: number | null
           visited_on?: string
         }
         Relationships: [
@@ -371,6 +374,7 @@ export type Database = {
           service: number
           updated_at: string
           user_id: string
+          value: number | null
           visited_on: string
         }[]
         SetofOptions: {
@@ -413,6 +417,7 @@ export type Database = {
           service: number
           updated_at: string
           user_id: string
+          value: number | null
           visited_on: string
         }[]
         SetofOptions: {

@@ -64,12 +64,14 @@ export default function EditReviewScreen() {
           food: data.food,
           service: data.service,
           atmosphere: data.atmosphere,
+          value: data.value ?? null,
           body: data.body ?? '',
           visitedOn: data.visited_on,
           photos: data.photo_paths.map((path) => ({ kind: 'stored', path, key: path })),
         }}
         initialRestaurant={data.restaurant}
         restaurantLocked
+        valueOptional={data.value == null}
         submitLabel="Save changes"
         allowLeave={remove.isPending || remove.isSuccess}
         onSubmit={async (values) => {

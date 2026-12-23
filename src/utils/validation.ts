@@ -43,6 +43,7 @@ export const reviewSchema = z.object({
   food: rating('food'),
   service: rating('service'),
   atmosphere: rating('atmosphere'),
+  value: rating('value'),
   body: z.string().trim().max(REVIEW_BODY_MAX, `Keep it to ${REVIEW_BODY_MAX} characters`),
   visitedOn: z
     .string()
@@ -51,13 +52,17 @@ export const reviewSchema = z.object({
   photos: z.array(draftPhoto).max(REVIEW_PHOTOS_MAX, `Up to ${REVIEW_PHOTOS_MAX} photos`),
 });
 
-export type ReviewValues = z.output<typeof reviewSchema>;
+/** For editing a review from before Value was added (2026-12-22): it can stay without one. */
+const reviewSchemaValueOptional = reviewSchema.extend({ value: reviewSchema.shape.value.nullable() });
+
+export type ReviewValues = z.output<typeof reviewSchemaValueOptional>;
 export type ReviewDraft = {
   restaurantId: string | null;
   overall: number | null;
   food: number | null;
   service: number | null;
   atmosphere: number | null;
+  value: number | null;
   body: string;
   visitedOn: string;
   photos: DraftPhoto[];
@@ -73,15 +78,17 @@ function isoToday(): string {
 /**
  * What still has to be filled in before a review can be posted, in form order, e.g.
  * ["a restaurant", "Food", "Atmosphere"]. Empty when everything required is set.
- * The written review is optional, so it never appears here.
+ * The written review is optional, so it never appears here. `valueOptional` is for editing a review
+ * that never had a Value score.
  */
-export function missingForPost(draft: ReviewDraft): string[] {
+export function missingForPost(draft: ReviewDraft, valueOptional = false): string[] {
   const missing: string[] = [];
   if (!draft.restaurantId) missing.push('a restaurant');
   if (draft.overall === null) missing.push('Overall');
   if (draft.food === null) missing.push('Food');
   if (draft.service === null) missing.push('Service');
   if (draft.atmosphere === null) missing.push('Atmosphere');
+  if (draft.value === null && !valueOptional) missing.push('Value');
   return missing;
 }
 
@@ -96,6 +103,7 @@ export function hasUnsavedReviewChanges(initial: ReviewDraft, draft: ReviewDraft
     draft.food !== initial.food ||
     draft.service !== initial.service ||
     draft.atmosphere !== initial.atmosphere ||
+    draft.value !== initial.value ||
     draft.body !== initial.body ||
     draft.visitedOn !== initial.visitedOn ||
     draft.photos.length !== initial.photos.length ||
@@ -103,11 +111,15 @@ export function hasUnsavedReviewChanges(initial: ReviewDraft, draft: ReviewDraft
   );
 }
 
-/** Validate a draft: the clean values, or the first message for each field. */
+/**
+ * Validate a draft: the clean values, or the first message for each field. `valueOptional` is for
+ * editing a review that never had a Value score.
+ */
 export function validateReview(
   draft: ReviewDraft,
+  valueOptional = false,
 ): { ok: true; values: ReviewValues } | { ok: false; errors: ReviewErrors } {
-  const result = reviewSchema.safeParse(draft);
+  const result = (valueOptional ? reviewSchemaValueOptional : reviewSchema).safeParse(draft);
   if (result.success) return { ok: true, values: result.data };
   const errors: ReviewErrors = {};
   for (const issue of result.error.issues) {

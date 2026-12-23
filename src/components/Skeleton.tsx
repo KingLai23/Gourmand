@@ -41,7 +41,7 @@ export function Bone({ width, height, round }: { width: DimensionValue; height: 
   return <View style={{ width, height, borderRadius: round ?? radius.sm, backgroundColor: colors.surfaceRaised }} />;
 }
 
-/** A row of compact review cards: banner, name, author, place, three bars. */
+/** A row of compact review cards: banner, name, author, place, four bars. */
 export function ReviewRowSkeleton() {
   const { colors } = useTheme();
   return (
@@ -56,7 +56,7 @@ export function ReviewRowSkeleton() {
               <Bone width="50%" height={12} />
             </View>
             <View style={styles.bars}>
-              {[0, 1, 2].map((b) => (
+              {[0, 1, 2, 3].map((b) => (
                 <View key={b} style={styles.bar}>
                   <Bone width="70%" height={11} />
                   <Bone width="100%" height={5} round={radius.pill} />
@@ -70,7 +70,7 @@ export function ReviewRowSkeleton() {
   );
 }
 
-/** Full review cards, stacked (a restaurant page): avatar, name and date, the three bars, text. */
+/** Full review cards, stacked (a restaurant page): avatar, name and date, the four bars, text. */
 export function ReviewListSkeleton() {
   const { colors } = useTheme();
   return (
@@ -86,7 +86,7 @@ export function ReviewListSkeleton() {
             <Bone width={46} height={28} round={10} />
           </View>
           <View style={[styles.bars, styles.fullBars]}>
-            {[0, 1, 2].map((b) => (
+            {[0, 1, 2, 3].map((b) => (
               <View key={b} style={styles.bar}>
                 <Bone width="70%" height={11} />
                 <Bone width="100%" height={5} round={radius.pill} />
@@ -187,16 +187,23 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', paddingHorizontal: spacing.lg, gap: spacing.md, overflow: 'hidden' },
   reviewCard: {
     width: COMPACT_REVIEW_WIDTH,
-    // The compact ReviewCard's height: banner 120, details 64, bars 26, gaps and padding.
-    height: 246,
+    // The compact ReviewCard's height: banner 120, details 64, two rows of bars 62, gaps and padding.
+    height: 282,
     borderRadius: radius.lg,
     borderWidth: 1,
     overflow: 'hidden',
     gap: spacing.sm + 2,
   },
   reviewBody: { paddingHorizontal: spacing.md + 2, gap: 7 },
-  bars: { flexDirection: 'row', gap: spacing.md, paddingHorizontal: spacing.md + 2, marginTop: 4 },
-  bar: { flex: 1, gap: 6 },
+  bars: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: spacing.lg,
+    rowGap: spacing.sm + 2,
+    paddingHorizontal: spacing.md + 2,
+    marginTop: 4,
+  },
+  bar: { flexGrow: 1, flexBasis: '40%', gap: 6 },
   list: { gap: spacing.md },
   fullCard: { gap: spacing.sm + 2, padding: spacing.md + 2, borderRadius: radius.lg, borderWidth: 1 },
   fullHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },

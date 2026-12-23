@@ -11,6 +11,21 @@ Where a change can go live:
 - **App build:** a new build with `npm run build:android` (needed for native changes).
 - **Dashboard:** a setting changed by hand in Supabase, Google Cloud or Expo.
 
+## 2026-12-22
+
+- **Database live, app not on phones yet: a Value score on reviews** (user request 2026-12-22).
+  JavaScript only on the app side; it reaches phones with the next app update. Not checked on a phone.
+  **Database:** migration `20261222000000_review_value` applied on 2026-12-22. Before that, it ran
+  with the demo data and the smoke test in a rolled-back transaction (all checks passed); after it,
+  the smoke test passed again on the live schema, and `db.ts` matches it. The 9 existing reviews
+  have no Value.
+  - Value is rated 0 to 10 like the other scores, and a new review needs it. A review from before can
+    still be edited without one.
+  - Review cards, compact and full, show the four category scores two by two, with a dash for Value
+    when it wasn't rated.
+  - The database lets Value be empty, since phones without the update still post reviews without it.
+  - Not in the restaurant averages, the Restaurants filters and sorting, or the Top 10.
+
 ## 2026-12-21
 
 - **Database live, app not on phones yet: up to 10 photos on a review** (was 4; user request

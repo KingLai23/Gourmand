@@ -34,14 +34,14 @@ type Props = {
   /**
    * A fixed-width preview for sideways rows: a photo banner (the restaurant's monogram when the
    * review has no photo, so every card lines up) with the overall score on its corner, then the
-   * name alone, the author, place and date, and the three scores. It leaves out the text.
+   * name alone, the author, place and date, and the category scores. It leaves out the text.
    */
   compact?: boolean;
   /** Christmas snow on the card's corner and now and then a friend on top (reviews on profiles). */
   snowy?: boolean;
 };
 
-/** One review: where (or who), when, the four scores and the text. */
+/** One review: where (or who), when, the scores and the text. */
 export function ReviewCard({
   review,
   author,
@@ -65,6 +65,7 @@ export function ReviewCard({
       <ScoreBar label="Food" value={review.food} />
       <ScoreBar label="Service" value={review.service} />
       <ScoreBar label="Atmosphere" value={review.atmosphere} />
+      <ScoreBar label="Value" value={review.value} />
     </View>
   );
 
@@ -109,7 +110,7 @@ export function ReviewCard({
   };
 
   // The preview in Home's rows: the photo with the overall score on its corner, like the Top 10's
-  // cards, then the name alone, who and where, and the three scores. No text.
+  // cards, then the name alone, who and where, and the category scores. No text.
   if (compact) {
     return (
       <Pressable {...cardProps}>
@@ -195,11 +196,17 @@ export function ReviewCard({
   );
 }
 
-/** One category score: label and number over a short bar in the score's band color. */
-function ScoreBar({ label, value }: { label: string; value: number }) {
+/**
+ * One category score: label and number over a short bar in the score's band color. A dash over an
+ * empty bar when it wasn't rated (Value, on reviews from before it was added).
+ */
+function ScoreBar({ label, value }: { label: string; value: number | null }) {
   const { colors } = useTheme();
   return (
-    <View style={styles.bar} accessible accessibilityLabel={`${label} ${formatRating(value)} out of 10`}>
+    <View
+      style={styles.bar}
+      accessible
+      accessibilityLabel={value == null ? `${label} not rated` : `${label} ${formatRating(value)} out of 10`}>
       <View style={styles.barLabels}>
         <AppText style={[styles.barLabel, { color: colors.textSecondary }]} numberOfLines={1}>
           {label}
@@ -207,7 +214,9 @@ function ScoreBar({ label, value }: { label: string; value: number }) {
         <AppText style={[styles.barValue, { color: colors.text }]}>{formatRating(value)}</AppText>
       </View>
       <View style={[styles.track, { backgroundColor: colors.surfaceRaised }]}>
-        <View style={[styles.fill, { width: `${value * 10}%`, backgroundColor: ratingColor(value) }]} />
+        {value != null && (
+          <View style={[styles.fill, { width: `${value * 10}%`, backgroundColor: ratingColor(value) }]} />
+        )}
       </View>
     </View>
   );
@@ -242,8 +251,9 @@ const styles = StyleSheet.create({
   badge: { marginTop: 2 },
   youPill: { paddingHorizontal: 7, paddingVertical: 1, borderRadius: radius.pill },
   youText: { fontFamily: fonts.semibold, fontSize: 11, lineHeight: 15 },
-  bars: { flexDirection: 'row', gap: spacing.md },
-  bar: { flex: 1, gap: 5 },
+  // Two by two: four across would cut "Atmosphere" short.
+  bars: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.lg, rowGap: spacing.sm + 2 },
+  bar: { flexGrow: 1, flexBasis: '40%', gap: 5 },
   barLabels: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 4 },
   barLabel: { flexShrink: 1, fontFamily: fonts.medium, fontSize: 12, lineHeight: 16 },
   barValue: { fontFamily: fonts.semibold, fontSize: 12, lineHeight: 16, fontVariant: ['tabular-nums'] },
