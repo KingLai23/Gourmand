@@ -22,6 +22,30 @@ values ('00000000-0000-0000-0000-000000000000', 'e0000000-0000-4000-8000-0000000
         'authenticated', 'authenticated', 'pixel@test.foodie.invalid',
         '{"full_name":"Pixel Person","avatar_url":"https://tracker.example.com/p.gif"}', '', '', '', '');
 
+-- Value averages count only the reviews that rated it, in the stats and in a saved chart. Uses next
+-- week's chart, then puts everything back.
+do $$
+declare
+  place uuid := 'a0000000-0000-4000-8000-000000000001';
+  next_week date := public.chart_week_start(now()) + 7;
+  got float8;
+begin
+  if (select avg_value from public.restaurant_stats where id = place) is not null then
+    raise exception 'FAIL: avg_value set with no Value scores';
+  end if;
+  update public.reviews set value = 6.4
+   where id = (select id from public.reviews where restaurant_id = place order by id limit 1);
+  select avg_value into got from public.restaurant_stats where id = place;
+  if got is distinct from 6.4 then raise exception 'FAIL: restaurant_stats avg_value is %', got; end if;
+
+  perform public.save_top_rated_week(next_week);
+  select avg_value into got from public.top_rated_entries where week_start = next_week and restaurant_id = place;
+  if got is distinct from 6.4 then raise exception 'FAIL: chart avg_value is %', got; end if;
+  delete from public.top_rated_weeks where week_start = next_week;
+  update public.reviews set value = null where restaurant_id = place;
+  raise notice 'PASS: Value averages in the stats and the weekly chart';
+end $$;
+
 do $$
 declare p record;
 begin

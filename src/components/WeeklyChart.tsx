@@ -155,7 +155,15 @@ function Spotlight({
   const note = leaderNote(entry);
   const count = entry.review_count;
   const where = [entry.city, `${count} ${count === 1 ? 'review' : 'reviews'}`].filter(Boolean).join(' · ');
-  const scores = `Food ${formatRating(entry.avg_food)} · Service ${formatRating(entry.avg_service)} · Atmosphere ${formatRating(entry.avg_atmosphere)}`;
+  // Value shows a dash until a chart has it (charts saved from 2026-12-28 on).
+  const scores = [
+    ['Food', entry.avg_food],
+    ['Service', entry.avg_service],
+    ['Atmosphere', entry.avg_atmosphere],
+    ['Value', entry.avg_value],
+  ] as const;
+  const scoresLine = scores.map(([label, value]) => `${label} ${formatRating(value)}`).join(' · ');
+  const scoresSpoken = scores.map(([label, value]) => `${label} ${value == null ? 'not rated' : formatRating(value)}`).join(', ');
   const hasMap = entry.lat != null && entry.lng != null;
 
   return (
@@ -165,7 +173,7 @@ function Spotlight({
         <Pressable
           onPress={() => onOpen(entry)}
           accessibilityRole="button"
-          accessibilityLabel={`Number 1 this week${note ? `, ${note.toLowerCase()}` : ''}: ${entry.name}, rated ${formatRating(entry.avg_overall)}. ${where}. ${scores}.`}
+          accessibilityLabel={`Number 1 this week${note ? `, ${note.toLowerCase()}` : ''}: ${entry.name}, rated ${formatRating(entry.avg_overall)}. ${where}. ${scoresSpoken}.`}
           accessibilityHint="Opens the restaurant"
           style={({ pressed }) => pressed && styles.pressed}>
           <PhotoCover
@@ -195,8 +203,9 @@ function Spotlight({
               <AppText variant="caption" numberOfLines={1} style={{ color: inkSoft }}>
                 {where}
               </AppText>
-              <AppText variant="caption" numberOfLines={1} style={{ color: inkSoft }}>
-                {scores}
+              {/* Four scores just fit across; a narrow phone or larger text takes a second line. */}
+              <AppText variant="caption" numberOfLines={2} style={{ color: inkSoft }}>
+                {scoresLine}
               </AppText>
             </View>
           </View>

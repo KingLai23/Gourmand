@@ -212,6 +212,7 @@ export type Database = {
           avg_food: number
           avg_overall: number
           avg_service: number
+          avg_value: number | null
           rank: number
           restaurant_id: string
           review_count: number
@@ -223,6 +224,7 @@ export type Database = {
           avg_food: number
           avg_overall: number
           avg_service: number
+          avg_value?: number | null
           rank: number
           restaurant_id: string
           review_count: number
@@ -233,6 +235,7 @@ export type Database = {
           avg_food?: number
           avg_overall?: number
           avg_service?: number
+          avg_value?: number | null
           rank?: number
           restaurant_id?: string
           review_count?: number
@@ -328,6 +331,7 @@ export type Database = {
           avg_food: number | null
           avg_overall: number | null
           avg_service: number | null
+          avg_value: number | null
           city: string | null
           cover_photo_path: string | null
           google_place_id: string | null
@@ -434,6 +438,7 @@ export type Database = {
           avg_food: number
           avg_overall: number
           avg_service: number
+          avg_value: number
           city: string
           cover_photo_path: string
           has_previous_chart: boolean

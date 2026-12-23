@@ -11,13 +11,15 @@ type Props = {
   food: number | null;
   service: number | null;
   atmosphere: number | null;
+  /** Null when no review rated it (it was added on 2026-12-22): shows a dash. */
+  value: number | null;
   reviewCount: number;
   /** Every overall score, for the spread chart. */
   overallScores: number[];
 };
 
 /** The restaurant's average scores: a big overall badge, a ratings spread, and category bars. */
-export function RatingBreakdown({ overall, food, service, atmosphere, reviewCount, overallScores }: Props) {
+export function RatingBreakdown({ overall, food, service, atmosphere, value, reviewCount, overallScores }: Props) {
   const { colors } = useTheme();
   const bands = ratingHistogram(overallScores);
   const tallest = Math.max(1, ...bands);
@@ -71,6 +73,7 @@ export function RatingBreakdown({ overall, food, service, atmosphere, reviewCoun
         <CategoryBar label="Food" value={food} />
         <CategoryBar label="Service" value={service} />
         <CategoryBar label="Atmosphere" value={atmosphere} />
+        <CategoryBar label="Value" value={value} />
       </View>
     </View>
   );
@@ -80,8 +83,8 @@ function CategoryBar({ label, value }: { label: string; value: number | null }) 
   const { colors } = useTheme();
   const pct = value == null ? 0 : (value / 10) * 100;
   return (
-    <View style={styles.catRow} accessible accessibilityLabel={`${label} ${formatRating(value)} out of 10`}>
-      <AppText variant="label" color="textSecondary" style={styles.catLabel}>
+    <View style={styles.catRow} accessible accessibilityLabel={value == null ? `${label} not rated` : `${label} ${formatRating(value)} out of 10`}>
+      <AppText color="textSecondary" style={styles.catLabel}>
         {label}
       </AppText>
       <View style={[styles.track, { backgroundColor: colors.surfaceRaised }]}>
@@ -89,7 +92,7 @@ function CategoryBar({ label, value }: { label: string; value: number | null }) 
           <View style={[styles.fill, { width: `${pct}%`, backgroundColor: ratingColor(value) }]} />
         )}
       </View>
-      <AppText variant="label" style={styles.catValue}>
+      <AppText style={styles.catValue}>
         {formatRating(value)}
       </AppText>
     </View>
@@ -113,8 +116,16 @@ const styles = StyleSheet.create({
   axis: { flexDirection: 'row', justifyContent: 'space-between' },
   categories: { gap: spacing.sm },
   catRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  catLabel: { width: 88 },
-  track: { flex: 1, height: 8, borderRadius: radius.pill, overflow: 'hidden' },
+  // The same size as the scores on review cards, so four rows stay compact. The bar and number share the other 60%.
+  catLabel: { width: '40%', fontFamily: fonts.medium, fontSize: 12, lineHeight: 16 },
+  track: { flex: 1, height: 6, borderRadius: radius.pill, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: radius.pill },
-  catValue: { width: 36, textAlign: 'right', fontFamily: fonts.bold, fontVariant: ['tabular-nums'] },
+  catValue: {
+    width: 28,
+    textAlign: 'right',
+    fontFamily: fonts.bold,
+    fontSize: 12,
+    lineHeight: 16,
+    fontVariant: ['tabular-nums'],
+  },
 });

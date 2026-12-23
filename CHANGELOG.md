@@ -13,6 +13,16 @@ Where a change can go live:
 
 ## 2026-12-22
 
+- **Database live, app not on phones yet: average Value on restaurant pages and the Top 10's number
+  one** (user request 2026-12-22). JavaScript only on the app side; it reaches phones with the next
+  app update. Not checked on a phone.
+  **Database:** migration `20261222010000_value_averages` applied on 2026-12-22, after a rolled-back
+  trial with the demo data and the smoke test; the smoke test passed again after it, and `db.ts`
+  matches the live schema. `restaurant_stats`, the saved charts and `weekly_top_rated()` now carry
+  the average of the reviews that rated Value.
+  - The restaurant page's ratings card has a Value row, and its four rows are smaller (12 pt).
+  - The number one's scores line ends with Value. It's a dash until the chart of Monday 2026-12-28,
+    since this week's was already saved.
 - **Database live, app not on phones yet: a Value score on reviews** (user request 2026-12-22).
   JavaScript only on the app side; it reaches phones with the next app update. Not checked on a phone.
   **Database:** migration `20261222000000_review_value` applied on 2026-12-22. Before that, it ran
@@ -24,7 +34,7 @@ Where a change can go live:
   - Review cards, compact and full, show the four category scores two by two, with a dash for Value
     when it wasn't rated.
   - The database lets Value be empty, since phones without the update still post reviews without it.
-  - Not in the restaurant averages, the Restaurants filters and sorting, or the Top 10.
+  - Not in the Restaurants filters and sorting, and it doesn't affect the Top 10 ranking.
 
 ## 2026-12-21
 

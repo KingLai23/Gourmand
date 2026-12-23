@@ -225,6 +225,7 @@ export default function RestaurantDetailScreen() {
               food={s.avg_food}
               service={s.avg_service}
               atmosphere={s.avg_atmosphere}
+              value={s.avg_value}
               reviewCount={reviewCount}
               // Every review's score; the listed (newest) reviews stand in until those arrive.
               overallScores={overallScores.data ?? all.map((r) => r.overall)}
